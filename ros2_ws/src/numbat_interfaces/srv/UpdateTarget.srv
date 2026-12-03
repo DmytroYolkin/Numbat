@@ -1,0 +1,7 @@
+# coordinator -> target_memory: record the outcome of a pick / place for one target.
+uint32 target_id
+string state                  # Target.STATE_*
+bool increment_attempts
+---
+bool success
+string reason

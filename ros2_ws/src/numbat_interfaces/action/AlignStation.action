@@ -1,0 +1,14 @@
+# coordinator -> station_align: dock on a station's AprilTag (NAV-12, context/01 §6 phases 5-6).
+# station_align owns /cmd_vel only while this goal is active (single wheel owner, §10.4).
+
+string station                # station name from config/arena.yaml: "home", "box_1" ... "box_4"
+float32 timeout_s
+---
+bool success
+string reason
+float32 position_error_m      # final error vs the station's docking pose (pass mark 0.02 m)
+float32 yaw_error_deg         # (pass mark 3 deg)
+float32 duration_s
+---
+float32 distance_m            # remaining distance to the docking pose
+bool tag_visible

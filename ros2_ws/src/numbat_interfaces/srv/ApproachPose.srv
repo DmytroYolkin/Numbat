@@ -1,0 +1,7 @@
+# coordinator -> approach planner: parking pose that puts the target in the pick zone (NAV-11, §6 phase 3).
+uint32 target_id
+uint8 attempt                 # 0 = first approach; 1, 2 = re-park from another side
+---
+bool success
+string reason                 # e.g. "no collision-free pose"
+geometry_msgs/PoseStamped pose   # frame_id = map
