@@ -1,0 +1,32 @@
+name: bench
+
+# Unit tests of the benchmark harness on CPU (dummy model, saved tegrastats fixtures).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: pytest (bench)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e "bench[test]"
+      - name: Test
+        run: pytest bench/tests -q
+      - name: Smoke run (dummy model, 100 runs)
+        run: python -m numbat_bench run --plugin numbat_bench.dummy:DummyModel --out bench-ci --power-mode "n/a (CI)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-ci-result
+          path: bench-ci/
