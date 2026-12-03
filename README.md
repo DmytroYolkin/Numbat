@@ -44,4 +44,4 @@ CI (`.github/workflows/ci.yml`) runs steps 5–7 in the same image on every PR.
 
 ## How we work
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). In short: one issue → one branch `<N>-<slug>` → one PR with `Closes #N` and a report in `reports/` → one review by another teammate → squash merge. **No report = not done.**
+See [CONTRIBUTING.md](CONTRIBUTING.md). In short: one issue → one branch `<N>-<slug>` → one PR with `Closes #N` and a report in `reports/` → CI green → squash merge (review optional). **No report = not done.**
