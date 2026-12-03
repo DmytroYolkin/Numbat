@@ -1,0 +1,54 @@
+# Pinned VLA environment for training and laptop work (x86-64, Linux or Windows). #15, SYS-03, R-03.
+# Not a package: uv uses this file only to resolve and lock the environment (uv.lock next to it).
+#   GPU (training):  uv sync --frozen --extra cu126
+#   CPU (CI, laptops without NVIDIA GPU):  uv sync --frozen --extra cpu
+# Never install this into the ROS workspace or the ROS container (vla/env/README.md).
+[project]
+name = "numbat-vla-train-env"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    # LeRobot with SmolVLA, LoRA (PEFT) and the training/dataset tools.
+    "lerobot[smolvla,peft,training]==0.7.0",
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+]
+
+[project.optional-dependencies]
+# Exactly one of the two: the same torch version, built for CPU or for CUDA 12.6.
+cpu = ["torch==2.14.1", "torchvision==0.29.1"]
+cu126 = ["torch==2.14.1", "torchvision==0.29.1"]
+
+[dependency-groups]
+test = ["pytest==9.2.0"]
+
+[tool.uv]
+package = false
+required-version = ">=0.11"
+default-groups = ["test"]
+# Lock for the machines we use: Linux x86-64 (CI, cloud GPU, WSL2, Docker) and Windows x86-64.
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+conflicts = [[{ extra = "cpu" }, { extra = "cu126" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu126", extra = "cu126" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu126", extra = "cu126" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
