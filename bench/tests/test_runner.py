@@ -97,11 +97,57 @@ def test_energy_from_fake_tegrastats(tmp_path):
     script = f"import time\nwhile True:\n    print({line!r}, flush=True); time.sleep(0.005)\n"
     logger = TegrastatsLogger(command=[sys.executable, "-c", script], sample_meminfo=False)
     with logger:
-        import time
-        time.sleep(0.5)                                  # let the fake stream start
         r = run_benchmark(DummyModel(input_px=128, hidden=512), runs=100, warmup=5, logger=logger)
     assert r.system["samples"] > 0 and r.system["power_avg_w"] == pytest.approx(8.0)
     assert r.energy_per_inference_j == pytest.approx(8.0 * r.summary["total"]["mean_ms"] / 1000)
+
+
+def _fake_stream(first_line_after_s: float, interval_s: float) -> list[str]:
+    script = (f"import time\ntime.sleep({first_line_after_s})\n"
+              f"while True:\n    print({LINE_8W!r}, flush=True); time.sleep({interval_s})\n")
+    return [sys.executable, "-c", script]
+
+
+LINE_8W = "RAM 3000/7620MB SWAP 0/3810MB CPU [10%@1510,off] GR3D_FREQ 50% gpu@50.0C VDD_IN 8000mW/8000mW"
+
+
+def test_waits_for_slow_tegrastats_start():
+    """#96: the stream starts 1.5 s late (like `ros2 run`); a short benchmark still gets power."""
+    logger = TegrastatsLogger(command=_fake_stream(1.5, 0.005), sample_meminfo=False)
+    with logger:  # no sleep here: run_benchmark has to wait itself
+        r = run_benchmark(DummyModel(input_px=64, hidden=64), runs=100, warmup=1, logger=logger)
+    assert r.system["samples"] >= 3, r.system
+    assert r.system["power_avg_w"] == pytest.approx(8.0)
+    assert r.energy_per_inference_j is not None
+    assert "warning" not in r.system
+
+
+def test_warns_when_window_has_too_few_samples():
+    """One line every 5 s, timed loop ≪ 5 s: power is flagged, not silently n/a."""
+    logger = TegrastatsLogger(command=_fake_stream(0.0, 5.0), sample_meminfo=False)
+    with logger:
+        r = run_benchmark(DummyModel(input_px=64, hidden=64), runs=100, warmup=1, logger=logger)
+    assert r.system["samples"] < 3
+    assert "only" in r.system["warning"] and "not reliable" in r.system["warning"]
+
+
+def test_warns_when_tegrastats_prints_nothing():
+    script = "import time\ntime.sleep(30)\n"
+    logger = TegrastatsLogger(command=[sys.executable, "-c", script], sample_meminfo=False)
+    with logger:
+        r = run_benchmark(DummyModel(input_px=64, hidden=64), runs=100, warmup=1, logger=logger,
+                          tegrastats_timeout_s=0.5)
+    assert r.system["samples"] == 0 and r.energy_per_inference_j is None
+    assert "no parsable line within 0.5 s" in r.system["warning"]
+
+
+def test_wait_returns_when_command_exits():
+    logger = TegrastatsLogger(command=[sys.executable, "-c", "print('not tegrastats')"], sample_meminfo=False)
+    with logger:
+        import time
+        t0 = time.monotonic()
+        assert logger.wait_for_sample(timeout_s=10) is False
+        assert time.monotonic() - t0 < 5
 
 
 def test_load_plugin():

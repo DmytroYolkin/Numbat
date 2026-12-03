@@ -164,6 +164,7 @@ class TegrastatsLogger:
         self._proc: subprocess.Popen | None = None
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._first_sample = threading.Event()
 
     @property
     def available(self) -> bool:
@@ -192,9 +193,27 @@ class TegrastatsLogger:
                     s.mem_available_mb = read_mem_available_mb()
                 with self._lock:
                     self.samples.append(s)
+                self._first_sample.set()
         finally:
             if raw:
                 raw.close()
+
+    def wait_for_sample(self, timeout_s: float = 10.0) -> bool:
+        """Block until the first sample has been parsed (True) or timeout / the command exited (False).
+
+        Call before timing: the command (``tegrastats``, or ``ros2 run …`` for the fake stream)
+        can take a second or more to print its first line, longer than a short benchmark.
+        """
+        if not self.available or self._proc is None:
+            return False
+        deadline = time.monotonic() + timeout_s
+        while not self._first_sample.wait(timeout=0.05):
+            if self._proc.poll() is not None:  # exited without a parsable line
+                self._first_sample.wait(timeout=0.2)  # let the reader finish the last lines
+                return self._first_sample.is_set()
+            if time.monotonic() >= deadline:
+                return False
+        return True
 
     def window(self, t_start: float, t_end: float) -> list[TegraSample]:
         """Samples read between two time.monotonic() stamps (e.g. the timed runs)."""

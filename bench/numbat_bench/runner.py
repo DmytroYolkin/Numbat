@@ -11,6 +11,7 @@ from .stats import latency_summary
 from .tegrastats import TegrastatsLogger, energy_per_inference_j, summarize
 
 MIN_RUNS = 100
+MIN_POWER_SAMPLES = 3       # fewer tegrastats samples in the timed window → power flagged as unreliable
 STEPS = ("preprocess", "infer", "postprocess")
 
 
@@ -40,11 +41,13 @@ class BenchResult:
 
 def run_benchmark(plugin: ModelPlugin, runs: int = MIN_RUNS, warmup: int = 10, batch: int = 1,
                   logger: TegrastatsLogger | None = None, metadata: dict | None = None,
-                  allow_short: bool = False) -> BenchResult:
+                  allow_short: bool = False, tegrastats_timeout_s: float = 10.0) -> BenchResult:
     """Time ``runs`` end-to-end calls of ``plugin`` after ``warmup`` untimed calls.
 
     ``runs`` below 100 is refused unless ``allow_short`` (then protocol.ok is False).
     Only batch 1 is supported: the robot runs every model once per control step.
+    With a ``logger``, timing starts only after its first sample (waits up to ``tegrastats_timeout_s``),
+    and ``system["warning"]`` explains a window with fewer than MIN_POWER_SAMPLES samples.
     """
     if batch != 1:
         raise ValueError("Only batch 1 is benchmarked (robot control loop); got batch=%d" % batch)
@@ -61,6 +64,10 @@ def run_benchmark(plugin: ModelPlugin, runs: int = MIN_RUNS, warmup: int = 10, b
     for i in range(warmup):
         plugin.postprocess(plugin.infer(plugin.preprocess(plugin.sample_input(i))))
         plugin.synchronize()
+
+    logging = logger is not None and logger.available
+    # The logger started with load/warm-up; its first line can still be pending (#96).
+    logger_ready = logger.wait_for_sample(tegrastats_timeout_s) if logging else False
 
     lat: dict[str, list[float]] = {k: [] for k in (*STEPS, "total")}
     inputs = [plugin.sample_input(warmup + i) for i in range(runs)]  # prepared outside the timing
@@ -89,9 +96,17 @@ def run_benchmark(plugin: ModelPlugin, runs: int = MIN_RUNS, warmup: int = 10, b
     summary = {k: latency_summary(v) for k, v in lat.items()}
     system: dict = {"tegrastats": "not available"}
     energy = None
-    if logger is not None and logger.available:
+    if logging:
         system = summarize(logger.window(t_window0, t_window1))
         energy = energy_per_inference_j(system.get("power_avg_w"), summary["total"]["mean_ms"])
+        window_s = t_window1 - t_window0
+        if not logger_ready:
+            system["warning"] = (f"tegrastats printed no parsable line within {tegrastats_timeout_s:g} s "
+                                 f"({' '.join(logger.command)})")
+        elif system["samples"] < MIN_POWER_SAMPLES:
+            system["warning"] = (f"only {system['samples']} tegrastats sample(s) in the {window_s:.3f} s timed "
+                                 f"window (< {MIN_POWER_SAMPLES}): power is not reliable; use more runs "
+                                 f"or a shorter --tegrastats-interval-ms")
 
     meta = md.collect(plugin.name, overrides=metadata, plugin_setup=plugin.setup())
     meta["batch"] = batch
