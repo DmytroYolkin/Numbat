@@ -1,0 +1,50 @@
+{
+  "checkpoint": "/runs/dry1/checkpoints/last/pretrained_model",
+  "device": "cuda",
+  "versions": {
+    "python": "3.12.16",
+    "platform": "linux-x86_64",
+    "torch": "2.14.1+cu126",
+    "torch_cuda": "12.6",
+    "lerobot": "0.7.0",
+    "transformers": "5.22.2",
+    "peft": "0.22.0"
+  },
+  "input": "dataset frame 7516 (episode 14, held out)",
+  "load_s": 19.0,
+  "chunk_abs_max": 1.315714955329895,
+  "finetune_effect_max_abs_diff": 2.0426268577575684,
+  "action_chunk_shape": [
+    1,
+    50,
+    7
+  ],
+  "merge_max_abs_diff": 0.007283687591552734,
+  "params_m": 450.0,
+  "declared_state_shape": {
+    "checkpoint": [
+      6
+    ],
+    "merged": [
+      7
+    ]
+  },
+  "merged_size_mb": 1142.3,
+  "reload_max_abs_diff": 0.0,
+  "torch_compile": {
+    "ok": true,
+    "first_call_ms": 53082,
+    "warm_median_ms": 233.5,
+    "eager_median_ms": 903.0,
+    "runs": 20,
+    "max_abs_diff_vs_eager": 0.03203818202018738
+  },
+  "action_dim": 7,
+  "onnx_vision_encoder": {
+    "file": "vision_encoder.onnx",
+    "exported": true,
+    "export_s": 15.2,
+    "size_mb": 375.9,
+    "ort_vs_torch_max_abs_diff": 5.91278076171875e-05
+  }
+}
