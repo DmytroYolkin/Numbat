@@ -1,0 +1,51 @@
+name: ci
+
+# ROS 2 build + test in the Jazzy dev container (docker/Dockerfile, target dev), and the
+# repo's Python packages tested with the container's (= robot's) library versions.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ros:
+    name: ros (colcon build + test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # Same paths as on the robot; build/install/log kept on the runner between steps
+      WS_MOUNTS: >-
+        -v ${{ github.workspace }}/numbat:/group/ws/src/numbat
+        -v ${{ github.workspace }}/ws/build:/group/ws/build
+        -v ${{ github.workspace }}/ws/install:/group/ws/install
+        -v ${{ github.workspace }}/ws/log:/group/ws/log
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: numbat
+      - uses: docker/setup-buildx-action@v3
+      - name: Build dev image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: numbat
+          file: numbat/docker/Dockerfile
+          target: dev
+          tags: numbat-dev:jazzy
+          load: true
+          cache-from: type=gha,scope=numbat-dev
+          cache-to: type=gha,mode=max,scope=numbat-dev
+      - name: colcon layout (COLCON_IGNORE)
+        run: docker run --rm $WS_MOUNTS numbat-dev:jazzy src/numbat/tools/ci/check_colcon_layout.sh
+      - name: colcon build
+        run: docker run --rm $WS_MOUNTS numbat-dev:jazzy colcon build --event-handlers console_cohesion+
+      - name: colcon test
+        run: docker run --rm $WS_MOUNTS numbat-dev:jazzy bash -c "colcon test && colcon test-result --verbose"
+      - name: pytest (Jazzy libraries)
+        run: docker run --rm $WS_MOUNTS -w /group/ws/src/numbat numbat-dev:jazzy tools/ci/pytest_packages.sh
