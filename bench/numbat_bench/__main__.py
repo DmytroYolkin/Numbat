@@ -48,8 +48,11 @@ def cmd_run(a: argparse.Namespace) -> int:
           f"(n={t['n']}, warm-up {a.warmup})")
     power = result.system.get("power_avg_w")
     energy = result.energy_per_inference_j
-    print(f"power: {f'{power:.2f} W' if power is not None else 'n/a (no tegrastats)'} | energy/inference: "
+    no_power = "n/a (no tegrastats)" if result.system.get("tegrastats") == "not available" else "n/a"
+    print(f"power: {f'{power:.2f} W' if power is not None else no_power} | energy/inference: "
           f"{f'{energy * 1000:.2f} mJ' if energy is not None else 'n/a'}")
+    if "warning" in result.system:
+        print(f"WARNING: {result.system['warning']}")
     for kind, path in files.items():
         print(f"  {kind}: {path}")
     return 0
