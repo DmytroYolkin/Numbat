@@ -1,0 +1,62 @@
+# Model candidates and selection rules. A new or alternative model is added here, not in code.
+# Source: context/01 §8.1 (YOLO-seg), §8.2 (Whisper), §8.3 (VLA); §13 PER-01/02/08, SPE-01/02/03, VLA-01..04.
+# Units are in the key names. "TBD" = not decided or measured yet; never guess a value.
+# role: baseline | candidate | fallback (only if baseline/candidates fail) | optional (comparison only)
+schema_version: 1
+
+perception:
+  task: instance_segmentation
+  runs_on: jetson
+  input_px: 640
+  rate_hz: 10
+  latency_budget_ms: 30        # per frame at our clocks (§8.1)
+  runtime: TensorRT FP16       # INT8 optional, kept only if recall drops ≤ 2 points (PER-07)
+  selection:
+    rule: fastest_passing      # PER-08
+    min_recall: 0.90           # per class, box IoU ≥ 0.5 (PER-01)
+    min_precision: 0.95
+    max_p95_latency_ms: 200    # capture → detection with navigation running (PER-02)
+  selected: TBD                # set by #45
+  candidates:
+    - {name: yolo11n-seg, role: baseline, weights: yolo11n-seg.pt, params_m: 2.9, gflops: 9.8}
+    - {name: yolo26n-seg, role: candidate, weights: TBD, params_m: 2.7, gflops: 9.3}
+    - {name: yolo11s-seg, role: fallback, weights: yolo11s-seg.pt, params_m: 10.1, gflops: 33.1,
+       notes: only if both nano models miss targets}
+    - {name: yolo26s-seg, role: fallback, weights: TBD, params_m: 10.4, gflops: 34.5,
+       notes: only if both nano models miss targets}
+    - {name: rtdetrv2-s, role: optional, weights: TBD, params_m: 20, gflops: 60,
+       notes: detection-only comparison}
+
+speech:
+  task: speech_to_text
+  runs_on: laptop
+  runtime: faster-whisper
+  compute_type: int8
+  input: {sample_rate_hz: 16000, channels: 1, max_clip_s: 6}
+  selection:
+    rule: smallest_passing     # SPE-03
+    min_command_accuracy: 0.95 # SPE-01: 143/150
+    max_false_actions: 0       # SPE-01: on 100 negative clips
+    max_p95_speech_to_command_s: 2.0  # SPE-02
+    max_p95_speech_to_ack_s: 3.0      # SPE-02
+  default: base.en             # starting point (§8.2)
+  selected: TBD                # set by #53
+  candidates:
+    - {name: tiny.en, role: candidate, params_m: 39}
+    - {name: base.en, role: baseline, params_m: 74}
+    - {name: small.en, role: fallback, params_m: 244, notes: only if base.en confuses class names}
+
+vla:
+  task: pick_and_place
+  runs_on: jetson
+  selection:
+    min_pick_success: {successes: 16, trials: 20}    # VLA-01
+    min_place_success: {successes: 16, trials: 20}   # VLA-02
+    max_success_drop_after_optimization_pts: 5       # VLA-03
+    min_free_ram_gb: 1.0                             # §8.3, SYS-01
+  selected: TBD                # set by #59 / #83
+  candidates:
+    - {name: smolvla, role: baseline, hf_id: lerobot/smolvla_base, params_m: 450, fp16_weights_gb: 0.9,
+       notes: first choice}
+    - {name: xvla, role: fallback, hf_id: TBD, params_m: 900, fp16_weights_gb: 1.8,
+       notes: compared only if SmolVLA success stays too low after data and action mapping are checked; not a memory fallback}

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://numbat.invalid/schemas/models.schema.json",
+  "title": "Numbat model candidates and selection rules (config/models.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "perception", "speech", "vla"],
+  "properties": {
+    "schema_version": {"$ref": "#/$defs/schema_version"},
+    "perception": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task", "runs_on", "input_px", "rate_hz", "latency_budget_ms", "runtime", "selection", "selected", "candidates"],
+      "properties": {
+        "task": {"$ref": "#/$defs/text"},
+        "runs_on": {"$ref": "#/$defs/device"},
+        "input_px": {"type": "integer", "minimum": 32},
+        "rate_hz": {"type": "number", "exclusiveMinimum": 0},
+        "latency_budget_ms": {"type": "number", "exclusiveMinimum": 0},
+        "runtime": {"$ref": "#/$defs/text"},
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "min_recall", "min_precision", "max_p95_latency_ms"],
+          "properties": {
+            "rule": {"$ref": "#/$defs/rule"},
+            "min_recall": {"$ref": "#/$defs/fraction"},
+            "min_precision": {"$ref": "#/$defs/fraction"},
+            "max_p95_latency_ms": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "selected": {"$ref": "#/$defs/text"},
+        "candidates": {"$ref": "#/$defs/candidates"}
+      }
+    },
+    "speech": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task", "runs_on", "runtime", "compute_type", "input", "selection", "default", "selected", "candidates"],
+      "properties": {
+        "task": {"$ref": "#/$defs/text"},
+        "runs_on": {"$ref": "#/$defs/device"},
+        "runtime": {"$ref": "#/$defs/text"},
+        "compute_type": {"$ref": "#/$defs/text"},
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sample_rate_hz", "channels", "max_clip_s"],
+          "properties": {
+            "sample_rate_hz": {"type": "integer", "minimum": 1},
+            "channels": {"type": "integer", "minimum": 1},
+            "max_clip_s": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rule", "min_command_accuracy", "max_false_actions", "max_p95_speech_to_command_s", "max_p95_speech_to_ack_s"],
+          "properties": {
+            "rule": {"$ref": "#/$defs/rule"},
+            "min_command_accuracy": {"$ref": "#/$defs/fraction"},
+            "max_false_actions": {"type": "integer", "minimum": 0},
+            "max_p95_speech_to_command_s": {"type": "number", "exclusiveMinimum": 0},
+            "max_p95_speech_to_ack_s": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "default": {"$ref": "#/$defs/text"},
+        "selected": {"$ref": "#/$defs/text"},
+        "candidates": {"$ref": "#/$defs/candidates"}
+      }
+    },
+    "vla": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task", "runs_on", "selection", "selected", "candidates"],
+      "properties": {
+        "task": {"$ref": "#/$defs/text"},
+        "runs_on": {"$ref": "#/$defs/device"},
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_pick_success", "min_place_success", "max_success_drop_after_optimization_pts", "min_free_ram_gb"],
+          "properties": {
+            "min_pick_success": {"$ref": "#/$defs/success_rate"},
+            "min_place_success": {"$ref": "#/$defs/success_rate"},
+            "max_success_drop_after_optimization_pts": {"type": "number", "minimum": 0},
+            "min_free_ram_gb": {"type": "number", "minimum": 0}
+          }
+        },
+        "selected": {"$ref": "#/$defs/text"},
+        "candidates": {"$ref": "#/$defs/candidates"}
+      }
+    }
+  },
+  "$defs": {
+    "device": {"enum": ["jetson", "laptop", "gpu_server"]},
+    "rule": {"enum": ["fastest_passing", "smallest_passing"]},
+    "fraction": {"type": "number", "minimum": 0, "maximum": 1},
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "role"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+          "role": {"enum": ["baseline", "candidate", "fallback", "optional"]},
+          "enabled": {"type": "boolean"},
+          "weights": {"$ref": "#/$defs/text"},
+          "hf_id": {"$ref": "#/$defs/text"},
+          "params_m": {"$ref": "#/$defs/pos_or_tbd"},
+          "gflops": {"$ref": "#/$defs/pos_or_tbd"},
+          "fp16_weights_gb": {"$ref": "#/$defs/pos_or_tbd"},
+          "notes": {"type": "string"}
+        }
+      }
+    }
+  }
+}

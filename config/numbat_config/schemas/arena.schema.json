@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://numbat.invalid/schemas/arena.schema.json",
+  "title": "Numbat arena, stations, AprilTags and floor marks (config/arena.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "size_m", "walls", "min_free_floor_in_front_of_station_m", "box_height_m",
+               "apriltag", "stations", "floor_marks"],
+  "properties": {
+    "schema_version": {"$ref": "#/$defs/schema_version"},
+    "size_m": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": {"type": "number", "exclusiveMinimum": 0},
+        "y": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "walls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["height_m", "inner_walls_count", "min_corridor_width_m"],
+      "properties": {
+        "height_m": {"$ref": "#/$defs/pos_or_tbd"},
+        "inner_walls_count": {"$ref": "#/$defs/range"},
+        "min_corridor_width_m": {"$ref": "#/$defs/pos_or_tbd"}
+      }
+    },
+    "min_free_floor_in_front_of_station_m": {"$ref": "#/$defs/pos_or_tbd"},
+    "box_height_m": {"$ref": "#/$defs/pos_or_tbd"},
+    "apriltag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "size_m", "mount_height_m"],
+      "properties": {
+        "family": {"$ref": "#/$defs/text"},
+        "size_m": {"$ref": "#/$defs/pos_or_tbd"},
+        "mount_height_m": {"$ref": "#/$defs/pos_or_tbd"}
+      }
+    },
+    "stations": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/station"}},
+    "floor_marks": {"type": "array", "items": {"$ref": "#/$defs/floor_mark"}}
+  },
+  "$defs": {
+    "station": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "frame", "tag_id", "pose", "docking_pose"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^(home|box_[1-9][0-9]*)$"},
+        "frame": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "box": {"type": "integer", "minimum": 1},
+        "tag_id": {"$ref": "#/$defs/nonneg_int_or_tbd"},
+        "pose": {"$ref": "#/$defs/pose"},
+        "docking_pose": {"$ref": "#/$defs/pose"}
+      }
+    },
+    "floor_mark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pose"],
+      "properties": {
+        "id": {"type": "integer", "minimum": 1},
+        "pose": {"$ref": "#/$defs/pose"}
+      }
+    }
+  }
+}

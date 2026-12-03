@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://numbat.invalid/schemas/common.schema.json",
+  "title": "Shared definitions, merged into every Numbat config schema by the loader",
+  "$defs": {
+    "tbd": {"const": "TBD", "description": "Not decided or measured yet; never guess a value."},
+    "num_or_tbd": {"anyOf": [{"type": "number"}, {"$ref": "#/$defs/tbd"}]},
+    "pos_or_tbd": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"$ref": "#/$defs/tbd"}]},
+    "nonneg_int_or_tbd": {"anyOf": [{"type": "integer", "minimum": 0}, {"$ref": "#/$defs/tbd"}]},
+    "text": {"type": "string", "minLength": 1},
+    "schema_version": {"const": 1},
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": {"$ref": "#/$defs/num_or_tbd"},
+        "max": {"$ref": "#/$defs/num_or_tbd"},
+        "max_exclusive": {"type": "boolean"}
+      },
+      "anyOf": [{"required": ["min"]}, {"required": ["max"]}]
+    },
+    "pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x_m", "y_m", "yaw_deg"],
+      "properties": {
+        "x_m": {"$ref": "#/$defs/num_or_tbd"},
+        "y_m": {"$ref": "#/$defs/num_or_tbd"},
+        "yaw_deg": {"$ref": "#/$defs/num_or_tbd"}
+      }
+    },
+    "xyz_or_tbd": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": {"$ref": "#/$defs/num_or_tbd"},
+        "y": {"$ref": "#/$defs/num_or_tbd"},
+        "z": {"$ref": "#/$defs/num_or_tbd"}
+      }
+    },
+    "success_rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["successes", "trials"],
+      "properties": {
+        "successes": {"type": "integer", "minimum": 0},
+        "trials": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

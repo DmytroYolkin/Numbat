@@ -1,0 +1,74 @@
+# Robot limits: base, arm, sensors, workspace and timing.
+# Source: context/01 §5 (hardware), §7 (NAV-09/10/12), §8.3 (timing), §11.2 (safety), §13 (SYS-01, SAF-01..04, CTL-01);
+#         context/02 §5 G-10 (lab safety layer).
+# Units are in the key names. "TBD" = not measured or decided yet; never guess a value.
+# Frames: workspace box and pick zone are in `base_footprint` (x forward, y left, z up), metres.
+schema_version: 1
+
+platform:
+  name: LimoPro - cobot 1      # LIMO Pro base + myCobot 280 M5
+  footprint_mm: {length: 322, width: 220, height: 550}
+  mass_kg: 5.6
+  base_payload_kg: 4.0
+  battery: {voltage_v: 12, capacity_ah: 10, runtime_h: 2.5}
+
+base:
+  drive_mode: differential
+  top_speed_mps: 1.0
+  max_linear_speed_mps: 0.3    # SAF-01 speed cap
+  max_angular_speed_radps: TBD
+  lab_safety_layer:            # G-10: enforced by the lab container, independent of Numbat
+    max_linear_speed_mps: 0.4
+    max_angular_speed_radps: 1.5
+    cmd_vel_timeout_s: 0.5     # base stops after 0.5 s without a command
+
+arm:
+  model: myCobot 280 M5 (2023)
+  dof: 6
+  payload_incl_gripper_g: 250
+  max_object_weight_g: 70      # §5.3: 250 g payload includes the gripper
+  reach_mm: 280
+  positioning_accuracy_mm: 0.5
+  min_joint_state_rate_hz: 10  # EC-04
+  serial: {port: TBD, baud: 115200}
+  joint_limits_deg:            # §5.2: J1–J5 ±165°, J6 ±179°
+    - {joint: J1, min: -165, max: 165}
+    - {joint: J2, min: -165, max: 165}
+    - {joint: J3, min: -165, max: 165}
+    - {joint: J4, min: -165, max: 165}
+    - {joint: J5, min: -165, max: 165}
+    - {joint: J6, min: -179, max: 179}
+  gripper_max_opening_mm: TBD  # EC-02 (#21)
+  carry_pose_deg: TBD          # six joint angles, set in #21 / #17
+  workspace_box_m:             # every VLA command must stay inside (VLA-06); EC-01 (#21)
+    min: {x: TBD, y: TBD, z: TBD}
+    max: {x: TBD, y: TBD, z: TBD}
+  # Fixed area in front of the gripper where all demos are recorded (§6 phase 3, NAV-11);
+  # polygon of [x, y] points, set after EC-01/EC-03 (#21).
+  pick_zone_polygon_m: TBD
+
+sensors:
+  depth:
+    min_range_m: 0.3           # depth blind below 0.3 m (§5.3)
+    max_range_m: 3.0
+    resolution_px: {width: 640, height: 400}
+    rate_hz: 30
+    fov_deg: {horizontal: 67.9, vertical: 45.3}
+  lidar:
+    min_range_m: 0.02
+    max_range_m: 12.0
+    rate_hz: {min: 6, max: 12}
+  min_obstacle_height_mm: 18   # NAV-09: objects below the LiDAR plane marked from depth
+
+navigation:
+  docking_tolerance: {position_m: 0.02, yaw_deg: 3}    # NAV-12
+  localization_tolerance: {position_m: 0.05, yaw_deg: 3}  # NAV-03
+  max_repark_attempts: 2       # §6 phase 4: re-park from another side, max 2
+
+timing:
+  control_loop_hz: 20          # SYS-01
+  min_free_ram_gb: 1.0         # SYS-01
+  image_age_p95_max_ms: 200    # VLA-04: p95 image age at inference start
+  image_age_reject_ms: 500     # VLA-04: no action from an image older than this
+  contact_loss_pause_s: 3.0    # SAF-03: control page silent → robot pauses
+  pause_stop_max_s: 1.0        # CTL-01: base stopped within 1 s of Pause

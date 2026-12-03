@@ -1,0 +1,64 @@
+# Arena, stations, AprilTags and floor marks.
+# Source: context/01 §4.2 (environment), §6 phase 5–6, §7 NAV-03/NAV-12, §10.4 (station frames under map).
+# Measured poses are filled by #11 (build arena) and re-measured after the exam-room rebuild.
+# Units are in the key names. "TBD" = not measured or decided yet; never guess a value.
+# Poses are in the `map` frame: x, y in metres, yaw in degrees.
+schema_version: 1
+
+size_m: {x: 4.0, y: 4.0}
+walls:
+  height_m: 0.30               # ≈ 30 cm, above the LiDAR scan plane
+  inner_walls_count: {min: 1, max: 2}
+  min_corridor_width_m: 0.80
+min_free_floor_in_front_of_station_m: 1.0
+box_height_m: TBD              # planned ≈ 0.10 m, set by EC-05 (#21)
+
+apriltag:
+  family: TBD                  # decided in #11
+  size_m: TBD                  # printed tag edge length, measured in #11
+  mount_height_m: TBD          # base-camera height, measured in #11
+
+# Fixed frames under `map`, refined by their AprilTags (§10.4). Boxes stand along one wall; home near the entrance.
+stations:
+  - name: home
+    frame: station_home
+    tag_id: TBD
+    pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+    docking_pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+  - name: box_1
+    frame: station_box_1
+    box: 1
+    tag_id: TBD
+    pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+    docking_pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+  - name: box_2
+    frame: station_box_2
+    box: 2
+    tag_id: TBD
+    pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+    docking_pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+  - name: box_3
+    frame: station_box_3
+    box: 3
+    tag_id: TBD
+    pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+    docking_pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+  - name: box_4
+    frame: station_box_4
+    box: 4
+    tag_id: TBD
+    pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+    docking_pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}
+
+# 10 taped floor marks for the AMCL test (NAV-03); measured positions filled by #11.
+floor_marks:
+  - {id: 1, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 2, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 3, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 4, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 5, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 6, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 7, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 8, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 9, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
+  - {id: 10, pose: {x_m: TBD, y_m: TBD, yaw_deg: TBD}}
