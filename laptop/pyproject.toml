@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "numbat-laptop"
+version = "0.1.0"
+description = "Numbat laptop command parsing"
+requires-python = ">=3.10"
+dependencies = ["numbat-config>=0.1.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+numbat-parse = "numbat_laptop.__main__:main"
+
+[tool.setuptools]
+packages = ["numbat_laptop"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
