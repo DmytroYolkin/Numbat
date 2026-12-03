@@ -3,6 +3,7 @@
 #   docker compose run --rm dev colcon build
 #   docker compose run --rm dev colcon test
 #   docker compose run --rm pytest
+#   docker compose run --rm mock                          (mock robot, #6; -e SCENARIO=failed_pick)
 # The repo is mounted at /group/ws/src/numbat (same path as on the robot); build/install/log live in
 # named volumes, so the host checkout stays clean and Windows bind-mount I/O stays out of the build.
 x-common: &common
@@ -33,6 +34,18 @@ services:
     <<: *common
     working_dir: /group/ws/src/numbat
     command: tools/ci/pytest_packages.sh
+
+  mock:                         # mock robot stack (#6): docker compose run --rm -e SCENARIO=failed_pick mock
+    <<: *common
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+      SCENARIO: ${SCENARIO:-nominal}
+    command: >-
+      bash -c "colcon build --packages-up-to numbat_mock
+      && source install/setup.bash
+      && ros2 launch numbat_mock mock_robot.launch.py scenario:=$$SCENARIO"
 
   gui:
     <<: *common

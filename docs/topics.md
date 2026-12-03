@@ -2,6 +2,8 @@
 
 Contract between the three tracks (#4; context/01 §10.2–§10.4, CTL-02, G-14). Message definitions: [`ros2_ws/src/numbat_interfaces`](../ros2_ws/src/numbat_interfaces). Changing a row or a message needs a review from one member of each track.
 
+The mock robot (`numbat_mock`, #6) provides the driver, navigation and arm side of this table on a laptop.
+
 Driver topic names (camera, LiDAR, base, wrist camera) are the expected defaults. **They are confirmed on the robot in EC-06 (#19)** and then fixed here. Nodes take every topic name as a parameter, so a different driver name only changes a launch file.
 
 ## QoS profiles
@@ -47,6 +49,7 @@ Compatibility rules:
 | `/scan` | `sensor_msgs/msg/LaserScan` | LiDAR driver | amcl, nav2 costmaps, slam_toolbox (mapping) | 6–12 Hz | `SENSOR` |
 | `/odom` | `nav_msgs/msg/Odometry` | base driver | ekf_filter_node | driver rate (EC-06) | `RELIABLE` (sub: `SENSOR`) |
 | `/imu` | `sensor_msgs/msg/Imu` | base driver | ekf_filter_node | driver rate (EC-06) | `SENSOR` |
+| `/battery_state` | `sensor_msgs/msg/BatteryState` | base driver | coordinator (status: battery), metrics | 1 Hz | `SENSOR` |
 | `/odometry/filtered` | `nav_msgs/msg/Odometry` | ekf_filter_node | nav2, coordinator, metrics | ≥ 30 Hz (NAV-01) | `RELIABLE` |
 | `/amcl_pose` | `geometry_msgs/msg/PoseWithCovarianceStamped` | amcl | coordinator (pose confidence, phase 1) | on update | `LATCHED` |
 | `/map` | `nav_msgs/msg/OccupancyGrid` | map_server | amcl, nav2 global costmap, search_planner, approach_planner | once (latched) | `LATCHED` |

@@ -1,0 +1,4 @@
+# Failed pick: the first pick fails ("object not lifted"), the next succeeds (§6 phase 4: re-park, max 2).
+mock_arm:
+  ros__parameters:
+    fail_picks: 1
