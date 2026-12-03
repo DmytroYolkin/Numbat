@@ -12,6 +12,11 @@ dependencies = [
     "lerobot[smolvla,peft,training]==0.7.0",
     "torch==2.14.1",
     "torchvision==0.29.1",
+    # Export check (#16): ONNX export (torch.onnx dynamo exporter) and ONNX Runtime to verify it.
+    # TensorRT engines are built on the Jetson from the ONNX file (vla/env/README.md).
+    "onnx==1.23.2",
+    "onnxscript==0.7.2",
+    "onnxruntime==1.32.0",
 ]
 
 [project.optional-dependencies]

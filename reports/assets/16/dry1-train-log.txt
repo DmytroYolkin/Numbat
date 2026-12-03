@@ -1,0 +1,35 @@
+INFO 2026-12-03 21:38:02 /factory.py:260 Train/eval split: 12 train, 3 eval (eval_split=0.2, 1 tasks)
+INFO 2026-12-03 21:38:11 ot_train.py:799 num_learnable_params=742656 (743K)
+INFO 2026-12-03 21:38:11 ot_train.py:800 num_total_params=450788832 (451M)
+INFO 2026-12-03 21:38:11 ot_train.py:848 Start offline training on a fixed dataset, with effective batch size: 16
+INFO 2026-12-03 21:39:14 ot_train.py:894 step:50 smpl:800 ep:2 epch:0.13 loss:1.679 grdn:1.390 lr:6.9e-05 data_s:0.267 prep_s:0.009 updt_s:0.982 step_s:1.260 smp/s:13 mem_gb:4.95 losses_after_forward:1.693 losses_after_in_ep_bound:1.593 losses_after_rm_padding:1.593
+INFO 2026-12-03 21:40:02 ot_train.py:894 step:100 smpl:2K ep:3 epch:0.25 loss:0.857 grdn:1.250 lr:9.9e-05 data_s:0.003 prep_s:0.009 updt_s:0.958 step_s:0.971 smp/s:16 mem_gb:4.95 losses_after_forward:0.855 losses_after_in_ep_bound:0.815 losses_after_rm_padding:0.815
+INFO 2026-12-03 21:41:37 ot_train.py:928 step 100: eval_loss=0.6181
+INFO 2026-12-03 21:42:58 ot_train.py:894 step:150 smpl:2K ep:5 epch:0.38 loss:0.480 grdn:0.756 lr:9.6e-05 data_s:0.006 prep_s:0.021 updt_s:1.596 step_s:1.627 smp/s:10 mem_gb:4.96 losses_after_forward:0.479 losses_after_in_ep_bound:0.458 losses_after_rm_padding:0.458
+INFO 2026-12-03 21:44:42 ot_train.py:894 step:200 smpl:3K ep:6 epch:0.50 loss:0.291 grdn:0.595 lr:9.3e-05 data_s:0.009 prep_s:0.030 updt_s:2.049 step_s:2.094 smp/s:8 mem_gb:4.96 losses_after_forward:0.285 losses_after_in_ep_bound:0.279 losses_after_rm_padding:0.279
+INFO 2026-12-03 21:46:32 ot_train.py:928 step 200: eval_loss=0.2552
+INFO 2026-12-03 21:47:20 ot_train.py:894 step:250 smpl:4K ep:8 epch:0.63 loss:0.240 grdn:0.500 lr:8.8e-05 data_s:0.003 prep_s:0.008 updt_s:0.947 step_s:0.960 smp/s:17 mem_gb:4.97 losses_after_forward:0.234 losses_after_in_ep_bound:0.231 losses_after_rm_padding:0.231
+INFO 2026-12-03 21:48:13 ot_train.py:894 step:300 smpl:5K ep:9 epch:0.75 loss:0.194 grdn:0.474 lr:8.3e-05 data_s:0.003 prep_s:0.009 updt_s:1.053 step_s:1.067 smp/s:15 mem_gb:4.97 losses_after_forward:0.190 losses_after_in_ep_bound:0.187 losses_after_rm_padding:0.187
+INFO 2026-12-03 21:49:26 ot_train.py:928 step 300: eval_loss=0.1778
+INFO 2026-12-03 21:50:16 ot_train.py:894 step:350 smpl:6K ep:11 epch:0.88 loss:0.180 grdn:0.477 lr:7.7e-05 data_s:0.003 prep_s:0.008 updt_s:0.985 step_s:0.998 smp/s:16 mem_gb:4.97 losses_after_forward:0.172 losses_after_in_ep_bound:0.169 losses_after_rm_padding:0.169
+INFO 2026-12-03 21:51:07 ot_train.py:894 step:400 smpl:6K ep:12 epch:1.00 loss:0.164 grdn:0.460 lr:7.0e-05 data_s:0.007 prep_s:0.008 updt_s:1.008 step_s:1.025 smp/s:16 mem_gb:4.96 losses_after_forward:0.160 losses_after_in_ep_bound:0.156 losses_after_rm_padding:0.156
+INFO 2026-12-03 21:52:28 ot_train.py:928 step 400: eval_loss=0.1602
+INFO 2026-12-03 21:53:35 ot_train.py:894 step:450 smpl:7K ep:14 epch:1.13 loss:0.161 grdn:0.511 lr:6.3e-05 data_s:0.005 prep_s:0.015 updt_s:1.320 step_s:1.343 smp/s:12 mem_gb:4.96 losses_after_forward:0.156 losses_after_in_ep_bound:0.153 losses_after_rm_padding:0.153
+INFO 2026-12-03 21:54:25 ot_train.py:894 step:500 smpl:8K ep:15 epch:1.25 loss:0.139 grdn:0.451 lr:5.5e-05 data_s:0.003 prep_s:0.009 updt_s:0.987 step_s:1.000 smp/s:16 mem_gb:4.96 losses_after_forward:0.134 losses_after_in_ep_bound:0.132 losses_after_rm_padding:0.132
+INFO 2026-12-03 21:55:40 ot_train.py:928 step 500: eval_loss=0.1417
+INFO 2026-12-03 21:55:40 ot_train.py:936 Checkpoint policy after step 500
+INFO 2026-12-03 21:56:55 ot_train.py:894 step:550 smpl:9K ep:17 epch:1.38 loss:0.142 grdn:0.442 lr:4.7e-05 data_s:0.005 prep_s:0.017 updt_s:1.467 step_s:1.492 smp/s:11 mem_gb:4.96 losses_after_forward:0.138 losses_after_in_ep_bound:0.135 losses_after_rm_padding:0.135
+INFO 2026-12-03 21:57:59 ot_train.py:894 step:600 smpl:10K ep:18 epch:1.50 loss:0.130 grdn:0.422 lr:4.0e-05 data_s:0.004 prep_s:0.013 updt_s:1.259 step_s:1.279 smp/s:13 mem_gb:4.96 losses_after_forward:0.125 losses_after_in_ep_bound:0.123 losses_after_rm_padding:0.123
+INFO 2026-12-03 21:59:24 ot_train.py:928 step 600: eval_loss=0.1354
+INFO 2026-12-03 22:00:44 ot_train.py:894 step:650 smpl:10K ep:20 epch:1.63 loss:0.138 grdn:0.482 lr:3.3e-05 data_s:0.005 prep_s:0.016 updt_s:1.570 step_s:1.595 smp/s:10 mem_gb:4.96 losses_after_forward:0.134 losses_after_in_ep_bound:0.133 losses_after_rm_padding:0.133
+INFO 2026-12-03 22:01:41 ot_train.py:894 step:700 smpl:11K ep:21 epch:1.75 loss:0.144 grdn:0.484 lr:2.6e-05 data_s:0.003 prep_s:0.012 updt_s:1.131 step_s:1.149 smp/s:14 mem_gb:4.96 losses_after_forward:0.140 losses_after_in_ep_bound:0.138 losses_after_rm_padding:0.138
+INFO 2026-12-03 22:02:54 ot_train.py:928 step 700: eval_loss=0.1307
+INFO 2026-12-03 22:03:44 ot_train.py:894 step:750 smpl:12K ep:23 epch:1.88 loss:0.132 grdn:0.470 lr:2.0e-05 data_s:0.003 prep_s:0.008 updt_s:1.002 step_s:1.014 smp/s:16 mem_gb:4.96 losses_after_forward:0.129 losses_after_in_ep_bound:0.128 losses_after_rm_padding:0.128
+INFO 2026-12-03 22:04:32 ot_train.py:894 step:800 smpl:13K ep:24 epch:2.01 loss:0.144 grdn:0.467 lr:1.4e-05 data_s:0.007 prep_s:0.008 updt_s:0.945 step_s:0.961 smp/s:17 mem_gb:4.95 losses_after_forward:0.138 losses_after_in_ep_bound:0.136 losses_after_rm_padding:0.136
+INFO 2026-12-03 22:05:51 ot_train.py:928 step 800: eval_loss=0.1294
+INFO 2026-12-03 22:06:40 ot_train.py:894 step:850 smpl:14K ep:26 epch:2.13 loss:0.128 grdn:0.428 lr:9.7e-06 data_s:0.002 prep_s:0.008 updt_s:0.988 step_s:1.000 smp/s:16 mem_gb:4.96 losses_after_forward:0.124 losses_after_in_ep_bound:0.121 losses_after_rm_padding:0.121
+INFO 2026-12-03 22:07:33 ot_train.py:894 step:900 smpl:14K ep:27 epch:2.26 loss:0.134 grdn:0.464 lr:6.2e-06 data_s:0.003 prep_s:0.009 updt_s:1.042 step_s:1.056 smp/s:15 mem_gb:4.96 losses_after_forward:0.133 losses_after_in_ep_bound:0.130 losses_after_rm_padding:0.130
+INFO 2026-12-03 22:08:49 ot_train.py:928 step 900: eval_loss=0.1316
+INFO 2026-12-03 22:10:07 ot_train.py:894 step:950 smpl:15K ep:29 epch:2.38 loss:0.121 grdn:0.414 lr:3.9e-06 data_s:0.005 prep_s:0.021 updt_s:1.538 step_s:1.567 smp/s:10 mem_gb:4.96 losses_after_forward:0.117 losses_after_in_ep_bound:0.115 losses_after_rm_padding:0.115
+INFO 2026-12-03 22:12:08 ot_train.py:928 step 1000: eval_loss=0.1260
+INFO 2026-12-03 22:12:08 ot_train.py:936 Checkpoint policy after step 1000

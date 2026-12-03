@@ -41,8 +41,8 @@ jobs:
         with:
           path: .hf
           key: hf-smolvla-${{ hashFiles('vla/env/smoke.py') }}
-      - name: Tests (locks + smoke)
-        run: uv run --frozen --no-sync --project vla/env/train pytest vla/env/tests -v
+      - name: Tests (locks, smoke, dataset repairs)
+        run: uv run --frozen --no-sync --project vla/env/train pytest vla/env/tests vla/train/tests -v
       - name: Smoke run (result for the report)
         run: uv run --frozen --no-sync --project vla/env/train python vla/env/smoke.py --json smoke-cpu.json
       - uses: actions/upload-artifact@v4

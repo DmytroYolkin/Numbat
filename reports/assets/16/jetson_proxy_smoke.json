@@ -1,0 +1,67 @@
+{
+  "repo": "/runs/dry1/export/merged_policy",
+  "revision": "5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6",
+  "device": "cpu",
+  "versions": {
+    "python": "3.12.16",
+    "platform": "linux-x86_64",
+    "torch": "2.8.0+cpu",
+    "torch_cuda": "None",
+    "lerobot": "0.7.0",
+    "transformers": "5.22.2",
+    "peft": "0.22.0"
+  },
+  "config": {
+    "vlm_model_name": "HuggingFaceTB/SmolVLM2-500M-Video-Instruct",
+    "chunk_size": 50,
+    "num_steps": 10,
+    "num_vlm_layers": 16,
+    "inputs": {
+      "observation.state": [
+        7
+      ],
+      "observation.images.camera1": [
+        3,
+        256,
+        256
+      ],
+      "observation.images.camera2": [
+        3,
+        256,
+        256
+      ],
+      "observation.images.camera3": [
+        3,
+        256,
+        256
+      ],
+      "observation.images.empty_camera_0": [
+        3,
+        480,
+        640
+      ],
+      "observation.images.empty_camera_1": [
+        3,
+        480,
+        640
+      ]
+    },
+    "action_dim": [
+      7
+    ]
+  },
+  "params_m": 450.0,
+  "action_shape": [
+    1,
+    50,
+    7
+  ],
+  "finite": true,
+  "timings_s": {
+    "config_s": 0.04,
+    "load_s": 32.1,
+    "forward_s": 4.8
+  },
+  "peak_rss_mb": 2695,
+  "passed": true
+}
