@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Issue | #15 |
-| PR | see PR "Closes #15" |
+| PR | #95 |
 | Author(s) | Dmytro |
 | Date | 2026-12-03 |
 | Status | interim: Jetson lock waits for #19; second-teammate install pending |
@@ -56,7 +56,7 @@
 | 8 | Smoke test, CUDA, 2 runs | **pass** both. Load 20.9 / 16.8 s, forward 2.03 / 1.85 s, peak GPU memory 1210 MB, peak RSS 3231 / 3207 MB | One cold call that includes CUDA initialisation. Not a latency measurement (that needs warm-up and ≥ 100 runs, `numbat_bench`) |
 | 9 | `uv lock` of `jetson/` | 66 packages in **13 min 59 s**; torch 2.8.0 / torchvision 0.23.0 from `jp6/cu129`; LeRobot 0.7.0, Transformers 5.22.2, NumPy 2.2.6 | Slow, see errors. `uv lock --check` of both locks afterwards: 0.5 s, offline, no cache, so CI does not pay this cost |
 | 10 | `pytest vla/env/tests` in the CPU environment (container of trial 3) | **13/13 passed** in 35.3 s | `tools/tests` incl. the new isolation test: 28/28 |
-| 11 | CI `vla` job on this PR | see PR checks | |
+| 11 | CI `vla` job on PR #95 ([run 47198182193](https://github.com/DmytroYolkin/Numbat/actions/runs/47198182193)), GitHub `ubuntu-24.04` runner, empty HF cache | **pass**, job 1 min 28 s: lock check < 1 s; fresh install 11 s (90 packages); tests 13/13 in 42 s; smoke run load 5.6 s, forward 8.07 s, peak RSS 2660 MB | 4-vCPU runner, so the forward pass is slower than on the laptop |
 
 Measurement setup: Windows 11 laptop, AMD Ryzen 9 7940HX (32 threads), RTX 4070 Laptop GPU 8 GB (driver 555.97, CUDA 12.5), Docker Desktop 27.5.1 (WSL2), uv 0.11.26. CPU numbers come from a container with all 32 threads, FP32, PyTorch 2.14.1+cpu. **These are not robot numbers.** Jetson latency and memory come from EC-07 with `numbat_bench`.
 
