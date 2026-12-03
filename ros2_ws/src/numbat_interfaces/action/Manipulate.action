@@ -1,0 +1,29 @@
+# coordinator -> vla adapter / arm_driver: one VLA primitive with the base stopped (context/01 §10.2).
+# Result: success / failure / uncertain + reason (uncertain -> coordinator pauses for a check, §6 phase 4).
+
+string PRIMITIVE_PICK="pick"          # instruction e.g. "pick up the eraser"
+string PRIMITIVE_PLACE="place"        # instruction e.g. "put the eraser in box 2"
+string PRIMITIVE_CARRY_POSE="carry_pose"   # scripted: fold arm into carry pose (keeps held object)
+
+string goal_id                # unique; copied into every ActionChunk of this goal
+string primitive              # PRIMITIVE_*
+string instruction            # text from config/objects.yaml (pick_instruction / place_instruction)
+string object_class
+uint32 target_id              # Target.id for pick; 0 otherwise
+uint8 box                     # 1..4 for place; 0 otherwise
+float32 timeout_s
+---
+string OUTCOME_SUCCESS="success"
+string OUTCOME_FAILURE="failure"
+string OUTCOME_UNCERTAIN="uncertain"
+
+string outcome                # OUTCOME_*
+string reason                 # e.g. "object not lifted", "timeout", "chunk rejected: image age 612 ms"
+float32 duration_s
+uint32 chunks_executed
+uint32 chunks_rejected
+---
+string stage                  # e.g. "observing", "executing", "verifying"
+uint32 chunks_executed
+float32 last_image_age_ms
+float32 elapsed_s

@@ -1,0 +1,7 @@
+# coordinator -> search_planner: next lookout pose for the requested classes (NAV-05, §6 phase 2).
+string[] object_classes       # requested classes; lookout distance per class from config (small blocks closer)
+bool reset_coverage           # true on a new task; coverage is kept across deliveries otherwise
+---
+bool has_lookout              # false = all reachable floor checked (-> phase 6)
+geometry_msgs/PoseStamped pose   # frame_id = map
+float32 coverage_ratio        # share of reachable floor seen, 0..1
