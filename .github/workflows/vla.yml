@@ -1,0 +1,51 @@
+name: vla
+
+# The pinned VLA environments (#15): both lockfiles are up to date, a fresh install of the
+# training lock (CPU build) works, and SmolVLA runs one forward pass on CPU.
+# Runs on a plain runner, separate from the ROS image (SYS-03).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vla-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: vla (env + SmolVLA CPU smoke test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      UV_PROJECT_ENVIRONMENT: ${{ github.workspace }}/.venv-vla
+      HF_HOME: ${{ github.workspace }}/.hf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.26"
+          enable-cache: true
+          cache-dependency-glob: vla/env/*/uv.lock
+      - name: Lockfiles match pyproject.toml
+        run: |
+          uv lock --check --project vla/env/train
+          uv lock --check --project vla/env/jetson
+      - name: Fresh install from the lockfile (CPU build)
+        run: uv sync --frozen --extra cpu --project vla/env/train
+      - name: Cache the pinned SmolVLA checkpoint
+        uses: actions/cache@v4
+        with:
+          path: .hf
+          key: hf-smolvla-${{ hashFiles('vla/env/smoke.py') }}
+      - name: Tests (locks + smoke)
+        run: uv run --frozen --no-sync --project vla/env/train pytest vla/env/tests -v
+      - name: Smoke run (result for the report)
+        run: uv run --frozen --no-sync --project vla/env/train python vla/env/smoke.py --json smoke-cpu.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vla-smoke-cpu
+          path: smoke-cpu.json

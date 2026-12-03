@@ -42,6 +42,8 @@ Same ROS 2 Jazzy stack as the robot, in Docker, on Linux or Windows (WSL2). Deta
 
 CI (`.github/workflows/ci.yml`) runs steps 5–7 in the same image on every PR.
 
+The VLA (LeRobot, PyTorch) is **not** in this image: it has its own pinned environment, installed with `uv sync --frozen --extra cpu --project vla/env/train` (`--extra cu126` on a GPU machine). See [vla/env/README.md](vla/env/README.md).
+
 ## How we work
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). In short: one issue → one branch `<N>-<slug>` → one PR with `Closes #N` and a report in `reports/` → CI green → squash merge (review optional). **No report = not done.**
