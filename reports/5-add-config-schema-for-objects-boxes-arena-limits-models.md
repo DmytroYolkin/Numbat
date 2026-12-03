@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Issue | #5 |
-| PR | see PR "Closes #5" |
+| PR | #89 |
 | Author(s) | Dmytro |
 | Date | 2026-12-03 |
 | Status | final |
@@ -45,7 +45,7 @@
 | 2 | `pytest config/tests`, jsonschema 4.26.0, PyYAML 6.0.4 (Windows 11, Python 3.12.3) | 42/42 passed, 5.5 s | — |
 | 3 | Same tests with jsonschema 4.10.3, PyYAML 6.0.1 (= Ubuntu 24.04 / Jazzy packages) | **42/42 failed** | `KeyError: 'numbat/numbat/objects.schema.json'`, see errors table |
 | 4 | Trial 3 after the fix | 42/42 passed, 5.8 s | Both version sets now run in CI |
-| 5 | CI `python` workflow on the PR | see PR checks | — |
+| 5 | CI `python` workflow on PR #89 (`ubuntu-24.04`, Python 3.12) | jazzy: pass 16 s; latest: pass 16 s | [run 47129795943](https://github.com/DmytroYolkin/Numbat/actions/runs/47129795943) |
 
 Invalid cases covered (each fails with file + path + reason):
 
@@ -81,7 +81,7 @@ Example message: `objects.yaml: classes[0].max_weight_g: 80 is greater than the 
 
 ### Evidence
 - Files: `config/*.yaml`, `config/numbat_config/`, `config/tests/test_config.py`, `.github/workflows/python.yml`.
-- CI runs: PR checks `python / pytest (jazzy)`, `python / pytest (latest)`.
+- CI: [run 47129795943](https://github.com/DmytroYolkin/Numbat/actions/runs/47129795943) — `pytest (jazzy)` and `pytest (latest)` pass.
 - Measurement setup: Windows 11 laptop, Python 3.12.3; CI on `ubuntu-24.04`, Python 3.12.
 
 ### Report-ready summary
