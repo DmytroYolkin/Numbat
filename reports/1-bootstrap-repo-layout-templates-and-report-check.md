@@ -28,7 +28,7 @@
 |---|---|---|---|
 | 1 | `pytest tools/tests` (laptop, Windows 11, Python 3.12.3, pytest 7.4.4) | 19/19 passed, 0.18 s | Covers keywords, HTML comments, other-issue reports (`11-*` ≠ `1-*`), empty report, template, 0 and 2 closed issues, skip label, event-file input |
 | 2 | PR #88 pushed **without** report | `report-check` **fail** in 5 s — "Issue #1 has no report. Add reports/1-&lt;slug&gt;.md" | [run 47127537629](https://github.com/DmytroYolkin/Numbat/actions/runs/47127537629) |
-| 3 | PR #88 **with** this report | `report-check` **pass** | Run link in the PR checks of the commit that adds this file |
+| 3 | PR #88 **with** this report | `report-check` **pass** in 5 s — "Issue #1: report found" | [run 47127741611](https://github.com/DmytroYolkin/Numbat/actions/runs/47127741611) |
 
 ### Errors and fixes
 | Problem | Cause (found / suspected) | Fix or workaround |
@@ -48,7 +48,7 @@
 - None to the design.
 
 ### Evidence
-- PR #88; failing run [47127537629](https://github.com/DmytroYolkin/Numbat/actions/runs/47127537629); passing run in the PR #88 checks.
+- PR #88; failing run [47127537629](https://github.com/DmytroYolkin/Numbat/actions/runs/47127537629); passing run [47127741611](https://github.com/DmytroYolkin/Numbat/actions/runs/47127741611).
 - Branch protection: `gh api repos/DmytroYolkin/Numbat/branches/main/protection` → 1 review, `report-check`, linear history.
 - Measurement setup: GitHub Actions `ubuntu-latest`, Python 3.12.
 
