@@ -8,7 +8,7 @@
 4. **Report**: copy [`reports/TEMPLATE.md`](reports/TEMPLATE.md) to `reports/<N>-<slug>.md` and fill it in: result vs acceptance, every trial with numbers and units (failed and abandoned ones too), errors and fixes, decisions with alternatives, adjustments with affected IDs, evidence, a 2–5 sentence summary, follow-ups. Images go to `reports/assets/<N>/`. Long issues add an interim section after each trial batch.
 5. **Pull request** from the template: `Closes #N` for exactly one issue, report path, checklist.
 6. **CI** must pass. `report-check` fails the PR when the closed issue has no `reports/<N>-*.md`.
-7. **Review**: at least **1 approval from another teammate**. The author never approves their own PR.
+7. **Review** (optional): no approval is required. Ask a teammate when you want a second pair of eyes; merge once CI is green.
 8. **Squash merge**, then delete the branch.
 
 **No report in `/reports` = not done** (DEC-006, DEC-007).
