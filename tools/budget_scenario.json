@@ -1,0 +1,21 @@
+{
+  "description": "Planning assumptions only; replace using EC-06 and EC-08 measurements. Decimal GB throughout.",
+  "capacity_gb": 8.0,
+  "bandwidth_gb_s": 68.0,
+  "effective_bandwidth_fraction": 0.5,
+  "os_gb": 1.2,
+  "ros_gb": 0.4,
+  "nav2_gb": 0.8,
+  "sensor_buffers_gb": 0.25,
+  "cuda_runtime_gb": 0.5,
+  "yolo_activations_buffers_gb": 0.3,
+  "vla_activations_per_fp16_weight_byte": 1.5,
+  "vla_extra_buffers_gb": 0.3,
+  "whisper_activations_buffers_gb": 0.5,
+  "chunk_steps": 10,
+  "remaining_steps_at_async_trigger": 5,
+  "serial_bytes_per_control_step": 64,
+  "serial_bits_per_byte": 10,
+  "streamed_weight_passes_per_inference": 1,
+  "dense_parameter_passes_proxy": 1
+}
