@@ -1,0 +1,4 @@
+# Nominal: everything succeeds; node defaults apply (see numbat_mock/*.py DEFAULTS).
+mock_control_link:
+  ros__parameters:
+    connected: true

@@ -37,7 +37,7 @@ Same ROS 2 Jazzy stack as the robot, in Docker, on Linux or Windows (WSL2). Deta
 5. Build the ROS workspace: `docker compose run --rm dev colcon build`
 6. Run the ROS tests: `docker compose run --rm dev bash -c "colcon test && colcon test-result --verbose"`
 7. Run the Python tests: `docker compose run --rm pytest`
-8. Open a shell with ROS and the workspace sourced: `docker compose run --rm dev`
+8. Open a shell with ROS and the workspace sourced: `docker compose run --rm dev`. Mock robot instead of the real one: `docker compose run --rm mock` ([numbat_mock](ros2_ws/src/numbat_mock/README.md))
 9. RViz / rqt connected to the robot: [docs/dev-setup.md → Connecting to the robot](docs/dev-setup.md#connecting-to-the-robot).
 
 CI (`.github/workflows/ci.yml`) runs steps 5–7 in the same image on every PR.

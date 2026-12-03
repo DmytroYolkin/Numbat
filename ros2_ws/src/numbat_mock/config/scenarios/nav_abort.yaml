@@ -1,0 +1,5 @@
+# Navigation abort: every NavigateToPose goal aborts after 1 s; the robot stops where it is.
+mock_base:
+  ros__parameters:
+    nav_outcome: abort
+    nav_abort_after_s: 1.0

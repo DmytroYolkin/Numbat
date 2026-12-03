@@ -1,0 +1,4 @@
+# Interlock: the arm refuses Manipulate goals until /interlock/base_stopped is true (SAF-04).
+mock_arm:
+  ros__parameters:
+    require_base_stopped: true

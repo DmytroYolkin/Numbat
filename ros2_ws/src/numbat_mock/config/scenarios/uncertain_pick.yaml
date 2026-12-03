@@ -1,0 +1,4 @@
+# Uncertain pick: Manipulate returns "uncertain" → coordinator pauses for a check (§6 phase 4).
+mock_arm:
+  ros__parameters:
+    pick_outcome: uncertain
