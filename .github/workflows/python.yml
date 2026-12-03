@@ -1,0 +1,38 @@
+name: python
+
+# CPU-only Python tests. "jazzy" pins the versions shipped with Ubuntu 24.04 / ROS 2 Jazzy
+# (what the robot container has), "latest" uses current releases.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: pytest (${{ matrix.deps }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        deps: [jazzy, latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          if [ "${{ matrix.deps }}" = "jazzy" ]; then
+            pip install "jsonschema==4.10.3" "PyYAML==6.0.1"
+          fi
+          pip install -e "config[test]"
+      - name: Validate repo config
+        run: python -m numbat_config
+      - name: Test config loader
+        run: pytest config/tests -q
+      - name: Test repo tools
+        run: pytest tools/tests -q

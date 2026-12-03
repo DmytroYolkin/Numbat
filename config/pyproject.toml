@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "numbat-config"
+version = "0.1.0"
+description = "Validated Numbat configuration: objects, arena, robot limits, model candidates"
+requires-python = ">=3.10"
+# Versions available in Ubuntu 24.04 / ROS 2 Jazzy: python3-yaml 6.0.1, python3-jsonschema 4.10.3
+dependencies = ["PyYAML>=6.0", "jsonschema>=4.10"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+numbat-config = "numbat_config.__main__:main"
+
+[tool.setuptools]
+packages = ["numbat_config", "numbat_config.schemas"]
+
+[tool.setuptools.package-data]
+"numbat_config.schemas" = ["*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

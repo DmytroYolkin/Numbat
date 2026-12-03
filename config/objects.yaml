@@ -1,0 +1,74 @@
+# Object classes and box mapping — single source of truth (DEC-010).
+# Source: context/01 §2 (objects), §4.1 (scope), §8.3 (instructions).
+# Status: DRAFT from context v1.2 — frozen as spec v1 by #12 (approved by all three + DEC line).
+# Units are in the key names. "TBD" = not decided or measured yet; never guess a value.
+# Class names are the strings used in messages, YOLO labels and parser output; colour is never a sorting key.
+schema_version: 1
+spec_version: draft   # set to 1 when #12 freezes the spec
+
+scene:
+  max_objects_per_run: 12      # §4.1 "up to ≈ 12 objects per run"
+  max_overlap_pct: 25          # §4.1 objects lying separately, overlap ≤ 25 %
+  min_specimens_per_class: 6   # §2 ≥ 6 specimens per class, different brands and colours
+
+classes:
+  - id: 0
+    name: screwdriver
+    yolo_class_index: 0
+    box: 1
+    optional: false
+    max_weight_g: 70
+    size_mm:
+      length: {min: 70, max: 120}
+      handle_width: {min: 25, max: 35}
+      handle_accessible_length: {min: 30}
+    grasp_part: handle, not the shaft
+    pick_instruction: pick up the screwdriver
+    place_instruction: put the screwdriver in box 1
+    synonyms: [screwdriver, screwdrivers, screw driver, screw drivers]
+    notes: Handle depth gives the map position.
+
+  - id: 1
+    name: eraser
+    yolo_class_index: 1
+    box: 2
+    optional: false
+    max_weight_g: 70
+    size_mm:
+      length: {min: 45, max: 70}
+      width: {min: 25, max: 35}
+      height: {min: 18, max: 25}
+    grasp_part: broad faces, tall enough for the gripper fingers
+    pick_instruction: pick up the eraser
+    place_instruction: put the eraser in box 2
+    synonyms: [eraser, erasers]
+    notes: Large block eraser; stable broad face.
+
+  - id: 2
+    name: glue_stick
+    yolo_class_index: 2
+    box: 3
+    optional: false
+    max_weight_g: 70
+    size_mm:
+      length: {min: 80, max: 120}
+      diameter: {min: 25, max: 35}
+    grasp_part: barrel, not the loose cap
+    pick_instruction: pick up the glue stick
+    place_instruction: put the glue stick in box 3
+    synonyms: [glue stick, glue sticks, gluestick, gluesticks]
+    notes: Capped glue stick; may roll.
+
+  - id: 3
+    name: small_block
+    yolo_class_index: 3
+    box: 4
+    optional: true             # extra class (§2); demos recorded once the main classes work (§9.1)
+    max_weight_g: 70
+    size_mm:
+      longest_side: {max: 40, max_exclusive: true}   # box 4 = measured size < 40 mm (PER-06)
+    grasp_part: TBD
+    pick_instruction: pick up the small block
+    place_instruction: put the small block in box 4
+    synonyms: [small block, small blocks, block, blocks]
+    notes: Wooden cubes, Duplo bricks; size from mask + depth.

@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://numbat.invalid/schemas/robot.schema.json",
+  "title": "Numbat robot limits (config/robot.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "platform", "base", "arm", "sensors", "navigation", "timing"],
+  "properties": {
+    "schema_version": {"$ref": "#/$defs/schema_version"},
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "footprint_mm", "mass_kg", "base_payload_kg", "battery"],
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "footprint_mm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width", "height"],
+          "properties": {
+            "length": {"$ref": "#/$defs/pos_or_tbd"},
+            "width": {"$ref": "#/$defs/pos_or_tbd"},
+            "height": {"$ref": "#/$defs/pos_or_tbd"}
+          }
+        },
+        "mass_kg": {"$ref": "#/$defs/pos_or_tbd"},
+        "base_payload_kg": {"$ref": "#/$defs/pos_or_tbd"},
+        "battery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["voltage_v", "capacity_ah", "runtime_h"],
+          "properties": {
+            "voltage_v": {"$ref": "#/$defs/pos_or_tbd"},
+            "capacity_ah": {"$ref": "#/$defs/pos_or_tbd"},
+            "runtime_h": {"$ref": "#/$defs/pos_or_tbd"}
+          }
+        }
+      }
+    },
+    "base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["drive_mode", "top_speed_mps", "max_linear_speed_mps", "max_angular_speed_radps", "lab_safety_layer"],
+      "properties": {
+        "drive_mode": {"enum": ["differential", "ackermann", "mecanum", "four_wheel_differential"]},
+        "top_speed_mps": {"type": "number", "exclusiveMinimum": 0},
+        "max_linear_speed_mps": {"type": "number", "exclusiveMinimum": 0, "maximum": 0.3,
+                                 "description": "SAF-01: speed cap 0.3 m/s"},
+        "max_angular_speed_radps": {"$ref": "#/$defs/pos_or_tbd"},
+        "lab_safety_layer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_linear_speed_mps", "max_angular_speed_radps", "cmd_vel_timeout_s"],
+          "properties": {
+            "max_linear_speed_mps": {"$ref": "#/$defs/pos_or_tbd"},
+            "max_angular_speed_radps": {"$ref": "#/$defs/pos_or_tbd"},
+            "cmd_vel_timeout_s": {"$ref": "#/$defs/pos_or_tbd"}
+          }
+        }
+      }
+    },
+    "arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "dof", "payload_incl_gripper_g", "max_object_weight_g", "reach_mm", "positioning_accuracy_mm",
+                   "min_joint_state_rate_hz", "serial", "joint_limits_deg", "gripper_max_opening_mm", "carry_pose_deg",
+                   "workspace_box_m", "pick_zone_polygon_m"],
+      "properties": {
+        "model": {"$ref": "#/$defs/text"},
+        "dof": {"type": "integer", "minimum": 1},
+        "payload_incl_gripper_g": {"type": "number", "exclusiveMinimum": 0},
+        "max_object_weight_g": {"type": "number", "exclusiveMinimum": 0, "maximum": 70},
+        "reach_mm": {"type": "number", "exclusiveMinimum": 0},
+        "positioning_accuracy_mm": {"$ref": "#/$defs/pos_or_tbd"},
+        "min_joint_state_rate_hz": {"type": "number", "exclusiveMinimum": 0},
+        "serial": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["port", "baud"],
+          "properties": {
+            "port": {"$ref": "#/$defs/text"},
+            "baud": {"type": "integer", "minimum": 1}
+          }
+        },
+        "joint_limits_deg": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["joint", "min", "max"],
+            "properties": {
+              "joint": {"$ref": "#/$defs/text"},
+              "min": {"type": "number", "minimum": -180, "maximum": 180},
+              "max": {"type": "number", "minimum": -180, "maximum": 180}
+            }
+          }
+        },
+        "gripper_max_opening_mm": {"$ref": "#/$defs/pos_or_tbd"},
+        "carry_pose_deg": {"anyOf": [{"$ref": "#/$defs/tbd"}, {"type": "array", "items": {"type": "number"}}]},
+        "workspace_box_m": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": {"$ref": "#/$defs/xyz_or_tbd"},
+            "max": {"$ref": "#/$defs/xyz_or_tbd"}
+          }
+        },
+        "pick_zone_polygon_m": {
+          "anyOf": [
+            {"$ref": "#/$defs/tbd"},
+            {"type": "array", "minItems": 3,
+             "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}
+          ]
+        }
+      }
+    },
+    "sensors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["depth", "lidar", "min_obstacle_height_mm"],
+      "properties": {
+        "depth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_range_m", "max_range_m", "resolution_px", "rate_hz", "fov_deg"],
+          "properties": {
+            "min_range_m": {"type": "number", "minimum": 0},
+            "max_range_m": {"type": "number", "exclusiveMinimum": 0},
+            "resolution_px": {
+              "type": "object", "additionalProperties": false, "required": ["width", "height"],
+              "properties": {"width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}}
+            },
+            "rate_hz": {"type": "number", "exclusiveMinimum": 0},
+            "fov_deg": {
+              "type": "object", "additionalProperties": false, "required": ["horizontal", "vertical"],
+              "properties": {
+                "horizontal": {"type": "number", "exclusiveMinimum": 0, "maximum": 360},
+                "vertical": {"type": "number", "exclusiveMinimum": 0, "maximum": 180}
+              }
+            }
+          }
+        },
+        "lidar": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_range_m", "max_range_m", "rate_hz"],
+          "properties": {
+            "min_range_m": {"type": "number", "minimum": 0},
+            "max_range_m": {"type": "number", "exclusiveMinimum": 0},
+            "rate_hz": {"$ref": "#/$defs/range"}
+          }
+        },
+        "min_obstacle_height_mm": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "navigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["docking_tolerance", "localization_tolerance", "max_repark_attempts"],
+      "properties": {
+        "docking_tolerance": {"$ref": "#/$defs/tolerance"},
+        "localization_tolerance": {"$ref": "#/$defs/tolerance"},
+        "max_repark_attempts": {"type": "integer", "minimum": 0}
+      }
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control_loop_hz", "min_free_ram_gb", "image_age_p95_max_ms", "image_age_reject_ms",
+                   "contact_loss_pause_s", "pause_stop_max_s"],
+      "properties": {
+        "control_loop_hz": {"type": "number", "exclusiveMinimum": 0},
+        "min_free_ram_gb": {"type": "number", "minimum": 0},
+        "image_age_p95_max_ms": {"type": "number", "exclusiveMinimum": 0},
+        "image_age_reject_ms": {"type": "number", "exclusiveMinimum": 0},
+        "contact_loss_pause_s": {"type": "number", "exclusiveMinimum": 0},
+        "pause_stop_max_s": {"type": "number", "exclusiveMinimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "tolerance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position_m", "yaw_deg"],
+      "properties": {
+        "position_m": {"type": "number", "exclusiveMinimum": 0},
+        "yaw_deg": {"type": "number", "exclusiveMinimum": 0}
+      }
+    }
+  }
+}
