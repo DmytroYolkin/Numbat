@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Issue | #96 |
-| PR | see PR "Closes #96" |
+| PR | #97 |
 | Author(s) | Dmytro |
 | Date | 2026-12-03 |
 | Status | final |
@@ -41,12 +41,15 @@
 | 3 | `pytest bench/tests` with the fix (Windows laptop, Python 3.12) | **28/28 passed** in 9.6 s | — |
 | 4 | Reproduction in numbat-dev:jazzy, 100 runs | **10 samples**, 9.52 W, energy 21.33 mJ/inference; p50 2.136 ms, 445 Hz | Fake profile `load` = 9.5 W, so the value is right |
 | 5 | Same, 3000 runs | 327 samples, 9.49 W, 21.26 mJ/inference | Same power as the short run (trial 7 of #6: 290 samples, 9.49 W) |
+| 6 | CI `pytest (bench)` on PR #97, first push | **1 failed** / 27: slow-start test got 0 samples; the 100 timed runs took only **0.021 s** on the runner | Test bug: a 21 ms window holds about 4 lines of a 5 ms stream, so the count depends on scheduling. The fix itself worked (it waited, then warned correctly) |
+| 7 | Test uses `SleepyModel` (dummy + fixed 2 ms per inference → window ≥ 0.2 s) | laptop 5/5 runs of `test_runner.py` pass; dev container with `--cpus 2`, 6/6 runs of `bench/tests` (28 passed) | Window length no longer depends on runner speed |
 
 Measurement setup: numbat-dev:jazzy (#3) on Docker Desktop 27.5.1, Windows 11 laptop (Ryzen 9 7940HX); dummy model, fake tegrastats. These numbers only check the harness. They are not model results.
 
 ### Errors and fixes
 | Problem | Cause (found / suspected) | Fix or workaround |
 |---|---|---|
+| Slow-start test failed in CI (trial 6) | The dummy model is so fast on the runner that the timed window (21 ms) was too short for ≥ 3 samples | Fixed-duration test model (`SleepyModel`) |
 | First version of the new tests did not compile | Heredoc turned `\n` inside the test's script strings into real newlines | Fixed by hand in the file |
 
 ### Decisions

@@ -111,11 +111,24 @@ def _fake_stream(first_line_after_s: float, interval_s: float) -> list[str]:
 LINE_8W = "RAM 3000/7620MB SWAP 0/3810MB CPU [10%@1510,off] GR3D_FREQ 50% gpu@50.0C VDD_IN 8000mW/8000mW"
 
 
+class SleepyModel(DummyModel):
+    """Dummy model with a fixed ≥ 2 ms inference: 100 timed runs always span ≥ 0.2 s.
+
+    The plain dummy model can finish 100 runs in ~20 ms on a fast runner, too short a window
+    for a 5 ms stream, which would make the sample count depend on scheduling.
+    """
+
+    def infer(self, x):
+        import time
+        time.sleep(0.002)
+        return super().infer(x)
+
+
 def test_waits_for_slow_tegrastats_start():
     """#96: the stream starts 1.5 s late (like `ros2 run`); a short benchmark still gets power."""
     logger = TegrastatsLogger(command=_fake_stream(1.5, 0.005), sample_meminfo=False)
     with logger:  # no sleep here: run_benchmark has to wait itself
-        r = run_benchmark(DummyModel(input_px=64, hidden=64), runs=100, warmup=1, logger=logger)
+        r = run_benchmark(SleepyModel(input_px=64, hidden=64), runs=100, warmup=1, logger=logger)
     assert r.system["samples"] >= 3, r.system
     assert r.system["power_avg_w"] == pytest.approx(8.0)
     assert r.energy_per_inference_j is not None
