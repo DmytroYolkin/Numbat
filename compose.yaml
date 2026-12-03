@@ -1,0 +1,62 @@
+# Numbat dev container (#3). Quick start:
+#   docker compose build dev
+#   docker compose run --rm dev colcon build
+#   docker compose run --rm dev colcon test
+#   docker compose run --rm pytest
+# The repo is mounted at /group/ws/src/numbat (same path as on the robot); build/install/log live in
+# named volumes, so the host checkout stays clean and Windows bind-mount I/O stays out of the build.
+x-common: &common
+  image: numbat-dev:jazzy
+  volumes:
+    - .:/group/ws/src/numbat
+    - ws-build:/group/ws/build
+    - ws-install:/group/ws/install
+    - ws-log:/group/ws/log
+  working_dir: /group/ws
+  network_mode: host            # DDS discovery with the robot (Linux / WSL2 mirrored networking)
+  environment:
+    ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}                         # set to the robot's ID (G-15), see .env.example
+    ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
+    RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+  stdin_open: true
+  tty: true
+
+services:
+  dev:
+    <<: *common
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dev
+
+  pytest:                       # Python packages (config, bench, laptop, ...) on the Jazzy libraries
+    <<: *common
+    working_dir: /group/ws/src/numbat
+    command: tools/ci/pytest_packages.sh
+
+  gui:
+    <<: *common
+    image: numbat-gui:jazzy
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: gui
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_AUTOMATIC_DISCOVERY_RANGE:-SUBNET}
+      RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+      DISPLAY: ${DISPLAY:-:0}
+      WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:-}
+      XDG_RUNTIME_DIR: ${XDG_RUNTIME_DIR:-/tmp}
+    volumes:
+      - .:/group/ws/src/numbat
+      - ws-build:/group/ws/build
+      - ws-install:/group/ws/install
+      - ws-log:/group/ws/log
+      - /tmp/.X11-unix:/tmp/.X11-unix
+    command: rviz2
+
+volumes:
+  ws-build:
+  ws-install:
+  ws-log:

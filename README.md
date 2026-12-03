@@ -28,7 +28,19 @@ Every folder except `ros2_ws/` has a `COLCON_IGNORE`, so the whole repo can be c
 
 ## Development setup
 
-The Jazzy dev container and CI are added in #3; the steps will be listed here.
+Same ROS 2 Jazzy stack as the robot, in Docker, on Linux or Windows (WSL2). Details, RViz and Wi-Fi: [docs/dev-setup.md](docs/dev-setup.md).
+
+1. Install **git** and **Docker** (Linux: Docker Engine + compose plugin; Windows: Docker Desktop with the WSL2 backend).
+2. Clone: `git clone https://github.com/DmytroYolkin/Numbat.git && cd Numbat` (Windows: clone inside WSL, e.g. `~/Numbat`, for fast builds).
+3. `cp .env.example .env` (set `ROS_DOMAIN_ID` to the robot's ID before connecting to it).
+4. Build the image (first time ≈ 5 min, 4 GB): `docker compose build dev`
+5. Build the ROS workspace: `docker compose run --rm dev colcon build`
+6. Run the ROS tests: `docker compose run --rm dev bash -c "colcon test && colcon test-result --verbose"`
+7. Run the Python tests: `docker compose run --rm pytest`
+8. Open a shell with ROS and the workspace sourced: `docker compose run --rm dev`
+9. RViz / rqt connected to the robot: [docs/dev-setup.md → Connecting to the robot](docs/dev-setup.md#connecting-to-the-robot).
+
+CI (`.github/workflows/ci.yml`) runs steps 5–7 in the same image on every PR.
 
 ## How we work
 

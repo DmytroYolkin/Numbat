@@ -1,0 +1,5 @@
+# Lab rule (context/01 §10.1): colcon build --symlink-install
+build:
+  symlink-install: true
+test:
+  event-handlers: ["console_direct+"]
