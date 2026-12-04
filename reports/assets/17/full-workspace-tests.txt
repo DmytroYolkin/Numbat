@@ -1,0 +1,83 @@
+ Container numbat-dev-run-5eb52af7bedd Creating
+ Container numbat-dev-run-5eb52af7bedd Created
+Starting >>> numbat_interfaces
+UpdateCTestConfiguration  from :/group/ws/build/numbat_interfaces/CTestConfiguration.ini
+Parse Config file:/group/ws/build/numbat_interfaces/CTestConfiguration.ini
+   Site: docker-desktop
+   Build name: (empty)
+ Add coverage exclude regular expressions.
+Create new tag: 20261204-0016 - Experimental
+UpdateCTestConfiguration  from :/group/ws/build/numbat_interfaces/CTestConfiguration.ini
+Parse Config file:/group/ws/build/numbat_interfaces/CTestConfiguration.ini
+Test project /group/ws/build/numbat_interfaces
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: test_python_types
+
+1: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml" "--package-name" "numbat_interfaces" "--output-file" "/group/ws/build/numbat_interfaces/ament_cmake_pytest/test_python_types.txt" "--env" "NUMBAT_INTERFACES_INCLUDE=/group/ws/install/numbat_interfaces/include/numbat_interfaces/numbat_interfaces" "--command" "/usr/bin/python3" "-u" "-m" "pytest" "/group/ws/src/numbat/ros2_ws/src/numbat_interfaces/test/test_python_types.py" "-o" "cache_dir=/group/ws/build/numbat_interfaces/ament_cmake_pytest/test_python_types/.cache" "--junit-xml=/group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml" "--junit-prefix=numbat_interfaces"
+1: Working Directory: /group/ws/build/numbat_interfaces
+1: Test timeout computed to be: 60
+1: -- run_test.py: extra environment variables:
+1:  - NUMBAT_INTERFACES_INCLUDE=/group/ws/install/numbat_interfaces/include/numbat_interfaces/numbat_interfaces
+1: -- run_test.py: invoking following command in '/group/ws/build/numbat_interfaces':
+1:  - /usr/bin/python3 -u -m pytest /group/ws/src/numbat/ros2_ws/src/numbat_interfaces/test/test_python_types.py -o cache_dir=/group/ws/build/numbat_interfaces/ament_cmake_pytest/test_python_types/.cache --junit-xml=/group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml --junit-prefix=numbat_interfaces
+1: ============================= test session starts ==============================
+1: platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0
+1: cachedir: build/numbat_interfaces/ament_cmake_pytest/test_python_types/.cache
+1: rootdir: /group/ws
+1: plugins: ament-flake8-0.17.5, ament-xmllint-0.17.5, ament-pep257-0.17.5, launch-testing-3.4.13, ament-lint-0.17.5, launch-testing-ros-0.26.13, ament-copyright-0.17.5, typeguard-4.1.5, colcon-core-0.21.3
+1: collected 7 items
+1:
+1: ../../src/numbat/ros2_ws/src/numbat_interfaces/test/test_python_types.py . [ 14%]
+1: ......                                                                   [100%]
+1:
+1: - generated xml file: /group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml -
+1: ============================== 7 passed in 0.63s ===============================
+1: -- run_test.py: return code 0
+1: -- run_test.py: verify result file '/group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml'
+1/1 Test #1: test_python_types ................   Passed    1.35 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+pytest    =   1.35 sec*proc (1 test)
+
+Total Test time (real) =   1.36 sec
+Finished <<< numbat_interfaces [1.40s]
+Starting >>> numbat_arm_driver
+Starting >>> numbat_mock
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0
+cachedir: /group/ws/build/numbat_arm_driver/.pytest_cache
+rootdir: /group/ws/src/numbat/ros2_ws/src/numbat_arm_driver
+plugins: ament-flake8-0.17.5, ament-xmllint-0.17.5, ament-pep257-0.17.5, launch-testing-3.4.13, ament-lint-0.17.5, launch-testing-ros-0.26.13, ament-copyright-0.17.5, typeguard-4.1.5, colcon-core-0.21.3
+collected 27 items
+
+test/test_core.py .......................                                [ 85%]
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0
+cachedir: /group/ws/build/numbat_mock/.pytest_cache
+rootdir: /group/ws/src/numbat/ros2_ws/src/numbat_mock
+plugins: ament-flake8-0.17.5, ament-xmllint-0.17.5, ament-pep257-0.17.5, launch-testing-3.4.13, ament-lint-0.17.5, launch-testing-ros-0.26.13, ament-copyright-0.17.5, typeguard-4.1.5, colcon-core-0.21.3
+collected 26 items
+
+test/test_node.py ....                                                   [100%]
+
+------- generated xml file: /group/ws/build/numbat_arm_driver/pytest.xml -------
+============================== 27 passed in 3.91s ==============================
+Finished <<< numbat_arm_driver [5.49s]
+test/test_mock_launch.py .                                               [  3%]
+test/test_nodes.py .................                                     [ 69%]
+test/test_scenarios.py ........                                          [100%]
+
+---------- generated xml file: /group/ws/build/numbat_mock/pytest.xml ----------
+============================= 26 passed in 24.10s ==============================
+Finished <<< numbat_mock [24.1s]
+
+Summary: 3 packages finished [26.5s]
+Summary: 61 tests, 0 errors, 0 failures, 0 skipped
