@@ -1,0 +1,9 @@
+{
+  "instruction": "Put the mock block in the mock box",
+  "class_id": "mock-block",
+  "box_id": "mock-box",
+  "specimen_id": "MOCK-ONLY",
+  "position_cell": "mock-A1",
+  "session_id": "mock-session",
+  "distractor": false
+}

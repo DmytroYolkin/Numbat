@@ -1,0 +1,128 @@
+# Demonstration recording (#57)
+
+`numbat_recording` stages episodes in ROS using the guarded #17 arm driver.
+`export.py` converts them **offline** in the pinned VLA training environment.
+There are no ML dependencies in ROS, no uploads and no base velocity publisher.
+The recorder replaces the standalone `arm_driver` process: **never run both serial owners**.
+
+## Mock verification (no robot)
+
+Build the ROS workspace as in `ros2_ws/README.md`, then:
+
+```bash
+source /group/ws/install/setup.bash
+export PYTHONPATH=/group/ws/src/numbat/config:$PYTHONPATH
+python3 -m pytest ros2_ws/src/numbat_recording/test -v
+```
+
+The integration test drives the real `RecordingArm` node with its synthetic serial backend,
+gamepad messages and camera frames. It verifies successful dispatch capture, episode
+controls, interlock rejection and discard. No devices or network are needed.
+
+In a separate shell/environment (repository root):
+
+```bash
+uv sync --frozen --extra cpu --project vla/env/train
+uv run --frozen --no-sync --project vla/env/train pytest vla/recording/tests -v
+```
+
+This writes **two mock episodes**, exports them using `LeRobotDataset.create`, and
+loads a batch through the **same `make_dataset` factory as `lerobot-train`**, using
+SmolVLA's 50-step action chunks. It checks both camera pixels, state, action values,
+episode boundaries and metadata. No checkpoint download or GPU is required.
+These test fixtures are synthetic and must never enter the real training dataset.
+
+## Recording process
+
+Example ROS command, **mock by default** (absolute paths required for outputs/config):
+
+```bash
+ros2 run numbat_recording recording_arm --ros-args \
+  -p recording_root:=/group/data/demos-raw \
+  -p episode_config:=/group/ws/src/numbat/vla/recording/episode.example.json \
+  -p base_image_topic:=/camera/base/image_raw \
+  -p wrist_image_topic:=/camera/wrist/image_raw
+```
+
+Provide RGB8 or BGR8 images and a gamepad publisher on `arm/joy` in the same namespace.
+The #17 `interlock/base_stopped` confirmation is required for every jog. This recorder
+does not create that confirmation or bypass any arm guard. All inherited hardware
+requirements (explicit enable, measured serial/gripper calibration, FK/workspace)
+still apply. Do not enable hardware until those prerequisites are verified.
+
+| Parameter | Default / meaning |
+|---|---|
+| `recording_fps` | 10 Hz; integer 1–60; choose a rate supported by both cameras |
+| `max_age_s`, `max_skew_s` | 0.15 s freshness, 0.10 s maximum receive-time spread |
+| `joy_axes` | `[0,1,2,3,4,5]`: six incremental joint controls inherited from #17 |
+| `deadman_button` | 0: hold to jog; release cancels pending motion |
+| `record_start_button` | 1: start a new episode on a rising edge |
+| `record_stop_button` | 2: commit; wait for the last jog to finish first |
+| `record_discard_button` | 3: delete the active episode only |
+| `gripper_open_button`, `gripper_close_button` | 4 / 5; apply only while deadman is held |
+| `gripper_step` | 0.02 open-fraction increment per Joy message |
+
+Map axes/buttons to the actual controller **in mock first**. Verify neutral axes really
+read zero (some trigger axes rest at -1); do not use that mapping on hardware unchanged.
+Jog speed depends on Joy message rate and #17's configured step/guards. Joy jog updates
+while a motion is active are ignored rather than queued; the previous dispatched target
+remains the action label. A rejected/failed/cancelled motion makes the episode ineligible
+for export. Use a modest Joy repeat rate (for example 10 Hz) and discard failures.
+
+Copy `episode.example.json` outside git and set the real instruction, class/box,
+specimen ID, position cell, distractor flag and session ID before starting the process.
+Use the specimen registry; example IDs are **not real specimens**. Restart the process
+to change metadata between trials. Prepare both streams, perform a small verified jog
+to establish a dispatched target, let it finish, then press start. Release deadman and
+let the current jog finish before pressing stop. Start/stop/discard do not require
+deadman; simultaneous episode controls discard. A shutdown discards the active episode.
+
+## Timing, action labels and failures
+
+Frames are sampled on a fixed grid starting at the first recording timer tick. Each
+sample uses the most recent image/state received before that tick. Original ROS image
+stamps and monotonic receive times are retained. The USB camera's host timestamps are
+**not hardware synchronization**. The receive-age/skew gates bound software association;
+they do not establish optical capture simultaneity or camera calibration.
+
+State/action each contain six joint positions **in radians**, followed by gripper
+**normalized open fraction [0,1]**. Names/order come from #17. Actions are the last
+target successfully written by the guarded serial backend, held until a new dispatch;
+they are not copies of measured joints or unaccepted Joy requests. Failed/cancelled
+motions invalidate an active episode. The recorder samples state separately from #17's
+ROS publication; this adds one feedback read per joint-state timer cycle.
+
+Every committed `episode-*/episode.json` includes the requested rate, effective rate,
+recorded/scheduled frame counts, dropped frames by reason, motion failures and metadata.
+Stale/missing streams, absent dispatched targets, receive skew, image shape changes
+and missed timer slots are counted. The cache holds at most 32 samples per stream.
+At two 640×480 RGB cameras and 10 Hz, raw PPM staging is approximately **18.4 MB/s**
+(calculated, uncompressed; roughly 1.1 GB/min). Collect short episodes, check space,
+and transfer/export regularly. The current implementation does synchronous disk writes;
+slow storage may cause reported drops. It never silently fills recording gaps.
+
+Commit is an atomic rename; `.pending-*` directories left by a crash are ignored by
+export. Keep them for diagnosis or remove them explicitly after review. Discard never
+deletes previously committed episodes. Do not mix independent recorders into one source
+directory while exporting; export after recording has stopped.
+
+## Export and train
+
+```bash
+uv run --frozen --no-sync --project vla/env/train python vla/recording/export.py \
+  --source /path/to/demos-raw --output /path/to/new-lerobot-dataset
+```
+
+The exporter rejects empty, failed, dropped-frame, discontinuous or mixed-rate/order
+episodes. Inspect/discard invalid raw episodes before retrying; it does not skip them
+silently. Output must be a new directory. Export writes image-based LeRobot storage
+(not MP4), so decoding does not depend on FFmpeg. Metadata, source clocks and quality
+reports remain in `numbat-episodes.json`, indexed by exported episode. The instruction
+also goes into LeRobot's native task field. Pass the exported root to training with
+`--dataset.repo_id=numbat/local-demonstrations --dataset.root=/path/to/new-lerobot-dataset`.
+There is no automatic training, upload or split assignment. Keep specimen/session
+groups separate in train/validation/test under the project dataset protocol.
+
+The mock acceptance is independent of robot readiness. Real demonstrations still need
+secure wrist-camera mounting/view, calibrated hardware joint/gripper/workspace values,
+a safe physical setup and one validated pilot episode (#60).

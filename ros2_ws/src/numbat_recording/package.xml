@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>numbat_recording</name>
+  <version>0.1.0</version>
+  <description>Mock-first gamepad demonstration capture and episode controls.</description>
+  <maintainer email="numbat-team@users.noreply.github.com">Numbat team</maintainer>
+  <license>MIT</license>
+  <exec_depend>numbat_arm_driver</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
