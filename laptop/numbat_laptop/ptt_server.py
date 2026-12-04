@@ -1,4 +1,11 @@
-"""Minimal push-to-talk HTTPS-tunnel test server for EC-10 (#18)."""
+"""Minimal push-to-talk HTTPS-tunnel test server for EC-10 (#18).
+
+This is an EC-10 measurement tool only: it times Whisper and phone uploads through a
+Cloudflare quick tunnel. It is NOT the #49 control server and publishes nothing to ROS.
+
+Because a quick tunnel is public, request bodies are capped (``--max-upload-bytes``) and
+``--access-code`` can require an ``X-Access-Code`` header on every ``/api/*`` request.
+"""
 from __future__ import annotations
 
 import argparse
@@ -6,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
 import importlib
 import json
 from pathlib import Path
@@ -38,6 +46,7 @@ HTML_PAGE = """<!doctype html>
     #benchBtn { background: #0f766e; color: #fff; margin-top: 8px; font-size: 15px; padding: 12px; }
     pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; white-space: pre-wrap; }
     .meta { font-size: 13px; color: #475569; margin-top: 8px; }
+    #accessCode { width: 100%; box-sizing: border-box; padding: 10px; margin-top: 6px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 8px; }
   </style>
 </head>
 <body>
@@ -45,6 +54,11 @@ HTML_PAGE = """<!doctype html>
     <h2 style="margin:0 0 8px">Numbat EC-10 Voice &amp; Tunnel Check</h2>
     <div id="envBadge" class="badge warn">Checking HTTPS &amp; mic...</div>
     <div class="meta" id="envMeta"></div>
+  </div>
+
+  <div class="card">
+    <label for="accessCode" class="meta">Access code (only if the server was started with --access-code)</label>
+    <input id="accessCode" type="password" autocomplete="off" />
   </div>
 
   <div class="card">
@@ -66,6 +80,13 @@ HTML_PAGE = """<!doctype html>
     const transcribeOut = document.getElementById("transcribeOut");
     const benchBtn = document.getElementById("benchBtn");
     const benchOut = document.getElementById("benchOut");
+    const accessCode = document.getElementById("accessCode");
+
+    function apiHeaders(extra) {
+      const h = Object.assign({}, extra);
+      if (accessCode.value) h["X-Access-Code"] = accessCode.value;
+      return h;
+    }
 
     const secure = window.isSecureContext;
     const hasMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -106,7 +127,7 @@ HTML_PAGE = """<!doctype html>
             try {
               const resp = await fetch("/api/transcribe", {
                 method: "POST",
-                headers: { "Content-Type": "application/octet-stream", "X-Audio-Mime": blob.type || "" },
+                headers: apiHeaders({ "Content-Type": "application/octet-stream", "X-Audio-Mime": blob.type || "" }),
                 body: blob
               });
               const rttMs = (performance.now() - t0).toFixed(1);
@@ -148,10 +169,11 @@ HTML_PAGE = """<!doctype html>
           const t0 = performance.now();
           const r = await fetch("/api/upload-bench", {
             method: "POST",
-            headers: { "Content-Type": "application/octet-stream" },
+            headers: apiHeaders({ "Content-Type": "application/octet-stream" }),
             body: payload
           });
-          await r.json();
+          const data = await r.json();
+          if (!r.ok) throw new Error(`HTTP ${r.status}: ${data.error ?? ""}`);
           times.push(performance.now() - t0);
         }
         const s = [...times].sort((a, b) => a - b);
@@ -197,6 +219,10 @@ def decode_audio_to_pcm16_wav(audio_bytes: bytes) -> bytes:
     return proc.stdout
 
 
+DEFAULT_MAX_UPLOAD_BYTES = 2_000_000
+ACCESS_CODE_HEADER = "X-Access-Code"
+
+
 @dataclass
 class ServerState:
     model_name: str
@@ -205,6 +231,8 @@ class ServerState:
     parser: CommandParser
     log_file: Path | None
     lock: threading.Lock
+    max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
+    access_code: str | None = None
 
 
 def make_faster_whisper_transcriber(model_name: str, compute_type: str) -> Callable[[Any], str]:
@@ -233,11 +261,45 @@ def make_handler(state: ServerState) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(body)
 
-        def _read_body(self) -> bytes:
-            length = int(self.headers.get("Content-Length", "0"))
+        def _reject(self, status: int, message: str) -> None:
+            # Any request body is left unread, so the connection must not be reused.
+            self.close_connection = True
+            self._send_json(status, {"error": message})
+
+        def _authorized(self) -> bool:
+            """Check the access code on /api/* requests; send 401 and return False if it fails."""
+            if not self.path.startswith("/api/") or state.access_code is None:
+                return True
+            given = self.headers.get(ACCESS_CODE_HEADER, "")
+            if hmac.compare_digest(given.encode("utf-8"), state.access_code.encode("utf-8")):
+                return True
+            self._reject(HTTPStatus.UNAUTHORIZED, f"missing or wrong {ACCESS_CODE_HEADER}")
+            return False
+
+        def _read_body(self) -> bytes | None:
+            """Check Content-Length before reading; send 411/400/413 and return None if it fails."""
+            header = self.headers.get("Content-Length")
+            if header is None:
+                self._reject(HTTPStatus.LENGTH_REQUIRED, "Content-Length required")
+                return None
+            try:
+                length = int(header.strip())
+            except ValueError:
+                length = -1
+            if length < 0:
+                self._reject(HTTPStatus.BAD_REQUEST, "invalid Content-Length")
+                return None
+            if length > state.max_upload_bytes:
+                self._reject(
+                    HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                    f"body of {length} bytes exceeds limit of {state.max_upload_bytes} bytes",
+                )
+                return None
             return self.rfile.read(length) if length > 0 else b""
 
         def do_GET(self) -> None:  # noqa: N802
+            if not self._authorized():
+                return
             if self.path == "/" or self.path.startswith("/?"):
                 body = HTML_PAGE.encode("utf-8")
                 self.send_response(HTTPStatus.OK)
@@ -259,15 +321,22 @@ def make_handler(state: ServerState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self) -> None:  # noqa: N802
+            if not self._authorized():
+                return
+
             if self.path == "/api/upload-bench":
                 t0 = time.perf_counter()
                 body = self._read_body()
+                if body is None:
+                    return
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 self._send_json(HTTPStatus.OK, {"bytes": len(body), "server_read_ms": round(elapsed_ms, 2)})
                 return
 
             if self.path == "/api/transcribe":
                 raw = self._read_body()
+                if raw is None:
+                    return
                 if not raw:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": "empty audio payload"})
                     return
@@ -328,7 +397,13 @@ def create_server(
     compute_type: str = "int8",
     transcriber: Callable[[Any], str] | None = None,
     log_file: Path | None = None,
+    max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES,
+    access_code: str | None = None,
 ) -> ThreadingHTTPServer:
+    if max_upload_bytes < 1:
+        raise ValueError("max_upload_bytes must be >= 1")
+    if access_code == "":
+        raise ValueError("access_code must be non-empty (use None to disable)")
     state = ServerState(
         model_name=model_name,
         compute_type=compute_type,
@@ -336,6 +411,8 @@ def create_server(
         parser=CommandParser(),
         log_file=log_file,
         lock=threading.Lock(),
+        max_upload_bytes=max_upload_bytes,
+        access_code=access_code,
     )
     return ThreadingHTTPServer((host, port), make_handler(state))
 
@@ -348,7 +425,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compute-type", default="int8")
     parser.add_argument("--log-file", type=Path, default=Path("/tmp/ec10_phone_log.jsonl"))
     parser.add_argument("--no-whisper", action="store_true", help="Start without loading faster-whisper")
+    parser.add_argument(
+        "--max-upload-bytes",
+        type=int,
+        default=DEFAULT_MAX_UPLOAD_BYTES,
+        help="Reject request bodies larger than this with 413 (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--access-code",
+        default=None,
+        help=f"If set, every /api/* request must send header {ACCESS_CODE_HEADER} with this value (default: none)",
+    )
     args = parser.parse_args(argv)
+    if args.max_upload_bytes < 1:
+        parser.error("--max-upload-bytes must be >= 1")
+    if args.access_code == "":
+        parser.error("--access-code must not be empty")
 
     transcriber = None if args.no_whisper else make_faster_whisper_transcriber(args.model, args.compute_type)
     srv = create_server(
@@ -358,8 +450,15 @@ def main(argv: list[str] | None = None) -> int:
         compute_type=args.compute_type,
         transcriber=transcriber,
         log_file=args.log_file,
+        max_upload_bytes=args.max_upload_bytes,
+        access_code=args.access_code,
     )
-    print(f"numbat-ptt listening on http://{args.host}:{srv.server_address[1]} (model={args.model} {args.compute_type})", flush=True)
+    print(
+        f"numbat-ptt listening on http://{args.host}:{srv.server_address[1]} "
+        f"(model={args.model} {args.compute_type}, max_upload_bytes={args.max_upload_bytes}, "
+        f"access_code={'on' if args.access_code else 'off'})",
+        flush=True,
+    )
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

@@ -1,18 +1,21 @@
 """Unit tests for numbat_laptop.whisper_bench and numbat_laptop.ptt_server (#18)."""
 from __future__ import annotations
 
+import contextlib
+import http.client
 import io
 import json
 from pathlib import Path
 import threading
 import types
+import urllib.error
 import urllib.request
 import wave
 
 import numpy as np
 import pytest
 
-from numbat_laptop.ptt_server import create_server
+from numbat_laptop.ptt_server import DEFAULT_MAX_UPLOAD_BYTES, create_server
 from numbat_laptop.whisper_bench import WhisperPlugin, pcm16_wav_to_float32
 
 
@@ -129,3 +132,94 @@ def test_ptt_server_endpoints(tmp_path: Path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@contextlib.contextmanager
+def _running_server(**kwargs):
+    """Start a ptt server on a free port with a mock transcriber (no faster-whisper needed)."""
+    srv = create_server("127.0.0.1", 0, transcriber=lambda audio: "collect all screwdrivers", **kwargs)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        yield srv.server_address[1]
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def _post_headers_only(port: int, path: str, headers: dict[str, str]) -> tuple[int, dict]:
+    """Send a POST with the given headers but no body, so the server must answer before reading one."""
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        conn.putrequest("POST", path)
+        for name, value in headers.items():
+            conn.putheader(name, value)
+        conn.endheaders()
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read().decode("utf-8"))
+    finally:
+        conn.close()
+
+
+def _request(port: int, path: str, data: bytes | None = None, headers: dict[str, str] | None = None) -> tuple[int, dict]:
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}",
+        data=data,
+        method="POST" if data is not None else "GET",
+        headers=headers or {},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        return err.code, json.loads(err.read().decode("utf-8"))
+
+
+@pytest.mark.parametrize("path", ["/api/transcribe", "/api/upload-bench"])
+def test_ptt_server_rejects_oversize_body_before_reading(path: str):
+    with _running_server() as port:
+        # Only headers are sent: a 413 proves the server rejected without waiting for the body.
+        status, body = _post_headers_only(port, path, {"Content-Length": str(DEFAULT_MAX_UPLOAD_BYTES + 1)})
+        assert status == 413
+        assert "exceeds limit" in body["error"]
+
+
+def test_ptt_server_upload_limit_flag_and_length_header():
+    with _running_server(max_upload_bytes=1000) as port:
+        assert _request(port, "/api/upload-bench", b"x" * 1000)[0] == 200
+        assert _post_headers_only(port, "/api/upload-bench", {"Content-Length": "1001"})[0] == 413
+        assert _post_headers_only(port, "/api/transcribe", {})[0] == 411
+        assert _post_headers_only(port, "/api/transcribe", {"Content-Length": "abc"})[0] == 400
+        assert _post_headers_only(port, "/api/upload-bench", {"Content-Length": "-5"})[0] == 400
+
+
+def test_ptt_server_access_code():
+    wav = _make_wav_bytes(duration_s=0.5)
+    with _running_server(access_code="numbat-123") as port:
+        # The page itself is served without a code and offers the code field.
+        html = urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5).read().decode("utf-8")
+        assert 'id="accessCode"' in html
+        assert "X-Access-Code" in html
+
+        for headers in ({}, {"X-Access-Code": "wrong"}, {"X-Access-Code": ""}):
+            assert _request(port, "/api/health", headers=headers)[0] == 401
+            # Headers only: the 401 must come before any body is read.
+            for path in ("/api/upload-bench", "/api/transcribe"):
+                status, body = _post_headers_only(port, path, {**headers, "Content-Length": "100"})
+                assert status == 401
+                assert "X-Access-Code" in body["error"]
+
+        good = {"X-Access-Code": "numbat-123"}
+        assert _request(port, "/api/health", headers=good)[0] == 200
+        status, bench = _request(port, "/api/upload-bench", b"x" * 100, good)
+        assert (status, bench["bytes"]) == (200, 100)
+        status, tr = _request(port, "/api/transcribe", wav, good)
+        assert status == 200
+        assert tr["parsed"]["object_class"] == "screwdriver"
+
+
+def test_ptt_server_rejects_bad_settings():
+    with pytest.raises(ValueError):
+        create_server("127.0.0.1", 0, access_code="")
+    with pytest.raises(ValueError):
+        create_server("127.0.0.1", 0, max_upload_bytes=0)

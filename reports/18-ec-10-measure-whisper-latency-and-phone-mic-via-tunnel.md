@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Issue | #18 |
-| PR | TBD |
+| PR | #109 |
 | Author(s) | Maksym |
 | Date | 2026-12-04 |
 | Status | final |
@@ -40,6 +40,7 @@
 | 7 | **Phone 1** (iPhone, iOS 18.7 / Safari): voice command + 10 × 50 KB upload | 3.28 s clip (**83.6 KB**, `audio/webm; codecs=opus`): `decode_ms` **105.06 ms**, `whisper_ms` **639.56 ms**, **client RTT 913 ms**. 50 KB upload (10×): **p50 93 ms, p95 135 ms, max 135 ms** | Transcribed `"Collect all screwdrivers."` → `collect screwdriver` |
 | 8 | **Phone 2** (iPhone, iOS 18.7 / Safari): voice command + 10 × 50 KB upload | 4.23 s clip (**89.6 KB**, `audio/webm; codecs=opus`): `decode_ms` **75.16 ms**, `whisper_ms` **595.26 ms**, **client RTT 800 ms**. 50 KB upload (10×): **p50 95 ms, p95 152 ms, max 152 ms** | Transcribed `"Collect all screwdrivers."` → `collect screwdriver` |
 | 9 | `docker compose run --rm pytest` in `numbat-dev:jazzy` | `config` 42/42, `bench` 28/28, `laptop` 98/98, `tools` 42/42 (210/210 passed) | Mocked Whisper & HTTP endpoints tested in CI image |
+| 10 | Review fixes (PR #109): `--max-upload-bytes` (default 2,000,000) and optional `--access-code` on `numbat-ptt`; `docker compose run --rm pytest` | `config` 42/42, `bench` 28/28, `laptop` 103/103, `tools` 42/42 (215/215 passed) | Oversize body → `413` before the body is read; missing / invalid `Content-Length` → `411` / `400`; no or wrong `X-Access-Code` → `401`; correct code → `200`. Mock transcriber, no `faster-whisper` needed |
 
 ### Errors and fixes
 | Problem | Cause (found / suspected) | Fix or workaround |
@@ -56,6 +57,7 @@
 
 ### Adjustments
 - None to the design.
+- Review fixes (PR #109): `numbat-ptt` is exposed publicly through the quick tunnel, so it now caps request bodies (`--max-upload-bytes`, default 2,000,000 bytes, `413`/`411`/`400`) and takes an optional `--access-code` (`X-Access-Code` header on every `/api/*` request, `hmac.compare_digest`, `401` otherwise; the page has a code field). The module docstring and `laptop/README.md` state that it is an EC-10 test tool, not the #49 control server. The measurements above were taken before these guards and are unaffected by them.
 
 ### Evidence
 - Phone 1: ![Phone 1 transcription](assets/18/phone1_transcribe.jpg) ![Phone 1 50 KB upload](assets/18/phone1_upload_bench.jpg)
@@ -70,3 +72,6 @@ On the team laptop (Apple M4, 24 GiB RAM, macOS 27.2.1), `faster-whisper` `base.
 
 ### Follow-ups
 - #49 — [speech] Control page + Whisper service + rosbridge link (unblocked by #18).
+- CTL-05: the real control page needs an access code (#49/#51); `numbat-ptt --access-code` is only the EC-10 test guard.
+- SPE-02: if the demo laptop is not the Apple M4, repeat the `base.en` benchmark on the demo laptop.
+- Test an Android phone (Chrome) through the tunnel if one is available; both phones in Trials 7–8 were iPhones.

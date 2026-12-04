@@ -69,3 +69,21 @@ the implemented contract.
 
 - `numbat_laptop.whisper_bench:WhisperPlugin`: `numbat_bench.ModelPlugin` for `faster-whisper` (`tiny.en`, `base.en`, `small.en` in `int8`).
 - `numbat-ptt` (`python -m numbat_laptop.ptt_server`): minimal push-to-talk + 50 KB upload test page for Cloudflare quick tunnels (`pip install -e "laptop[speech]"`).
+
+`numbat-ptt` is an EC-10 measurement tool only. It is **not** the #49 control server and
+publishes nothing to ROS. A quick tunnel makes it public, so it has two guards:
+
+- `--max-upload-bytes N` (default `2000000`): `/api/transcribe` and `/api/upload-bench`
+  reject a larger body with `413` before reading it, a missing `Content-Length` with `411`
+  and an invalid one with `400`.
+- `--access-code CODE` (default: none): every `/api/*` request must send the header
+  `X-Access-Code: CODE`, otherwise `401`. The page has a field for the code. Use one
+  whenever the tunnel is up.
+
+```bash
+numbat-ptt --model base.en --access-code "$(openssl rand -hex 4)"
+cloudflared tunnel --url http://127.0.0.1:8765
+```
+
+CTL-05 requires an access code on the real control page; that belongs to #49/#51, not to
+this tool.
