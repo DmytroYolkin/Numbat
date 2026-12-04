@@ -1,0 +1,29 @@
+ Volume numbat_ws-build Creating
+ Volume numbat_ws-build Created
+ Volume numbat_ws-install Creating
+ Volume numbat_ws-install Created
+ Volume numbat_ws-log Creating
+ Volume numbat_ws-log Created
+ Container numbat-pytest-run-b57f8cef8822 Creating
+ Container numbat-pytest-run-b57f8cef8822 Created
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+::group::pytest config
+..........................................                               [100%]
+42 passed in 4.58s
+::endgroup::
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+::group::pytest bench
+............................                                             [100%]
+28 passed in 9.55s
+::endgroup::
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+::group::pytest laptop
+........................................................................ [ 75%]
+.......................                                                  [100%]
+95 passed in 2.21s
+::endgroup::
+::group::pytest tools
+............................                                             [100%]
+28 passed in 0.87s
+::endgroup::
+pytest ran for 4 package(s); exit 0
