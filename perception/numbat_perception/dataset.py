@@ -13,6 +13,7 @@ import yaml
 from numbat_config import load_file
 
 SPLITS = ("train", "val", "test")
+DEFAULT_RATIOS = (0.625, 0.125, 0.25)  # #44: 1500/300/600 of 2400 frames
 
 
 def write_json(path, data):
@@ -41,7 +42,7 @@ def load_catalog(path, names):
     return result
 
 
-def split_frames(frames, catalog, seed="numbat-v1", ratios=(0.7, 0.15, 0.15), require_all=True):
+def split_frames(frames, catalog, seed="numbat-v1", ratios=DEFAULT_RATIOS, require_all=True):
     """Union on session, specimen OR identical RGB hash, including transitive links."""
     if len(ratios) != 3 or any(not math.isfinite(x) or x <= 0 for x in ratios) or not math.isclose(sum(ratios), 1):
         raise ValueError("Split ratios must be three positive values summing to one")
@@ -194,6 +195,7 @@ def export_dataset(manifest_path, coco_path, catalog_path, output, config_dir=No
         "names": {row["yolo_class_index"]: row["name"] for row in classes}}, sort_keys=False).encode())
     audit = {"seed": seed, "split_policy": "connected session OR specimen OR RGB hash", "complete_splits_required": require_all,
              "fixture_only": bool(manifest.get("fixture_only", False)),
+             "target_ratios": dict(zip(SPLITS, DEFAULT_RATIOS)),
              "objects_sha256": hashlib.sha256(json.dumps(classes, sort_keys=True).encode()).hexdigest(),
              "annotations_sha256": hashlib.sha256(coco_path.read_bytes()).hexdigest(),
              "specimens_sha256": hashlib.sha256(Path(catalog_path).read_bytes()).hexdigest(),

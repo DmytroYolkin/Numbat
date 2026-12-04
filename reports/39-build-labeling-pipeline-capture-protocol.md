@@ -36,8 +36,13 @@ collection is claimed. Real specimen registry remains pending #13.
 | 4 | Positive synthetic polygon fixtures | Six reviewed mock instances exported; all train/val/test present | Tests prove no specimen, session or identical RGB hash crosses splits; transitive links and fixed-split conflicts covered. |
 | 5 | Final fixture-only guard and audit hash checks | 115 passed (42 config, 28 bench, 17 perception, 28 tools) | Smoke fixtures cannot be exported as a complete training dataset. |
 | 6 | Official LVIS validation metadata lookup | Image ID 139 confirmed in LVIS v1 validation | Dataset membership and original image record preserved in provenance evidence; metadata bundle stays outside git. |
+| 7 | #44 split-target correction and regression run | 116 passed: 42 config, 28 bench, 18 perception, 28 tools | Default 62.5/12.5/25 verified; public negative smoke rerun records updated audit ratios. |
 
 ### Errors and fixes
+- Completion audit found the initial proposed capture allocation/default split did not
+  match #44. Corrected protocol v0.2 and exporter to 1500/300/600 (62.5/12.5/25),
+  with three/one/two specimens per class reserved for train/val/test. Added a split-ratio
+  regression test; group isolation still takes priority over exact frame quotas.
 - Fixed the mock writer to provide Jazzy's required numeric topic ID.
 - Unsupported RLE/multipart/crowd/hole representations fail with an explanation,
   rather than becoming bounding boxes or merged incorrect polygons.

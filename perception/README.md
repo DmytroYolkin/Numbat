@@ -65,7 +65,7 @@ the real rosbag2 synthetic capture test when ROS is available.
 All frames sharing **any session, physical specimen or identical decoded RGB pixels**
 are joined into connected components, including transitive links. Components go to
 only one split. Conflicting fixed specimen splits are rejected. Default target weights
-are 70/15/15; group isolation takes priority, so achieved ratios may differ. Assignment
+are 62.5/12.5/25, matching #44's 1500/300/600 target; group isolation takes priority, so achieved ratios may differ. Assignment
 is deterministic for the same data/seed, with larger groups placed first.
 
 At least one independent group per train/val/test split is required. Capture more

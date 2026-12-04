@@ -20,5 +20,10 @@
   "objects_sha256": "bdb91c0447bb1c48c34ca702df12d3115727220903082fbfe3b4317b17acc074",
   "seed": "numbat-v1",
   "specimens_sha256": "f807bb7a517d3091958cfbc65f01c5268c50e01b778134b8af629fd88a3d9501",
-  "split_policy": "connected session OR specimen OR RGB hash"
+  "split_policy": "connected session OR specimen OR RGB hash",
+  "target_ratios": {
+    "test": 0.25,
+    "train": 0.625,
+    "val": 0.125
+  }
 }

@@ -118,3 +118,11 @@ def test_fixture_cannot_be_mistaken_for_training_export(tmp_path):
     with pytest.raises(ValueError, match="Smoke fixtures"):
         export(tmp_path)
     assert export(tmp_path, require_all=False)["fixture_only"] is True
+
+
+def test_default_split_matches_issue_44_target():
+    frames = [{"frame_id": str(i), "session_id": str(i), "specimen_ids": [], "sha256": str(i)}
+              for i in range(40)]
+    assigned = split_frames(frames, {})
+    assert {name: list(assigned.values()).count(name) for name in ("train", "val", "test")} == {
+        "train": 25, "val": 5, "test": 10}

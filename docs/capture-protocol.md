@@ -1,4 +1,4 @@
-# Numbat capture protocol v0.1 — proposed, pending team review (#39)
+# Numbat capture protocol v0.2 — proposed, pending team review (#39)
 
 No physical collection or team approval is claimed. This robot-free proposal supports
 PER-01 / DEL-06 and must be checked against the full project context when #2 lands.
@@ -9,8 +9,8 @@ Freeze object specifications through #12, then identify real specimens through #
 - Use canonical classes and YOLO indices from `config/objects.yaml`. Record six
   distinct brands/colours/specimens for each required class; optional blocks are a
   separate extension and must not reduce the required-class coverage.
-- Reserve four specimens/class for training, one for validation and one for test.
-  Thus twelve/three/three physical specimens are disjoint across the three splits.
+- Reserve three specimens/class for training, one for validation and two for test.
+  Thus nine/three/six physical specimens are disjoint across the three splits.
   Keep the final test specimen set hidden from model/threshold tuning.
 - Assign unique session IDs; never put specimens reserved for different splits in
   the same session, even in different frames. Shared sessions/specimens connect all
@@ -24,15 +24,17 @@ Freeze object specifications through #12, then identify real specimens through #
 
 | Component | Allocation | Total frames | Train / val / test target |
 |---|---|---:|---|
-| Core required objects | 18 specimens × 3 lighting levels × 2 floor variants × 4 rotations × 4 retained frames | 1728 | 1152 / 288 / 288 |
-| Empty floor and confusers/clutter | Independent sessions covering markers, caps, bottles, shadows and allowed overlap | 432 | 288 / 72 / 72 |
-| Held-out demo-room conditions | Independent demo-room sessions with each split's reserved specimens | 240 | 160 / 40 / 40 |
-| **Total** | Planning target; reject unusable frames and recapture to replace them | **2400** | **1600 / 400 / 400** |
+| Core required objects | 18 specimens × 3 lighting levels × 2 floors × 4 rotations; 5 retained frames/condition for train, 3 for val/test | 1728 | 1080 / 216 / 432 |
+| Empty floor and confusers/clutter | Independent sessions covering markers, caps, bottles, shadows and allowed overlap | 432 | 270 / 54 / 108 |
+| Held-out demo-room conditions | Independent demo-room sessions with each split's reserved specimens | 240 | 150 / 30 / 60 |
+| **Total** | Planning target; reject unusable frames and recapture to replace them | **2400** | **1500 / 300 / 600** |
 
 Demo-room images are 10% of the total. These are capture targets, not claims about
 data already recorded. Fixed specimen/session reservations take priority over exact
-ratios; the exporter's automatic default is approximate 70/15/15 unless fixed splits
-reserve the planned allocation. Never duplicate frames to reach a target count.
+ratios; the exporter targets 62.5/12.5/25, matching #44, while fixed split
+reservations and leakage prevention take priority. Core arithmetic is
+9 train specimens × 24 conditions × 5 frames = 1080,
+3 val specimens × 24 × 3 = 216, and 6 test specimens × 24 × 3 = 432. Never duplicate frames to reach a target count.
 
 Lighting: diffuse bright, dim, and strong directional/backlit. Record actual measured
 lux if available; otherwise use the descriptive level without inventing lux values.
@@ -79,3 +81,5 @@ This gate is **pending**; automation has not contacted teammates or asserted app
 
 Sources: [CVAT COCO polygons and attributes](https://docs.cvat.ai/docs/manual/advanced/formats/format-coco/)
 and [YOLO segmentation labels](https://docs.ultralytics.com/datasets/segment).
+
+Version note: v0.2 corrects the earlier proposed split to the explicit #44 requirement (1500/300/600); no physical data or specimen reservations have been changed.
