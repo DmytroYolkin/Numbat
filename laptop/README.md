@@ -64,3 +64,8 @@ This issue provides parsing and a local inspection CLI. Whisper, control-page tr
 and actual ROS publication belong to subsequent integration work (#49). The full context
 spec documents are still pending #2; the current issue and existing ROS message define
 the implemented contract.
+
+## EC-10 Whisper benchmark & Push-to-Talk server (#18)
+
+- `numbat_laptop.whisper_bench:WhisperPlugin`: `numbat_bench.ModelPlugin` for `faster-whisper` (`tiny.en`, `base.en`, `small.en` in `int8`).
+- `numbat-ptt` (`python -m numbat_laptop.ptt_server`): minimal push-to-talk + 50 KB upload test page for Cloudflare quick tunnels (`pip install -e "laptop[speech]"`).

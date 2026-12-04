@@ -5,15 +5,17 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "numbat-laptop"
 version = "0.1.0"
-description = "Numbat laptop command parsing"
+description = "Numbat laptop command parsing and speech tools"
 requires-python = ">=3.10"
 dependencies = ["numbat-config>=0.1.0"]
 
 [project.optional-dependencies]
+speech = ["faster-whisper>=1.0"]
 test = ["pytest>=7"]
 
 [project.scripts]
 numbat-parse = "numbat_laptop.__main__:main"
+numbat-ptt = "numbat_laptop.ptt_server:main"
 
 [tool.setuptools]
 packages = ["numbat_laptop"]
