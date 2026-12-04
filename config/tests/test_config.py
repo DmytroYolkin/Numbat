@@ -49,6 +49,12 @@ def test_repo_config_is_valid():
     assert cfg.class_names == ["screwdriver", "eraser", "glue_stick", "small_block"]
 
 
+def test_objects_spec_v1_frozen():
+    cfg = load_config(REPO_CONFIG)
+    assert cfg.objects["spec_version"] == 1
+    assert not any(p.startswith("objects.yaml:") for p in cfg.tbd_paths())
+
+
 @pytest.mark.parametrize("name", CONFIG_FILES)
 def test_each_file_loads_alone(name):
     assert load_file(name, REPO_CONFIG)["schema_version"] == 1
