@@ -51,12 +51,17 @@ drops. These are synthetic data and do not establish physical robot capture qual
 
 | 7 | Final recorder controls and failure-state regression | 14 pass, 2.38 s | Stop/discard suppress further jogging; failed targets cannot seed a later episode |
 
+| 8 | First GitHub ROS run [47339762173](https://github.com/DmytroYolkin/Numbat/actions/runs/47339762173) | 13 recorder tests pass, 1 setup error (0.60 s) | New test conftest lacked the config import path; local PYTHONPATH masked it |
+
+| 9 | CI-style colcon recorder test with no extra local PYTHONPATH | 14 tests, 0 errors, 0 failures | Config test import fix verified in a fresh network-isolated container |
+
 ### Errors and fixes
 | Problem | Cause (found / suspected) | Fix or workaround |
 |---|---|---|
 | Git/uv certificate error on Windows | Bundled trust store lacks local issuer | Git `http.sslBackend=schannel`; uv `--system-certs`; TLS verification preserved |
 | Initial training batch assertion failed | SmolVLA observation history adds a length-one time dimension | Verified actual loader API and corrected expected image/state shapes; checked actual pixel/action values |
 | TorchCodec warning on this Windows machine | FFmpeg libraries not found by optional decoder | Image-based storage needs no video decoder; export and training loader tests pass |
+| Recorder setup error in first ROS CI | New test did not expose the external config package; the local command had supplied PYTHONPATH | Add repo config path in recorder conftest, as existing arm tests do; isolate DDS on localhost/domain 92; reproduce without extra PYTHONPATH |
 | Read-only test mount warned about pytest cache | pytest tried writing beside tests | Final direct tests disable cache; no source writes needed |
 | Potential timer-phase false drops | Timer start is independent of button press | First tick anchors the grid, nearest-grid selection tolerates sub-half-period jitter; skipped slots still counted |
 | Failed motion could seed a later episode | Last dispatched target otherwise survives between episodes | Clear target on invalidation; regression test covers failure before start |
@@ -80,7 +85,7 @@ drops. These are synthetic data and do not establish physical robot capture qual
 
 ### Evidence
 - [VLA tests](assets/57/lerobot-tests.txt), [ROS recorder tests](assets/57/ros-tests.txt),
-  [full ROS and tool regression](assets/57/full-ros-tests.txt).
+  [full ROS and tool regression](assets/57/full-ros-tests.txt), [first CI failure](assets/57/ci-first-failure.txt), and [CI-style reproduction](assets/57/colcon-ci-repro.txt).
 - [Recorder/tests](../ros2_ws/src/numbat_recording/), [export/tests and operator guide](../vla/recording/).
 - Measurement setup: Windows laptop AMD Ryzen 9 7940HX, CPU tests (no GPU), Python
   3.12.4, pinned LeRobot 0.7.0 / PyTorch 2.14.1+cpu; local Docker `numbat-dev:jazzy`
