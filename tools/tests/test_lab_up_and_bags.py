@@ -1,0 +1,214 @@
+"""Unit tests for tools/lab_up.sh, tools/bag_presets.sh, and docs/lab-runbook.md (#10)."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+import subprocess
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+TOOLS_DIR = REPO_ROOT / "tools"
+DOCS_DIR = REPO_ROOT / "docs"
+
+
+def _run(cmd: list[str], env: dict[str, str | None] | None = None) -> subprocess.CompletedProcess[str]:
+    """Run a command; env values of None unset that variable."""
+    full_env = dict(os.environ)
+    for key, value in (env or {}).items():
+        if value is None:
+            full_env.pop(key, None)
+        else:
+            full_env[key] = value
+    return subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False, env=full_env)
+
+
+def _place(tmp_path: Path, where: str, domain: str | None) -> dict[str, str | None]:
+    """Environment that makes the scripts believe they run in the lab container, dev container or on a laptop.
+
+    lab: /group/ws/src exists, no dev-image marker. dev: same, but the marker exists (compose and CI
+    mount the repo at /group/ws/src/numbat too). laptop: no /group at all.
+    """
+    group = tmp_path / "group"
+    marker = tmp_path / "colcon-defaults.yaml"
+    if where in ("lab", "dev"):
+        (group / "ws" / "src").mkdir(parents=True, exist_ok=True)
+    if where == "dev":
+        marker.write_text("{}\n", encoding="utf-8")
+    return {
+        "NUMBAT_GROUP_DIR": str(group),
+        "NUMBAT_DEV_MARKER": str(marker),
+        "NUMBAT_BAG_DIR": None,
+        "NUMBAT_WS": None,
+        "ROS_DOMAIN_ID": domain,
+    }
+
+
+def _lab_up(*args: str, env: dict[str, str | None]) -> subprocess.CompletedProcess[str]:
+    return _run(["bash", str(TOOLS_DIR / "lab_up.sh"), "--dry-run", "--no-pull", *args], env)
+
+
+def _documented_topics() -> set[str]:
+    text = (DOCS_DIR / "topics.md").read_text(encoding="utf-8")
+    return set(re.findall(r"`(/[a-z0-9_/*]+)`", text))
+
+
+def test_lab_up_help_and_dry_run():
+    res_help = _run(["bash", str(TOOLS_DIR / "lab_up.sh"), "--help"])
+    assert res_help.returncode == 0
+    assert "mock" in res_help.stdout
+
+    res_dry = _run(["bash", str(TOOLS_DIR / "lab_up.sh"), "--dry-run", "--no-pull", "mock"])
+    assert res_dry.returncode == 0
+    assert "colcon build --symlink-install --packages-up-to numbat_mock" in res_dry.stdout
+    assert "ros2 launch numbat_mock mock_robot.launch.py scenario:=nominal" in res_dry.stdout
+
+    res_scen = _run(
+        ["bash", str(TOOLS_DIR / "lab_up.sh"), "--dry-run", "--no-pull", "--no-build", "--scenario", "failed_pick", "mock"]
+    )
+    assert res_scen.returncode == 0
+    assert "colcon build" not in res_scen.stdout
+    assert "scenario:=failed_pick" in res_scen.stdout
+
+
+def test_lab_up_unknown_layer_fails_cleanly():
+    res = _run(["bash", str(TOOLS_DIR / "lab_up.sh"), "nonexistent_layer"])
+    assert res.returncode != 0
+    assert "unknown layer" in res.stderr
+
+
+@pytest.mark.parametrize(
+    "script, preset",
+    [
+        ("record_nav.sh", "nav"),
+        ("record_perception.sh", "perception"),
+        ("record_vla.sh", "vla"),
+    ],
+)
+def test_bag_presets_dry_run_and_topics_documented(script: str, preset: str):
+    res_dry = _run(["bash", str(TOOLS_DIR / script), "--dry-run", "--duration", "5"])
+    assert res_dry.returncode == 0
+    assert "--storage mcap" in res_dry.stdout
+    assert "zstd_fast" in res_dry.stdout
+    assert "--topics" in res_dry.stdout
+    assert f"numbat_{preset}_" in res_dry.stdout
+
+    res_topics = _run(["bash", str(TOOLS_DIR / script), "--list-topics"])
+    assert res_topics.returncode == 0
+    topics = [ln.strip() for ln in res_topics.stdout.splitlines() if ln.strip()]
+    assert len(topics) >= 5
+    documented = _documented_topics()
+    for topic in topics:
+        assert topic in documented, f"Preset {preset} topic {topic!r} not in docs/topics.md"
+
+
+def test_no_sudo_in_lab_scripts():
+    for name in ("lab_up.sh", "bag_presets.sh", "record_nav.sh", "record_perception.sh", "record_vla.sh"):
+        text = (TOOLS_DIR / name).read_text(encoding="utf-8")
+        # Allow explanatory comment mentioning "no sudo", forbid any sudo command call
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#") or "no sudo" in stripped.lower():
+                continue
+            assert not re.search(r"\bsudo\b", stripped), f"sudo invocation found in {name}: {line}"
+
+
+def test_runbook_and_session_template_cover_required_items():
+    runbook = (DOCS_DIR / "lab-runbook.md").read_text(encoding="utf-8")
+    for needle in ("2.5 h", "nvpmodel", "jetson_clocks", "ROS_DOMAIN_ID", "lab_up.sh", "record_nav", "record_perception", "record_vla", "rsync"):
+        assert needle in runbook, f"Missing {needle!r} in docs/lab-runbook.md"
+
+    template = (DOCS_DIR / "session-plan-template.md").read_text(encoding="utf-8")
+    for needle in ("ROS_DOMAIN_ID", "E-stop", "Issue #", "Data to Bring Back"):
+        assert needle in template, f"Missing {needle!r} in docs/session-plan-template.md"
+
+
+@pytest.mark.parametrize("where", ["dev", "laptop"])
+@pytest.mark.parametrize("domain", [None, "0"])
+def test_lab_up_mock_needs_no_domain_outside_lab(tmp_path: Path, where: str, domain: str | None):
+    res = _lab_up("mock", env=_place(tmp_path, where, domain))
+    assert res.returncode == 0, res.stderr
+    assert "colcon build --symlink-install --packages-up-to numbat_mock" in res.stdout
+
+
+@pytest.mark.parametrize("domain", [None, "0", "00"])
+def test_lab_up_in_lab_container_requires_domain(tmp_path: Path, domain: str | None):
+    env = _place(tmp_path, "lab", domain)
+    res = _lab_up("mock", env=env)
+    assert res.returncode == 2
+    assert "ROS_DOMAIN_ID" in res.stderr and "--allow-default-domain" in res.stderr
+    assert "colcon build" not in res.stdout
+
+    res_allow = _lab_up("--allow-default-domain", "mock", env=env)
+    assert res_allow.returncode == 0, res_allow.stderr
+
+    res_set = _lab_up("mock", env={**env, "ROS_DOMAIN_ID": "42"})
+    assert res_set.returncode == 0, res_set.stderr
+    assert f"ws={tmp_path / 'group' / 'ws'}" in res_set.stdout
+    assert "ros_domain_id=42" in res_set.stdout
+
+
+@pytest.mark.parametrize("layer", ["arm", "record_nav", "record_perception", "record_vla"])
+@pytest.mark.parametrize("where", ["dev", "laptop"])
+def test_lab_up_arm_and_record_layers_always_require_domain(tmp_path: Path, layer: str, where: str):
+    env = _place(tmp_path, where, None)
+    res = _lab_up(layer, env=env)
+    assert res.returncode == 2
+    assert f"required for layer '{layer}'" in res.stderr
+
+    assert _lab_up(layer, env={**env, "ROS_DOMAIN_ID": "0"}).returncode == 2
+
+    res_set = _lab_up(layer, env={**env, "ROS_DOMAIN_ID": "42"})
+    assert res_set.returncode == 0, res_set.stderr
+    # --dry-run reaches the record scripts too: nothing is recorded or launched
+    assert "[dry-run]" in res_set.stdout
+
+
+def test_lab_up_record_layer_forwards_allow_default_domain(tmp_path: Path):
+    res = _lab_up("--allow-default-domain", "record_nav", env=_place(tmp_path, "lab", None))
+    assert res.returncode == 0, res.stderr
+    assert "[dry-run]" in res.stdout and "ros2 bag record" in res.stdout
+
+
+@pytest.mark.parametrize(
+    "where, domain, expected_root",
+    [("laptop", None, "/tmp/numbat_bags"), ("dev", "0", "/tmp/numbat_bags"), ("lab", "42", "GROUP/bags")],
+)
+def test_bag_presets_default_bag_dir(tmp_path: Path, where: str, domain: str | None, expected_root: str):
+    env = _place(tmp_path, where, domain)
+    expected_root = expected_root.replace("GROUP", str(tmp_path / "group"))
+    res = _run(["bash", str(TOOLS_DIR / "record_nav.sh"), "--dry-run"], env)
+    assert res.returncode == 0, res.stderr
+    assert f"-o {expected_root}/numbat_nav_" in res.stdout
+
+    res_override = _run(
+        ["bash", str(TOOLS_DIR / "record_nav.sh"), "--dry-run"], {**env, "NUMBAT_BAG_DIR": str(tmp_path / "bags")}
+    )
+    assert f"-o {tmp_path / 'bags'}/numbat_nav_" in res_override.stdout
+
+
+def test_bag_presets_domain_guard_only_in_lab(tmp_path: Path):
+    script = str(TOOLS_DIR / "bag_presets.sh")
+    lab = _place(tmp_path / "lab", "lab", None)
+    res = _run(["bash", script, "perception", "--dry-run"], lab)
+    assert res.returncode == 2
+    assert "required in the lab container" in res.stderr
+    assert _run(["bash", script, "perception", "--dry-run"], {**lab, "ROS_DOMAIN_ID": "0"}).returncode == 2
+    assert _run(["bash", script, "perception", "--dry-run", "--allow-default-domain"], lab).returncode == 0
+    assert _run(["bash", script, "perception", "--dry-run"], {**lab, "ROS_DOMAIN_ID": "42"}).returncode == 0
+    # Listing topics does not touch ROS
+    assert _run(["bash", script, "perception", "--list-topics"], lab).returncode == 0
+
+    for where in ("dev", "laptop"):
+        res_other = _run(["bash", script, "perception", "--dry-run"], _place(tmp_path / where, where, None))
+        assert res_other.returncode == 0, res_other.stderr
+
+
+def test_runbook_review_fixes():
+    runbook = (DOCS_DIR / "lab-runbook.md").read_text(encoding="utf-8")
+    assert "Power-Mode Check" in runbook and "Power-Mode Lock" not in runbook
+    assert "/group/bags" in runbook
+    teardown = runbook.split("## 7.", 1)[1]
+    # Data comes off the robot before it is parked and powered down
+    assert teardown.index("rsync") < teardown.index("Park & power down")
