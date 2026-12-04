@@ -46,6 +46,6 @@ jobs:
       - name: colcon build
         run: docker run --rm $WS_MOUNTS numbat-dev:jazzy colcon build --event-handlers console_cohesion+
       - name: colcon test
-        run: docker run --rm $WS_MOUNTS numbat-dev:jazzy bash -c "colcon test && colcon test-result --verbose"
+        run: docker run --rm $WS_MOUNTS numbat-dev:jazzy bash -c "colcon test --parallel-workers 1 && colcon test-result --verbose"
       - name: pytest (Jazzy libraries)
         run: docker run --rm $WS_MOUNTS -w /group/ws/src/numbat numbat-dev:jazzy tools/ci/pytest_packages.sh
