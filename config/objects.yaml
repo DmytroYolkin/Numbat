@@ -1,10 +1,10 @@
 # Object classes and box mapping — single source of truth (DEC-010).
 # Source: context/01 §2 (objects), §4.1 (scope), §8.3 (instructions).
-# Status: DRAFT from context v1.2 — frozen as spec v1 by #12 (approved by all three + DEC line).
+# Status: spec v1, frozen by #12 (DEC-012).
 # Units are in the key names. "TBD" = not decided or measured yet; never guess a value.
 # Class names are the strings used in messages, YOLO labels and parser output; colour is never a sorting key.
 schema_version: 1
-spec_version: draft   # set to 1 when #12 freezes the spec
+spec_version: 1              # frozen as v1 by #12
 
 scene:
   max_objects_per_run: 12      # §4.1 "up to ≈ 12 objects per run"
@@ -67,7 +67,7 @@ classes:
     max_weight_g: 70
     size_mm:
       longest_side: {max: 40, max_exclusive: true}   # box 4 = measured size < 40 mm (PER-06)
-    grasp_part: TBD
+    grasp_part: any parallel opposite faces (width 22–38 mm)
     pick_instruction: pick up the small block
     place_instruction: put the small block in box 4
     synonyms: [small block, small blocks, block, blocks]
