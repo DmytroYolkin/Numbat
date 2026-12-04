@@ -248,9 +248,10 @@ def test_bag_replay_keeps_original_stamps(ros, tmp_path):
     assert wait_for(lambda: len(color) == 4, 5)
     assert [Time.from_msg(m.header.stamp).nanoseconds for m, _ in color] == stamps
     # Recorded timing: 3 × 50 ms = 150 ms from first to last (an instant dump would be ≈ 0 ms).
-    # Per-gap receive times jitter with the test executor, so the total span is checked.
+    # Per-gap receive times jitter with the test executor, so the total span is checked;
+    # the upper bound is generous to avoid flaking on loaded 2-vCPU CI runners (#107).
     span_ms = (color[-1][1] - color[0][1]).nanoseconds / 1e6
-    assert 100 < span_ms < 400, span_ms
+    assert 100 < span_ms < 2000, span_ms
 
 
 # ----------------------------------------------------------------------------- control link, tegrastats
