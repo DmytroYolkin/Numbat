@@ -125,7 +125,7 @@ class CameraReplay(Node):
             self.create_timer(1.0 / param(self, "rate_hz"), self._tick_folder)
         elif source == "bag":
             self._open_bag()
-            self.create_timer(0.005, self._tick_bag)
+            self.create_timer(0.02, self._tick_bag)
         else:
             raise ValueError(f"source must be synthetic | folder | bag, got {source!r}")
         self.get_logger().info(f"{node_name}: source={source} → {param(self, 'color_topic')}")
