@@ -29,12 +29,12 @@ Complete these before powering on the robot or entering the arena:
 - **Control heartbeat (`SAF-03`):** If the control page stops sending `/control_heartbeat` for **3.0 s**, the robot pauses.
 - **Lab container rules:** **No `sudo`** on the robot. Work only inside **`/group/ws/src`**, built with `colcon build --symlink-install`.
 
-## 3. Power-Mode Lock & Environment Snapshot
+## 3. Power-Mode Check & Environment Snapshot
 
-Before any benchmark or timing trial, verify and lock the Jetson power mode (no `sudo` — read-only queries) and record the environment snapshot:
+Changing the Jetson power mode (`nvpmodel -m`, `jetson_clocks`) needs `sudo`, which we do not have on the robot. We therefore only **read and record** the current mode before any benchmark or timing trial, together with the environment snapshot. If a trial needs a fixed power mode, ask the lecturer to set it.
 
 ```bash
-# 1. Check current Jetson power mode and clock lock
+# 1. Read (not change) the current Jetson power mode and clocks
 nvpmodel -q
 jetson_clocks --show || true
 
@@ -42,7 +42,7 @@ jetson_clocks --show || true
 python3 /group/ws/src/numbat/tools/ec06_env_check.py --group-dir /group
 ```
 
-- Keep the `nvpmodel` mode **identical** across all trials you compare (record hardware, power mode, precision, and JetPack/ROS versions with every number in `reports/<N>-*.md`).
+- Only compare trials that ran in the **same** recorded `nvpmodel` mode. If the mode changed between sessions, say so in the report. Record hardware, power mode, precision, and JetPack/ROS versions with every number in `reports/<N>-*.md`.
 
 ## 4. `ROS_DOMAIN_ID` & Network Setup (`G-15`)
 
@@ -59,16 +59,18 @@ ros2 topic list
 
 If topics do not appear, run `ros2 multicast receive` / `ros2 multicast send` (see [dev-setup.md](dev-setup.md#checks-when-nothing-shows-up)).
 
+`tools/lab_up.sh` and the bag presets stop with an error when `ROS_DOMAIN_ID` is unset or `0`: in the lab container for every layer, and everywhere for the `arm` and `record_*` layers. `mock` in the dev container or on a laptop does not need it. Pass `--allow-default-domain` only if you really mean to use domain 0.
+
 ## 5. One-Command Bring-Up (`tools/lab_up.sh`)
 
-`tools/lab_up.sh` pulls (when the working tree is clean), builds the needed package(s) with `colcon`, sources ROS 2 Jazzy + the workspace overlay, and launches the requested layer **without `sudo`**:
+`tools/lab_up.sh` pulls (when the working tree is clean), builds the needed package(s) with `colcon build --symlink-install` (passed explicitly: the robot has no `COLCON_DEFAULTS_FILE`), sources ROS 2 Jazzy + the workspace overlay, and launches the requested layer **without `sudo`**:
 
 ```bash
 # Laptop / dev container: start the mock robot stack
 ./tools/lab_up.sh mock
 ./tools/lab_up.sh --no-pull --scenario failed_pick mock
 
-# Arm driver (mock or configured serial)
+# Arm driver (mock or configured serial); needs ROS_DOMAIN_ID set (G-15)
 ./tools/lab_up.sh arm
 
 # Preview commands without executing
@@ -84,7 +86,11 @@ If topics do not appear, run `ros2 multicast receive` / `ros2 multicast send` (s
 
 ## 6. Rosbag Recording Presets
 
-All presets record **MCAP** with **`zstd_fast`** compression (see [topics.md](topics.md)) into `${NUMBAT_BAG_DIR:-/tmp/numbat_bags}/numbat_<preset>_<timestamp>` (always **outside** the git repo).
+All presets record **MCAP** with **`zstd_fast`** compression (see [topics.md](topics.md)) into `<bag root>/numbat_<preset>_<timestamp>`, always **outside** the git repo. The bag root is:
+
+- `$NUMBAT_BAG_DIR` if set;
+- otherwise **`/group/bags`** in the lab container. `/tmp` inside the lab container is lost when the container is recreated and is not visible from the host;
+- otherwise `/tmp/numbat_bags` (dev container, CI, laptop).
 
 | Preset script | Purpose | Key topics recorded |
 |---|---|---|
@@ -97,24 +103,25 @@ All presets record **MCAP** with **`zstd_fast`** compression (see [topics.md](to
 ./tools/record_nav.sh
 
 # Timed recording (e.g. 30 s) to a custom path
-./tools/record_perception.sh --duration 30 --output /tmp/numbat_bags/session1_perc
+./tools/record_perception.sh --duration 30 --output /group/bags/session1_perc
 
 # List topics in a preset or preview the ros2 bag command
 ./tools/record_vla.sh --list-topics
 ./tools/record_vla.sh --dry-run
 
-# Inspect and replay a recorded bag
-ros2 bag info /tmp/numbat_bags/<bag_dir>
-ros2 bag play /tmp/numbat_bags/<bag_dir>
+# Inspect and replay a recorded bag (lab: /group/bags, dev container: /tmp/numbat_bags)
+ros2 bag info /group/bags/<bag_dir>
+ros2 bag play /group/bags/<bag_dir>
 ```
 
 ## 7. End-of-Session Data Copy & Teardown
 
 1. **Stop recording** cleanly (`Ctrl-C` on any running `record_*.sh` and wait for `ros2 bag record` to finish writing `metadata.yaml`).
-2. **Park & power down:** Move the arm to its carry pose, power off the robot, and **plug in the charger**.
-3. **Copy data off the robot** (never commit `.mcap`, `.db3`, or datasets to git):
+2. **Copy data off the robot** while it is still powered on (never commit `.mcap`, `.db3`, or datasets to git):
    ```bash
    mkdir -p ~/numbat_sessions/$(date +%Y-%m-%d)
-   rsync -avP <user>@<robot-ip>:/tmp/numbat_bags/ ~/numbat_sessions/$(date +%Y-%m-%d)/bags/
+   rsync -avP <user>@<robot-ip>:/group/bags/ ~/numbat_sessions/$(date +%Y-%m-%d)/bags/
    ```
+   Check that the copied bag sizes match before you go on.
+3. **Park & power down:** Move the arm to its carry pose, power off the robot, and **plug in the charger**.
 4. **Update reports & issues:** Record trial numbers, hardware/power mode, and external bag paths/links in `reports/<N>-*.md`. File any discovered bugs as separate `type/bug` issues.

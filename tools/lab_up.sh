@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # One-command lab bring-up for Numbat (#10): pull, build, source, launch layer (no sudo).
+# colcon build always gets --symlink-install (lab rule; the robot has no COLCON_DEFAULTS_FILE).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=tools/lab_common.sh
+source "$SCRIPT_DIR/lab_common.sh"
 
 DO_PULL=1
 DO_BUILD=1
 STRICT_PULL=0
 DRY_RUN=0
+ALLOW_DEFAULT_DOMAIN=0
 SCENARIO="nominal"
 WS_OVERRIDE=""
 LAYER=""
@@ -35,7 +39,12 @@ Options:
   --dry-run          Print planned commands without executing
   --ws PATH          Override colcon workspace root (default: /group/ws or ros2_ws)
   --scenario NAME    Mock scenario for 'mock' layer (default: nominal)
+  --allow-default-domain
+                     Do not stop when ROS_DOMAIN_ID is unset or 0
   -h, --help         Show this help
+
+ROS_DOMAIN_ID (G-15) must be set and non-zero for 'arm' and 'record_*', and for every
+layer in the lab container. 'mock' in the dev container and on a laptop does not need it.
 EOF
 }
 
@@ -46,6 +55,7 @@ while [[ $# -gt 0 ]]; do
     --no-build) DO_BUILD=0; shift ;;
     --strict-pull) STRICT_PULL=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
+    --allow-default-domain) ALLOW_DEFAULT_DOMAIN=1; shift ;;
     --ws)
       [[ $# -ge 2 ]] || { echo "error: --ws requires a path" >&2; exit 2; }
       WS_OVERRIDE="$2"; shift 2 ;;
@@ -71,9 +81,12 @@ if [[ -z "$LAYER" ]]; then
 fi
 
 case "$LAYER" in
-  record_nav) exec "$SCRIPT_DIR/record_nav.sh" "${EXTRA_ARGS[@]}" ;;
-  record_perception) exec "$SCRIPT_DIR/record_perception.sh" "${EXTRA_ARGS[@]}" ;;
-  record_vla) exec "$SCRIPT_DIR/record_vla.sh" "${EXTRA_ARGS[@]}" ;;
+  record_nav|record_perception|record_vla)
+    numbat_require_domain_id "$ALLOW_DEFAULT_DOMAIN" "required for layer '$LAYER'"
+    FWD=()
+    [[ "$DRY_RUN" -eq 1 ]] && FWD+=(--dry-run)
+    [[ "$ALLOW_DEFAULT_DOMAIN" -eq 1 ]] && FWD+=(--allow-default-domain)
+    exec "$SCRIPT_DIR/$LAYER.sh" "${FWD[@]}" "${EXTRA_ARGS[@]}" ;;
 esac
 
 resolve_ws() {
@@ -81,8 +94,8 @@ resolve_ws() {
     echo "$WS_OVERRIDE"
   elif [[ -n "${NUMBAT_WS:-}" ]]; then
     echo "$NUMBAT_WS"
-  elif [[ -d "/group/ws/src" ]]; then
-    echo "/group/ws"
+  elif [[ -d "$NUMBAT_GROUP_DIR/ws/src" ]]; then
+    echo "$NUMBAT_GROUP_DIR/ws"
   else
     echo "$REPO_ROOT/ros2_ws"
   fi
@@ -148,7 +161,13 @@ case "$LAYER" in
     exit 2 ;;
 esac
 
-echo "lab_up: layer=$LAYER ws=$WS_ROOT ros_distro=$ROS_DISTRO_NAME ros_domain_id=${ROS_DOMAIN_ID:-0}"
+if [[ "$LAYER" == "arm" ]]; then
+  numbat_require_domain_id "$ALLOW_DEFAULT_DOMAIN" "required for layer 'arm'"
+elif numbat_in_lab && [[ -d "$NUMBAT_GROUP_DIR/ws/src" ]]; then
+  numbat_require_domain_id "$ALLOW_DEFAULT_DOMAIN" "required in the lab container"
+fi
+
+echo "lab_up: layer=$LAYER ws=$WS_ROOT ros_distro=$ROS_DISTRO_NAME ros_domain_id=${ROS_DOMAIN_ID:-unset}"
 
 if [[ "$DO_PULL" -eq 1 ]]; then
   if [[ -n "$(git -C "$REPO_ROOT" status --porcelain 2>/dev/null || true)" ]]; then
@@ -171,9 +190,9 @@ source_ros_setup "$ROS_SETUP"
 
 if [[ "$DO_BUILD" -eq 1 ]]; then
   if [[ "$DRY_RUN" -eq 1 ]]; then
-    echo "[dry-run] (cd $WS_ROOT && colcon build --packages-up-to $PKG)"
+    echo "[dry-run] (cd $WS_ROOT && colcon build --symlink-install --packages-up-to $PKG)"
   else
-    (cd "$WS_ROOT" && colcon build --packages-up-to "$PKG")
+    (cd "$WS_ROOT" && colcon build --symlink-install --packages-up-to "$PKG")
   fi
 fi
 
