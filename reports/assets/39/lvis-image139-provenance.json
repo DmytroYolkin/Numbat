@@ -1,0 +1,25 @@
+{
+  "dataset": "LVIS v1 validation",
+  "image_record": {
+    "coco_url": "http://images.cocodataset.org/val2017/000000000139.jpg",
+    "date_captured": "2013-11-21 01:34:01",
+    "flickr_url": "http://farm9.staticflickr.com/8035/8024364858_9c41dc1666_z.jpg",
+    "height": 426,
+    "id": 139,
+    "license": 2,
+    "neg_category_ids": [
+      1133,
+      954,
+      12,
+      798,
+      1061,
+      185,
+      621
+    ],
+    "not_exhaustive_category_ids": [],
+    "width": 640
+  },
+  "metadata_source": "https://dl.fbaipublicfiles.com/LVIS/lvis_v1_val.json.zip",
+  "metadata_zip_sha256": "5cae9a3c79aadb667550c2b5dcf7f4d86e059a41ec91ef690225b667e28e9ba5",
+  "scope": "Dataset membership only; negative-scene smoke fixture is not a target annotation or SAM evaluation."
+}

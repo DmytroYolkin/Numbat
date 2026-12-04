@@ -80,7 +80,7 @@ extracts three 1 s-separated frames, and exports the reviewed empty-scene fixtur
 `tests/test_dataset.py` exercises synthetic positive polygons, all three splits,
 transitive identity links, duplicate pixels, negatives and malformed/review-missing data.
 
-For a public-image smoke test, separately download COCO val image 139 from the
+For a public-image smoke test, separately download LVIS v1 validation image 139 (COCO-hosted) from the
 [official image bucket](https://s3.amazonaws.com/images.cocodataset.org/val2017/000000000139.jpg), then:
 
 ```bash
@@ -93,3 +93,5 @@ preserve source attribution and check image-specific license metadata before reu
 
 Sources: [CVAT COCO export](https://docs.cvat.ai/docs/manual/advanced/formats/format-coco/),
 [Ultralytics segmentation format](https://docs.ultralytics.com/datasets/segment).
+
+Dataset membership was checked against the official LVIS v1 validation metadata; see [provenance evidence](../reports/assets/39/lvis-image139-provenance.json). The supplied annotation is still only a negative smoke fixture.

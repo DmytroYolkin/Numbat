@@ -32,8 +32,11 @@ collection is claimed. Real specimen registry remains pending #13.
 |---|---|---|---|
 | 1 | First Jazzy Python suite | 113 passed, 1 failed | Synthetic bag writer needed TopicMetadata.id in the installed Jazzy API. |
 | 2 | Corrected TopicMetadata; full suite | 114 passed (42 config, 28 bench, 16 perception, 28 tools) | Actual sqlite3 bag created/read; five pairs -> three 1 s-separated frames -> YOLO negative fixture. |
-| 3 | Official COCO val image 139, visually inspected negative scene fixture | One 640x426 RGB image, zero target labels exported | No target instances or semantic model performance claimed; no public image committed. |
+| 3 | LVIS v1 validation image 139 (COCO-hosted), visually inspected negative fixture | One 640x426 RGB image, zero target labels exported | No target instances or semantic model performance claimed; no public image committed. |
 | 4 | Positive synthetic polygon fixtures | Six reviewed mock instances exported; all train/val/test present | Tests prove no specimen, session or identical RGB hash crosses splits; transitive links and fixed-split conflicts covered. |
+
+| 5 | Final fixture-only guard and audit hash checks | 115 passed (42 config, 28 bench, 17 perception, 28 tools) | Smoke fixtures cannot be exported as a complete training dataset. |
+| 6 | Official LVIS validation metadata lookup | Image ID 139 confirmed in LVIS v1 validation | Dataset membership and original image record preserved in provenance evidence; metadata bundle stays outside git. |
 
 ### Errors and fixes
 - Fixed the mock writer to provide Jazzy's required numeric topic ID.
@@ -59,6 +62,8 @@ collection is claimed. Real specimen registry remains pending #13.
 - [Pipeline and commands](../perception/README.md), [capture protocol](../docs/capture-protocol.md)
 - [Dataset/leakage tests](../perception/tests/test_dataset.py), [real mock-bag trial](../perception/tests/test_bags.py)
 - [Public negative export audit](assets/39/public-smoke-audit.json)
+- [Official LVIS membership/provenance](assets/39/lvis-image139-provenance.json)
+- [Synthetic positive YOLO label](assets/39/sample-positive-yolo.txt), [dataset YAML](assets/39/sample-dataset.yaml)
 - Measurement setup: laptop CPU / ROS Jazzy Ubuntu 24.04 container, Python 3.12,
   NumPy 1.26.4 and PIL. No robot, GPU model timing, power-mode or JetPack trial occurred.
 - Public source: https://s3.amazonaws.com/images.cocodataset.org/val2017/000000000139.jpg;
