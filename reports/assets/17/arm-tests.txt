@@ -1,0 +1,26 @@
+ Container numbat-dev-run-9b8e9e60057c Creating
+ Container numbat-dev-run-9b8e9e60057c Created
+Starting >>> numbat_arm_driver
+[INFO] [1796343085.572097168] [arm_test_34.arm_driver]: arm_driver: mock; 20.0 Hz requested; motion requires base-stopped interlock
+[INFO] [1796343086.337077040] [arm_test_34.arm_driver]: Result(outcome='success', reason='Commanded motion reached; no object-outcome verification', duration_s=0.0001437130122212693, points_executed=1)
+.......................Mock joint state observed rate: 20.651 Hz
+[INFO] [1796343086.355841540] [arm_test_34.arm_driver]: Result(outcome='failure', reason='Joint limit exceeded', duration_s=4.853200516663492e-05, points_executed=0)
+[INFO] [1796343086.415159248] [arm_test_34.arm_driver]: arm_driver: mock; 20.0 Hz requested; motion requires base-stopped interlock
+[INFO] [1796343086.535718666] [arm_test_34.arm_driver]: arm_driver: mock; 20.0 Hz requested; motion requires base-stopped interlock
+[INFO] [1796343086.616035654] [arm_test_34.arm_driver]: Result(outcome='failure', reason='Motion cancelled/interlock lost', duration_s=0.049213707010494545, points_executed=1)
+....
+------- generated xml file: /group/ws/build/numbat_arm_driver/pytest.xml -------
+27 passed in 3.45s
+--- stderr: numbat_arm_driver
+Finished <<< numbat_arm_driver [4.82s]
+[INFO] [1796343085.572097168] [arm_test_34.arm_driver]: arm_driver: mock; 20.0 Hz requested; motion requires base-stopped interlock
+[INFO] [1796343086.337077040] [arm_test_34.arm_driver]: Result(outcome='success', reason='Commanded motion reached; no object-outcome verification', duration_s=0.0001437130122212693, points_executed=1)
+[INFO] [1796343086.355841540] [arm_test_34.arm_driver]: Result(outcome='failure', reason='Joint limit exceeded', duration_s=4.853200516663492e-05, points_executed=0)
+[INFO] [1796343086.415159248] [arm_test_34.arm_driver]: arm_driver: mock; 20.0 Hz requested; motion requires base-stopped interlock
+[INFO] [1796343086.535718666] [arm_test_34.arm_driver]: arm_driver: mock; 20.0 Hz requested; motion requires base-stopped interlock
+[INFO] [1796343086.616035654] [arm_test_34.arm_driver]: Result(outcome='failure', reason='Motion cancelled/interlock lost', duration_s=0.049213707010494545, points_executed=1)
+---
+
+Summary: 1 package finished [5.59s]
+  1 package had stderr output: numbat_arm_driver
+Summary: 61 tests, 0 errors, 0 failures, 0 skipped
