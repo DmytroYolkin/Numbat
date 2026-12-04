@@ -37,6 +37,8 @@ at 19.907 Hz with a 20 Hz request. No physical arm or serial session was used.
 | 6 | Cancellation-before-start, deadline and TBD-workspace regression checks | 27 passed in 3.04 s; observed mock rate 19.973 Hz | Validation time counts against request timeout; a cancelled worker request cannot revive. |
 | 7 | Final no-write rejection check | 27 passed in 2.96 s; observed short-window rate 21.140 Hz | Test teardown emitted a Destroyable warning; moved action-client destruction until after executor shutdown. Publication rate is a short fixture observation, not a physical timing guarantee. |
 | 8 | Final test teardown and rejection verification | 27 passed in 3.45 s; observed short-window rate 20.651 Hz | No unhandled teardown warning; colcon reported 61 total test entries, 0 errors/failures/skips with existing workspace results. |
+| 9 | First GitHub ROS CI run | 2 failures among 61 reported test entries | New interlock test dereferenced a not-yet-assigned future after observing an early worker command; existing mock camera replay timing also exceeded its upper bound (470.616 ms vs <400 ms). |
+| 10 | Full local ROS rerun after future synchronization fix | 61 reported test entries, 0 failures in 26.5 s; 27 arm cases passed in 3.91 s | Existing camera timing test passed without changes; CI rerun still required. |
 
 ### Errors and fixes
 - No failed test run in the initial arm trials. Review identified and fixed a potential
@@ -44,6 +46,10 @@ at 19.907 Hz with a 20 Hz request. No physical arm or serial session was used.
 - Further review made cancellation generation explicit for submitted worker jobs and
   counted plan-validation time against the caller's deadline. Plan rejection does not
   issue motion/stop writes unless a command was attempted; partial serial failures do stop.
+- CI exposed a test synchronization race: observing a worker command does not mean the
+  submitting callback has already assigned its future. Wait for the non-None future
+  before checking completion. Existing camera replay timing code is unchanged; rerun
+  CI to distinguish its timing-dependent failure from a persistent regression.
 - Vendor gripper state flags and position values must not be conflated. The adapter
   requires measured open/closed position endpoints instead of assuming 0 or 100 is open.
 - Picking/placing cannot be declared successful from serial acknowledgements; unsupported
@@ -68,6 +74,8 @@ at 19.907 Hz with a 20 Hz request. No physical arm or serial session was used.
 - [Core tests](../ros2_ws/src/numbat_arm_driver/test/test_core.py)
 - [ROS rate/interlock/action tests](../ros2_ws/src/numbat_arm_driver/test/test_node.py)
 - [ROS test log](assets/17/arm-tests.txt)
+- [Full workspace test log after CI fix](assets/17/full-workspace-tests.txt)
+- [First CI failure and diagnosis](https://github.com/DmytroYolkin/Numbat/actions/runs/47234233604)
 - Setup: laptop CPU, ROS Jazzy/Ubuntu 24.04 dev image, Python 3.12, mock serial only;
   synthetic FK and bounded workspace fixtures. No Jetson/JetPack, physical power-mode,
   real serial latency, arm accuracy or grasp-success measurement was performed.

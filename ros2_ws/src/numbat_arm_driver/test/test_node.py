@@ -117,7 +117,7 @@ def test_ros_interlock_interrupts_trajectory(ros):
     targets.publish(JointTrajectory(joint_names=driver.driver.names + ["gripper"], points=[first, second]))
     assert wait(lambda: len(driver.driver.backend.commands) == 1)
     publisher.publish(Bool(data=False))
-    assert wait(lambda: driver._future.done())
+    assert wait(lambda: driver._future is not None and driver._future.done())
     assert driver._future.result().outcome == "failure"
     assert len(driver.driver.backend.commands) == 1 and driver.driver.backend.stops > 0
 
