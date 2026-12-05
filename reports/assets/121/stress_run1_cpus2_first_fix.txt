@@ -1,0 +1,34 @@
+# First run (--cpus=2, 4 busy processes): original test, then the first fix (median >= 15 Hz, abandoned)
+
+Summary: 71 tests, 0 errors, 0 failures, 0 skipped
+## BEFORE
+run 1: rc=0 observed rate: 16.036 Hz 
+run 2: rc=0 observed rate: 12.712 Hz 
+run 3: rc=0 observed rate: 18.072 Hz 
+run 4: rc=0 observed rate: 20.168 Hz 
+run 5: rc=0 observed rate: 20.676 Hz 
+run 6: rc=0 observed rate: 11.941 Hz 
+run 7: rc=0 observed rate: 17.504 Hz 
+run 8: rc=0 observed rate: 15.554 Hz 
+run 9: rc=0 observed rate: 17.715 Hz 
+run 10: rc=0 observed rate: 17.155 Hz 
+run 11: rc=0 observed rate: 17.883 Hz 
+run 12: rc=0 observed rate: 15.016 Hz 
+run 13: rc=0 observed rate: 14.399 Hz 
+run 14: rc=0 observed rate: 15.336 Hz 
+run 15: rc=0 observed rate: 11.551 Hz 
+run 16: rc=0 observed rate: 18.109 Hz 
+run 17: rc=0 observed rate: 11.770 Hz 
+run 18: rc=0 observed rate: 14.334 Hz 
+run 19: rc=0 observed rate: 13.888 Hz 
+run 20: rc=0 observed rate: 19.735 Hz 
+PASSED 20 / 20 (busy processes: 4, nproc: 32)
+## AFTER
+run 1: rc=1  E       AssertionError: median rate 14.54 Hz, requested 20 Hz
+run 2: rc=1  E       AssertionError: median rate 13.11 Hz, requested 20 Hz
+run 3: rc=1  E       AssertionError: median rate 11.61 Hz, requested 20 Hz
+run 4: rc=1  E       AssertionError: median rate 13.76 Hz, requested 20 Hz
+run 5: rc=1  E       AssertionError: median rate 14.17 Hz, requested 20 Hz
+run 6: rc=1  E       AssertionError: median rate 13.36 Hz, requested 20 Hz
+run 7: rc=0 observed rate: mean 19.014 Hz, median 21.248 Hz 
+run 8: rc=0 observed rate: mean 20.077 Hz, median 23.414 Hz 

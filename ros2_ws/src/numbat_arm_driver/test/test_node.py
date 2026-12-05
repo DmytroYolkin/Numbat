@@ -17,6 +17,10 @@ from numbat_interfaces.action import Manipulate
 from numbat_arm_driver.node import ArmNode, trajectory_points
 from numbat_arm_driver.core import GuardError
 
+WARMUP_MESSAGES = 5
+RATE_WINDOW_S = 2.0
+MIN_LOOP_RATE_HZ = 5.0  # alive and periodic; not the EC-04 hardware minimum
+
 
 def wait(predicate, seconds=5):
     end = time.monotonic() + seconds
@@ -64,9 +68,17 @@ def test_joint_read_loop_rate_and_guarded_command(ros):
     driver, client = ros
     received = []
     sub = client.create_subscription(JointState, "joint_states", lambda msg: received.append((time.monotonic(), msg)), 10)
-    assert wait(lambda: len(received) >= 15)
-    rate = (len(received) - 1) / (received[-1][0] - received[0][0])
-    assert rate >= 10
+    # #121: skip executor start-up, then measure over a 2 s window. This only checks that the read
+    # loop is alive and periodic. The rate itself depends on the machine: with 2 CPUs and 4 busy
+    # processes the 20 Hz timer really ran at 11.6-14.5 Hz (median), and a shared CI runner once gave
+    # 9.1 Hz. The EC-04 >= 10 Hz minimum is checked by the on-robot measurement (#20), not here.
+    assert wait(lambda: len(received) >= WARMUP_MESSAGES)
+    start = len(received)
+    time.sleep(RATE_WINDOW_S)
+    samples = [t for t, _ in received[start - 1:]]
+    assert len(samples) >= 2, f"no joint states in {RATE_WINDOW_S} s after warm-up"
+    rate = (len(samples) - 1) / (samples[-1] - samples[0])
+    assert rate >= MIN_LOOP_RATE_HZ, f"mean rate {rate:.2f} Hz < {MIN_LOOP_RATE_HZ} Hz: read loop stalled"
     assert received[-1][1].name == driver.driver.names + ["gripper"]
     publisher = interlock(driver, client)
     targets = client.create_publisher(JointTrajectory, "arm/joint_targets", 10)
