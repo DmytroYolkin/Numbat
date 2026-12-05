@@ -92,6 +92,7 @@ page kept the task running, and the robot stayed paused after reconnecting until
 ### Follow-ups
 - Locked phone: iOS and Android suspend the page, so the robot pauses 3 s later (by design). Check it on a
   real phone over the tunnel (#51), and keep the laptop page open during runs.
-- The coordinator also pauses on contact loss while **stopping** (returning home), seen when the test closed
-  Chrome right after Stop. This is #67's rule (`RUNNING, STOPPING`); the team should confirm it is wanted.
+- Seen in S5: the coordinator also paused on contact loss while **stopping** (returning home after Stop).
+  Decision (Dmytro, 2026-12-05): the return home is not paused. Changed in #67 (PR #116): the watchdog
+  now acts only while running. These measurements were taken before that change.
 - Safari / WebKit run (issue #50 follow-up).
