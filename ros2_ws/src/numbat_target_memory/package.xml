@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>numbat_target_memory</name>
+  <version>0.1.0</version>
+  <description>Target memory: map position, class, state and attempts of every detected object (NAV-06).</description>
+  <maintainer email="numbat-team@users.noreply.github.com">Numbat team</maintainer>
+  <license>MIT</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>numbat_interfaces</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-jsonschema</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
