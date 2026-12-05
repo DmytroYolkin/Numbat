@@ -6,7 +6,7 @@
 | PR | See the linked pull request on issue #126 (stacked on #50's PR #125) |
 | Author(s) | Dmytro Yolkin (with Claude Code) |
 | Date | 2026-12-05 |
-| Status | interim: acceptance met on Chrome; hidden-tab behaviour not verified (see Follow-ups) |
+| Status | final for Chrome (desktop); locked-phone and Safari checks open (see Follow-ups) |
 
 ## Report
 
@@ -23,8 +23,17 @@ Measured on the robot clock ([summary.json](assets/126/summary.json)):
   to the confirmed `paused`: 3.10–3.35 s;
 - measured on the laptop, from the network cut or tab close to the paused status: 2.98–3.26 s.
 
-The S5 check in checks.json ("page hidden 6 min") passed, but it is **not valid**: the page stayed
-`visible` (Playwright keeps pages visible). See Trials.
+**Hidden page (S5):** a plain Chrome window with the page minimized for 6 min (`visibilityState: hidden`)
+while a task ran ([s5_hidden_page.py](assets/126/s5_hidden_page.py), [summary_s5.json](assets/126/summary_s5.json)):
+- the task kept running and there was no contact-loss pause;
+- the robot got 718 heartbeats at 2.0 Hz, gap median 0.50 s, p95 0.61 s, max 0.87 s.
+
+A main-thread 500 ms probe timer in the same hidden page fired only 259 of 720 times, with gaps up to 60 s
+(Chrome's intensive throttling). A main-thread heartbeat would have paused the robot, so the Web Worker
+timer is needed.
+
+The S5 check in [checks.json](assets/126/checks.json) is **not valid**: Playwright keeps its pages
+`visible`. The valid S5 result is the one above. See Trials 3–6.
 
 ### What we did
 - **Server** (`control_server.py`):
@@ -51,14 +60,15 @@ The S5 check in checks.json ("page hidden 6 min") passed, but it is **not valid*
 | 2 | S0–S5, headed | Crashed in S2 | The window was disturbed during the run. Rerun |
 | 3 | S0–S5, headed, rerun | 11 / 11, but S5 not valid | `visibilityState` stayed `visible`: Playwright opens pages in separate windows and keeps them visible |
 | 4 | S5 with a minimized window via CDP, then without Playwright's no-throttling flags | Still `visible` | Playwright emulates focus on its pages, also over `connect_over_cdp` |
-| 5 | Plain Chrome, raw CDP (no Playwright) | `hidden` in every case, even in front | The probe is inconclusive; not finished (out of session time) |
+| 5 | Plain Chrome, raw CDP (no Playwright) | `hidden` when minimized or covered by other windows | Chrome's occlusion detection works there. Used for S5 |
+| 6 | S5: plain Chrome, window minimized 6 min, task running | Task running throughout; heartbeat max gap 0.87 s; main-thread probe max gap 60 s | The worker is needed and works |
 
 ### Decisions
 | Decision | Alternatives | Reason |
 |---|---|---|
 | The page drives the heartbeat; the server only relays it (Dmytro, 2026-12-05) | The server alone | SAF-03 is about contact with the page: a closed tab or a lost phone must pause the robot |
 | One heartbeat per ping, ≥ 0.25 s apart | A server timer while any page is alive | No extra delay: the robot's 3 s window starts at the page's last ping |
-| Timer in a Web Worker | Main-thread `setInterval` | Chrome throttles main-thread timers in hidden tabs (to once a minute after 5 min). Not yet measured here, see Follow-ups |
+| Timer in a Web Worker | Main-thread `setInterval` | Measured: in a page hidden for 6 min, the main-thread timer had gaps up to 60 s; the worker's heartbeat had a max gap of 0.87 s |
 | No auto-resume after reconnect | Resume when the link returns | The robot stays paused until a person presses Continue |
 
 ### Adjustments
@@ -80,6 +90,8 @@ the mock robot, cutting the page's network or closing its tab paused the task 3.
 page kept the task running, and the robot stayed paused after reconnecting until Continue was pressed.
 
 ### Follow-ups
-- Measure the heartbeat with the page in a hidden or background tab, and on a locked phone. This needs a
-  manual check on a real laptop and phone; Playwright cannot hide its pages.
+- Locked phone: iOS and Android suspend the page, so the robot pauses 3 s later (by design). Check it on a
+  real phone over the tunnel (#51), and keep the laptop page open during runs.
+- The coordinator also pauses on contact loss while **stopping** (returning home), seen when the test closed
+  Chrome right after Stop. This is #67's rule (`RUNNING, STOPPING`); the team should confirm it is wanted.
 - Safari / WebKit run (issue #50 follow-up).
