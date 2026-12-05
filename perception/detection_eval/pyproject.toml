@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "numbat-detection-eval"
+version = "0.1.0"
+description = "Score YOLO-seg predictions on held-out frames against the PER pass marks (#42)"
+requires-python = ">=3.10"
+dependencies = ["numbat-config>=0.1.0", "numbat-bench>=0.1.0", "numpy>=1.24", "Pillow>=9"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+numbat-detection-eval = "numbat_detection_eval.__main__:main"
+
+[tool.setuptools]
+packages = ["numbat_detection_eval"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
