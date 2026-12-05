@@ -200,3 +200,17 @@ def test_websocket_frames_fragments_ping_and_large():
     assert ws.sock.sent[:1] == b"\x8a"                    # pong answered the ping
     assert ws.recv() == big.decode()                      # 64-bit length + masked payload
     assert _ws(encode_frame(0x8, b"\x03\xe8", mask=False)).recv() is None
+
+
+def test_transcriber_error_answers_with_json(make):
+    """A failing speech model must give the page an error reply, not a dropped connection."""
+    srv, bridge, url = make()
+
+    def broken(_audio):
+        raise RuntimeError("model crashed")
+
+    srv.transcriber = broken
+    status, body = call(url, "/api/clip", wav(1.0), {"Content-Type": "application/octet-stream"})
+    assert status == 500 and body["stage"] == "transcribe" and "model crashed" in body["reason"]
+    assert not bridge.published
+    assert srv.timings[-1]["result"] == "error"

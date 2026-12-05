@@ -71,6 +71,7 @@ server logs it per command as `transcribed − decoded`.
 | Problem | Cause (found / suspected) | Fix or workaround |
 |---|---|---|
 | E2E got no status through rosbridge | One latched message published before rosbridge's subscription matched (volatile) | The stand-in republishes at 1 Hz, matching the coordinator contract; the README notes that the coordinator must keep publishing at ≥ 1 Hz |
+| A transcriber exception dropped the HTTP connection; the page saw only "Failed to fetch" (found in the #50 browser test) | `submit_clip` did not catch errors from the speech model | Caught: the page gets HTTP 500 `{"stage": "transcribe", "reason": …}` and the attempt is logged; `test_transcriber_error_answers_with_json` |
 | `pause` without a task ID rejected by the parser (`task_required`) | Controls need a task; the phone does not know it | The server fills in the robot's current `task_id` from `/task_status` and re-parses |
 
 ### Decisions

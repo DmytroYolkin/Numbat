@@ -166,8 +166,14 @@ class ControlServer:
             return HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"ok": False, "stage": "decode",
                                                          "reason": f"clip {duration_s:.1f} s > {self.max_clip_s:.0f} s"}
         marks["decoded"] = time.time_ns()
-        with self._whisper_lock:
-            text = self.transcriber(audio_f32).strip()
+        try:
+            with self._whisper_lock:
+                text = self.transcriber(audio_f32).strip()
+        except Exception as exc:  # noqa: BLE001  a model error must still answer the page, not drop the connection
+            self._timing({"source": "voice", "text": "", "result": "error", "reason": f"transcription failed: {exc}"},
+                         t0, marks)
+            return HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "stage": "transcribe",
+                                                      "reason": f"speech recognition failed: {exc}"}
         marks["transcribed"] = time.time_ns()
         status, body = self.submit_text(text, source="voice", task_id=task_id, t0_ns=t0, marks=marks)
         body["transcript"] = text
