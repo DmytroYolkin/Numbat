@@ -1,0 +1,66 @@
+## AFTER cpus=2
+run 1: rc=0 observed rate: 12.560 Hz 
+run 2: rc=0 observed rate: 14.096 Hz 
+run 3: rc=0 observed rate: 17.986 Hz 
+run 4: rc=0 observed rate: 14.355 Hz 
+run 5: rc=0 observed rate: 16.733 Hz 
+run 6: rc=0 observed rate: 16.119 Hz 
+run 7: rc=0 observed rate: 14.496 Hz 
+run 8: rc=0 observed rate: 14.400 Hz 
+run 9: rc=0 observed rate: 15.989 Hz 
+run 10: rc=0 observed rate: 13.039 Hz 
+run 11: rc=0 observed rate: 16.564 Hz 
+run 12: rc=0 observed rate: 14.436 Hz 
+run 13: rc=0 observed rate: 13.500 Hz 
+run 14: rc=0 observed rate: 14.478 Hz 
+run 15: rc=0 observed rate: 13.616 Hz 
+run 16: rc=0 observed rate: 14.546 Hz 
+run 17: rc=0 observed rate: 11.675 Hz 
+run 18: rc=0 observed rate: 15.021 Hz 
+run 19: rc=0 observed rate: 12.491 Hz 
+run 20: rc=0 observed rate: 14.276 Hz 
+PASSED 20 / 20 (busy processes: 4, nproc: 32)
+## BEFORE cpus=1
+run 1: rc=1  E       assert 7.850375402176054 >= 10
+run 2: rc=0 observed rate: 10.009 Hz 
+run 3: rc=1  E       assert 8.832723501282821 >= 10
+run 4: rc=0 observed rate: 17.550 Hz 
+run 5: rc=0 observed rate: 15.316 Hz 
+run 6: rc=0 observed rate: 13.998 Hz 
+run 7: rc=0 observed rate: 12.673 Hz 
+run 8: rc=0 observed rate: 15.606 Hz 
+run 9: rc=0 observed rate: 15.553 Hz 
+run 10: rc=0 observed rate: 15.724 Hz 
+run 11: rc=0 observed rate: 14.240 Hz 
+run 12: rc=0 observed rate: 14.083 Hz 
+run 13: rc=0 observed rate: 17.364 Hz 
+run 14: rc=0 observed rate: 12.709 Hz 
+run 15: rc=0 observed rate: 14.003 Hz 
+run 16: rc=0 observed rate: 16.530 Hz 
+run 17: rc=0 observed rate: 19.795 Hz 
+run 18: rc=0 observed rate: 11.649 Hz 
+run 19: rc=0 observed rate: 15.615 Hz 
+run 20: rc=0 observed rate: 15.737 Hz 
+PASSED 18 / 20 (busy processes: 4, nproc: 32)
+## AFTER cpus=1
+run 1: rc=0 observed rate: 15.975 Hz 
+run 2: rc=0 observed rate: 12.138 Hz 
+run 3: rc=0 observed rate: 10.994 Hz 
+run 4: rc=0 observed rate: 15.224 Hz 
+run 5: rc=0 observed rate: 12.283 Hz 
+run 6: rc=0 observed rate: 13.333 Hz 
+run 7: rc=0 observed rate: 11.439 Hz 
+run 8: rc=0 observed rate: 10.952 Hz 
+run 9: rc=0 observed rate: 12.410 Hz 
+run 10: rc=0 observed rate: 11.929 Hz 
+run 11: rc=0 observed rate: 10.558 Hz 
+run 12: rc=0 observed rate: 12.535 Hz 
+run 13: rc=0 observed rate: 12.449 Hz 
+run 14: rc=0 observed rate: 13.000 Hz 
+run 15: rc=0 observed rate: 12.520 Hz 
+run 16: rc=0 observed rate: 10.036 Hz 
+run 17: rc=0 observed rate: 11.499 Hz 
+run 18: rc=0 observed rate: 12.897 Hz 
+run 19: rc=0 observed rate: 16.096 Hz 
+run 20: rc=0 observed rate: 11.871 Hz 
+PASSED 20 / 20 (busy processes: 4, nproc: 32)

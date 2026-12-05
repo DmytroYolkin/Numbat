@@ -7,7 +7,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 status=0
 ran=0
-for dir in config bench laptop perception vla/policy tools; do
+for dir in config bench laptop perception perception/detection_eval vla/policy tools; do
   # only folders with real test files (stale __pycache__ from other branches does not count)
   [ -n "$(find "$dir/tests" -maxdepth 2 -name 'test_*.py' -print -quit 2>/dev/null)" ] || continue
   if [ -f "$dir/pyproject.toml" ]; then
