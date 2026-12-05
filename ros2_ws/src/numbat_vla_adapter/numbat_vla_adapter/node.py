@@ -251,6 +251,8 @@ class VlaAdapter(Node):
             rtt_ms = (time.perf_counter() - t_req) * 1000.0
             if gh.is_cancel_requested:          # Pause/Stop arrived during inference: never publish this chunk
                 return self._result(gh, "failure", "canceled", t0, executed, "canceled")
+            if not self._base_stopped:          # Interlock dropped during inference: never publish this chunk
+                return self._result(gh, "failure", "base interlock lost (SAF-04)", t0, executed, "abort")
             seq += 1
             try:
                 chunk = self._chunk(g.goal_id, phase, oldest_ns, seq, reply)
