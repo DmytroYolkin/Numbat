@@ -1,0 +1,4 @@
+bag,target,t_start_s,t_end_s,samples,mean_cm,p95_cm,max_cm,controller_rate_hz,pass_mean,pass_p95,pass_max,pass_rate
+run_1,run_1,100.0,112.0,601,1.91,2.99,3.0,20.0,True,True,True,True
+run_2,run_2,100.0,112.0,601,1.44,2.97,3.0,20.0,True,True,True,True
+run_3,run_3,100.0,112.0,601,6.0,6.0,6.0,20.0,False,False,False,True

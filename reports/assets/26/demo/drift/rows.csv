@@ -1,0 +1,4 @@
+bag,target,t_start_s,t_end_s,length_m,end_error_m,end_yaw_error_deg,drift_m_per_10m,pose_rate_hz,pass_drift,pass_rate,pass
+loop_1,loop_1,100.0,140.0,10.001,0.2,0.0,0.2,50.0,True,True,True
+loop_2,loop_2,100.0,140.0,10.002,0.25,0.0,0.25,50.0,True,True,True
+loop_3,loop_3,100.0,140.0,10.004,0.4,0.0,0.3998,50.0,False,True,False
