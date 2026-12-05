@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181d">
+<title>Numbat control</title>
+<!-- Control page (#50): push-to-talk, a button for every command (CTL-06), robot status with
+     "Pausing" -> "Paused" only on robot confirmation (CTL-04), task report (TSK-02). No external files:
+     it works offline (self-signed fallback, CTL-05). Served by numbat_laptop.control_server at "/". -->
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --ink: #1d2128; --muted: #5d6573; --line: #dde1e7;
+    --accent: #2f6fde; --ok: #1f8a4c; --warn: #b26a00; --bad: #c62f2f; --pause: #7a4fd6;
+    --radius: 12px; --gap: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181d; --card: #20242b; --ink: #eef0f3; --muted: #9aa3b2; --line: #343a44; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px;
+           background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 18px; margin: 0; margin-right: auto; }
+  main { display: grid; gap: var(--gap); padding: var(--gap); max-width: 1100px; margin: 0 auto;
+         grid-template-columns: 1fr; }
+  @media (min-width: 820px) { main { grid-template-columns: 1.1fr 1fr; } .span2 { grid-column: 1 / -1; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px;
+          border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
+           background: var(--card); color: var(--ink); padding: 12px 14px; min-height: 48px;
+           touch-action: manipulation; }
+  button:active { transform: translateY(1px); }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button[disabled] { opacity: .5; cursor: not-allowed; }
+  .grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .controls { display: grid; gap: 8px; grid-template-columns: repeat(3, 1fr); margin-top: 8px; }
+  .btn-pause { border-color: var(--pause); color: var(--pause); font-weight: 600; }
+  .btn-continue { border-color: var(--ok); color: var(--ok); font-weight: 600; }
+  .btn-stop { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 700; }
+  #ptt { width: 100%; min-height: 96px; font-size: 20px; font-weight: 600; background: var(--accent);
+         color: #fff; border: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+         touch-action: none; }
+  #ptt.rec { background: var(--bad); animation: pulse 1s infinite; }
+  #ptt.busy { background: var(--muted); }
+  @keyframes pulse { 50% { filter: brightness(1.15); } }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  form.text { display: flex; gap: 8px; margin-top: 10px; }
+  input[type=text], input[type=password] { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; min-height: 44px;
+         border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  #state { font-size: 28px; font-weight: 700; margin: 0 0 4px; }
+  #state.s-running { color: var(--ok); } #state.s-pausing { color: var(--warn); }
+  #state.s-paused { color: var(--pause); } #state.s-stopping { color: var(--bad); } #state.s-idle { color: var(--muted); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 10px 0 0; }
+  dt { color: var(--muted); } dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 10px; }
+  @media (max-width: 520px) {
+    header { padding: 8px 12px; flex-wrap: nowrap; }
+    header h1 { font-size: 16px; }
+    #codeBtn { min-height: 36px; padding: 6px 10px; font-size: 14px; }
+    .boxes { grid-template-columns: repeat(2, 1fr); }
+    .controls button { padding: 12px 6px; }
+  }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; }
+  .box b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .box span { color: var(--muted); font-size: 12px; }
+  .note { margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+  .note.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+  .note.bad { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+  ol#log { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+  ol#log li { border-left: 4px solid var(--line); padding: 4px 8px; font-size: 14px; }
+  ol#log li.ok { border-color: var(--ok); color: inherit; } ol#log li.bad { border-color: var(--bad); color: inherit; }
+  ol#log li.warn { border-color: var(--warn); color: inherit; }
+  ol#log small { color: var(--muted); display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink);
+           max-width: 360px; width: calc(100% - 32px); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Numbat control</h1>
+  <span id="link" class="pill warn" role="status">connecting…</span>
+  <button id="codeBtn" type="button" aria-haspopup="dialog" aria-label="Access code">Code</button>
+</header>
+
+<main>
+  <section aria-labelledby="h-status">
+    <h2 id="h-status">Robot status</h2>
+    <p id="state" class="s-idle" aria-live="polite">—</p>
+    <div id="phase" class="hint">Waiting for the robot…</div>
+    <div id="pauseNote" class="note warn" hidden></div>
+    <div id="errorNote" class="note bad" hidden></div>
+    <div class="boxes" id="boxes" aria-label="Objects sorted per box"></div>
+    <dl>
+      <dt>Task</dt><dd id="task">—</dd>
+      <dt>Found</dt><dd id="found">—</dd>
+      <dt>Unresolved</dt><dd id="unresolved">—</dd>
+      <dt>Retries</dt><dd id="retries">—</dd>
+      <dt>Battery</dt><dd id="battery">—</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="h-voice">
+    <h2 id="h-voice">Voice</h2>
+    <button id="ptt" type="button" aria-describedby="pttHint">Hold to talk</button>
+    <div id="pttHint" class="hint">Hold the button while you speak, or tap once to start and once to send.</div>
+    <form class="text" id="textForm" autocomplete="off">
+      <label class="sr" for="textCmd">Type a command</label>
+      <input id="textCmd" type="text" placeholder="Type a command (e.g. collect all erasers)" enterkeyhint="send">
+      <button type="submit">Send</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="h-cmds" class="span2">
+    <h2 id="h-cmds">Commands</h2>
+    <div class="grid" id="collect"></div>
+    <div class="controls">
+      <button type="button" class="btn-pause" data-cmd="pause">Pause</button>
+      <button type="button" class="btn-continue" data-cmd="continue">Continue</button>
+      <button type="button" class="btn-stop" data-cmd="stop">Stop</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-log">
+    <h2 id="h-log">Commands sent</h2>
+    <ol id="log" aria-live="polite"></ol>
+  </section>
+
+  <section aria-labelledby="h-report">
+    <h2 id="h-report">Task report</h2>
+    <div id="report" class="hint">No task finished yet.</div>
+  </section>
+</main>
+
+<dialog id="codeDlg">
+  <form method="dialog" id="codeForm">
+    <h2>Access code</h2>
+    <p class="hint">The laptop shows it next to the QR code.</p>
+    <label class="sr" for="codeInput">Access code</label>
+    <input id="codeInput" type="password" autocomplete="current-password" style="width:100%">
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px">
+      <button value="cancel" type="button" id="codeCancel">Cancel</button>
+      <button value="ok" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const STATE_TEXT = { idle: "Idle", running: "Running", pausing: "Pausing…", paused: "Paused", stopping: "Stopping" };
+let code = localStorage.getItem("numbat_code") || "";
+let config = { classes: [], max_clip_s: 6, speech: true };
+let last = { status: {}, report: null, connected: false, at: 0 };
+let pausePending = false;   // Pause accepted by the robot but not yet confirmed (CTL-04)
+let events = null;
+
+// ------------------------------------------------------------------ access code
+function askCode() { $("codeInput").value = code; $("codeDlg").showModal(); }
+$("codeBtn").onclick = askCode;
+$("codeCancel").onclick = () => $("codeDlg").close();
+$("codeForm").addEventListener("submit", () => {
+  code = $("codeInput").value.trim();
+  localStorage.setItem("numbat_code", code);
+  start();
+});
+const headers = (extra) => Object.assign(code ? { "X-Access-Code": code } : {}, extra || {});
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({ cache: "no-store" }, opts, { headers: headers((opts || {}).headers) }));
+  let body = {};
+  try { body = await r.json(); } catch (_) { body = { ok: false, reason: `HTTP ${r.status}` }; }
+  if (r.status === 401) { setLink("bad", "access code needed"); askCode(); }
+  return { status: r.status, body };
+}
+
+// ------------------------------------------------------------------ status rendering
+function setLink(cls, text) { const l = $("link"); l.className = "pill " + cls; l.textContent = text; }
+
+function render() {
+  const st = last.status || {};
+  // age when the server sent it + time since it arrived here (the 1 s timer keeps this current)
+  const age = last.status_age_s == null ? null : last.status_age_s + (performance.now() - last.at) / 1000;
+  if (!last.connected) setLink("bad", "robot link down");
+  else if (age == null) setLink("warn", "no status yet");
+  else if (age > 3) setLink("warn", `status ${age.toFixed(0)} s old`);
+  else setLink("ok", "robot connected");
+
+  const state = st.state || "";
+  // "Paused" only when the robot says so (state paused AND paused flag): CTL-04.
+  const confirmedPause = state === "paused" && st.paused === true;
+  const shown = state === "paused" && !confirmedPause ? "pausing" : state;
+  const el = $("state");
+  el.textContent = STATE_TEXT[shown] || (state ? state : "—");
+  el.className = "s-" + (shown || "idle");
+  if (state !== "running") pausePending = false;  // robot moved on to pausing / paused / stopping
+  const pn = $("pauseNote");
+  if (shown === "pausing") { pn.hidden = false; pn.textContent = "Waiting for the robot to confirm it has stopped."; }
+  else if (pausePending && state === "running") { pn.hidden = false; pn.textContent = "Pause sent. Waiting for the robot…"; }
+  else pn.hidden = true;
+
+  $("phase").textContent = state && state !== "idle" ? `Phase ${st.phase}: ${st.phase_name || ""}${st.action ? " · " + st.action + (st.object_class ? " " + st.object_class.replace(/_/g, " ") : " everything") : ""}` : (state ? "Ready for a command." : "Waiting for the robot…");
+  const en = $("errorNote");
+  en.hidden = !st.last_error; en.textContent = st.last_error ? "Last error: " + st.last_error : "";
+
+  const boxes = st.objects_per_box || [];
+  $("boxes").innerHTML = "";
+  const n = Math.max(boxes.length, ...config.classes.map(c => c.box));
+  for (let i = 1; i <= n; i++) {
+    const cls = config.classes.filter(c => c.box === i).map(c => c.label).join(", ");
+    const d = document.createElement("div"); d.className = "box";
+    d.innerHTML = `<b>${boxes[i - 1] ?? 0}</b><span>box ${i}${cls ? " · " + escapeHtml(cls) : ""}</span>`;
+    $("boxes").appendChild(d);
+  }
+  $("task").textContent = st.task_id ? st.task_id : "—";
+  $("found").textContent = st.objects_found ?? "—";
+  $("unresolved").textContent = st.objects_unresolved ?? "—";
+  $("retries").textContent = st.retries ?? "—";
+  const v = st.battery_voltage, p = st.battery_percentage;
+  $("battery").textContent = [num(p) ? p.toFixed(0) + " %" : "", num(v) ? v.toFixed(2) + " V" : ""].filter(Boolean).join(" · ") || "—";
+  renderReport(last.report);
+}
+
+function renderReport(r) {
+  const box = $("report");
+  if (!r) { box.className = "hint"; box.textContent = "No task finished yet."; return; }
+  box.className = "";
+  const mins = Math.floor((r.duration_s || 0) / 60), secs = Math.round((r.duration_s || 0) % 60);
+  const outcome = r.completed ? '<span class="pill ok">completed</span>' :
+    (r.stopped_by_user ? '<span class="pill warn">stopped by user</span>' : '<span class="pill bad">not completed</span>');
+  const perBox = (r.objects_per_box || []).map((k, i) => {
+    const cls = config.classes.filter(c => c.box === i + 1).map(c => c.label).join(", ");
+    return `<tr><td>Box ${i + 1}${cls ? " · " + escapeHtml(cls) : ""}</td><td>${k}</td></tr>`;
+  }).join("");
+  const fails = (r.failure_causes || []).map((c, i) => `<tr><td>${escapeHtml(c)}</td><td>${(r.failure_counts || [])[i] ?? 0}</td></tr>`).join("");
+  box.innerHTML = `${outcome} <span class="hint">${escapeHtml(r.action || "")} ${escapeHtml((r.object_class || "").replace(/_/g, " "))} · ${mins} min ${secs} s</span>
+    <table aria-label="Objects per box"><tr><th>Objects per box</th><th></th></tr>${perBox}
+    <tr><td>Unresolved</td><td>${r.objects_unresolved ?? 0}</td></tr><tr><td>Interventions</td><td>${r.interventions ?? 0}</td></tr></table>
+    <table aria-label="Failures by cause" style="margin-top:8px"><tr><th>Failures</th><th></th></tr>${fails || '<tr><td>none</td><td>0</td></tr>'}</table>`;
+}
+
+const num = (x) => typeof x === "number" && isFinite(x);
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function onStatus(s) { last = s; last.at = performance.now(); render(); }
+
+// ------------------------------------------------------------------ commands
+function logResult(source, body, status) {
+  const li = document.createElement("li");
+  const reply = body.reply || (body.ok ? "ok" : "error");
+  li.className = body.ok ? "ok" : (reply === "busy" || body.stage === "ack" ? "warn" : "bad");
+  const said = body.transcript != null ? `“${body.transcript}”` : (body.text ? `“${body.text}”` : "");
+  const ms = body.timing_ms ? ` · ack ${Math.round(body.timing_ms.acked ?? body.timing_ms.published ?? 0)} ms` : "";
+  li.innerHTML = `<b>${escapeHtml(reply)}</b> ${escapeHtml(said)}<small>${escapeHtml(source)} · ${new Date().toLocaleTimeString()}${ms}${body.message || body.reason ? " · " + escapeHtml(body.message || body.reason) : ""}</small>`;
+  $("log").prepend(li);
+  while ($("log").children.length > 30) $("log").lastChild.remove();
+}
+
+async function sendText(text, source) {
+  const res = await api("/api/command", { method: "POST", headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ text, source }) });
+  afterCommand(res.body, source);
+  return res;
+}
+
+function afterCommand(body, source) {
+  logResult(source, body);
+  if (body.ok && body.command && body.command.action === "pause") { pausePending = true; render(); }
+}
+
+document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => sendText(b.dataset.cmd, "button")));
+$("textForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = $("textCmd").value.trim();
+  if (t) { sendText(t, "text"); $("textCmd").value = ""; }
+});
+
+function buildButtons() {
+  const g = $("collect"); g.innerHTML = "";
+  for (const c of config.classes) {
+    const b = document.createElement("button"); b.type = "button";
+    b.textContent = `Collect all ${c.label}s`;
+    b.title = `box ${c.box}`;
+    b.onclick = () => sendText(`collect all ${c.label}`, "button");
+    g.appendChild(b);
+  }
+  const s = document.createElement("button"); s.type = "button"; s.textContent = "Sort everything";
+  s.onclick = () => sendText("sort everything", "button");
+  g.appendChild(s);
+}
+
+// ------------------------------------------------------------------ push-to-talk
+const ptt = $("ptt");
+let rec = null, chunks = [], stream = null, pressedAt = 0, autoStop = null, timer = null, recStart = 0;
+const micOk = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined";
+
+function pickMime() {
+  for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"])
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+
+async function startRec() {
+  if (rec) return;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  } catch (e) { $("pttHint").textContent = "Microphone blocked: " + e.message + ". Use the buttons or the text box."; return; }
+  const mime = pickMime();
+  rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  chunks = [];
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = upload;
+  rec.start();
+  recStart = performance.now();
+  ptt.classList.add("rec");
+  timer = setInterval(() => { ptt.textContent = `Recording… ${((performance.now() - recStart) / 1000).toFixed(1)} s`; }, 100);
+  autoStop = setTimeout(stopRec, config.max_clip_s * 1000 - 100);
+}
+
+function stopRec() {
+  if (!rec || rec.state !== "recording") return;
+  clearTimeout(autoStop); clearInterval(timer);
+  rec.speechEndMs = Date.now();
+  rec.stop();
+  stream.getTracks().forEach(t => t.stop());
+}
+
+async function upload() {
+  const r = rec; rec = null;
+  ptt.classList.remove("rec"); ptt.classList.add("busy"); ptt.textContent = "Understanding…";
+  const blob = new Blob(chunks, { type: r.mimeType || "application/octet-stream" });
+  try {
+    const res = await api("/api/clip", { method: "POST", body: blob,
+      headers: { "Content-Type": "application/octet-stream", "X-Speech-End-Ms": String(r.speechEndMs) } });
+    afterCommand(res.body, "voice");
+  } catch (e) { logResult("voice", { ok: false, reason: String(e) }); }
+  ptt.classList.remove("busy"); ptt.textContent = "Hold to talk";
+}
+
+// Hold to talk; a short tap toggles (tap to start, tap again to send).
+ptt.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  if (rec && rec.state === "recording") { stopRec(); return; }
+  pressedAt = performance.now(); startRec();
+});
+const release = () => { if (rec && rec.state === "recording" && performance.now() - pressedAt > 400) stopRec(); };
+ptt.addEventListener("pointerup", release);
+ptt.addEventListener("pointercancel", release);
+ptt.addEventListener("contextmenu", (e) => e.preventDefault());
+ptt.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); rec ? stopRec() : startRec(); } });
+
+// ------------------------------------------------------------------ start
+async function start() {
+  const res = await api("/api/config");
+  if (res.status !== 200) return;
+  config = res.body;
+  buildButtons();
+  if (!micOk) { ptt.disabled = true; ptt.textContent = "Voice needs HTTPS"; $("pttHint").textContent = "Open the https:// link (QR code) for voice. Buttons and text work here."; }
+  else if (!config.speech) { ptt.disabled = true; ptt.textContent = "Speech is off on the laptop"; }
+  const s = await api("/api/status"); if (s.status === 200) onStatus(s.body);
+  if (events) events.close();
+  events = new EventSource("/api/events" + (code ? "?code=" + encodeURIComponent(code) : ""));
+  events.onmessage = (e) => onStatus(JSON.parse(e.data));
+  events.onerror = () => setLink("bad", "laptop server unreachable");
+}
+setInterval(render, 1000);   // keeps the "status N s old" warning current
+start();
+</script>
+</body>
+</html>

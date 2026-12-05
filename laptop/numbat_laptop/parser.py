@@ -52,6 +52,9 @@ class CommandParser:
 
     def __init__(self, config_dir: Path | str | None = None):
         objects = load_file("objects", config_dir)
+        # [{"name", "label", "box"}] in config order: the control page makes one button per class (CTL-06).
+        self.classes = [{"name": o["name"], "label": o["name"].replace("_", " "), "box": o["box"]}
+                        for o in objects["classes"]]
         self._aliases: dict[str, str] = {}
         for obj in objects["classes"]:
             name = obj["name"]

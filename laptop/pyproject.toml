@@ -21,5 +21,8 @@ numbat-control = "numbat_laptop.control_server:main"
 [tool.setuptools]
 packages = ["numbat_laptop"]
 
+[tool.setuptools.package-data]
+numbat_laptop = ["static/*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

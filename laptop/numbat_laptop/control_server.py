@@ -12,6 +12,10 @@ EventSource stream, which cannot set headers):
   GET  /api/status    latest robot status (phase, counts per box, battery, last error, paused, …)
   GET  /api/events    Server-Sent Events: the same status on every change (+ keep-alive comments)
   GET  /api/timings   last per-command timing records
+  GET  /api/config    classes (name, label, box) for the command buttons, max clip length, speech on/off
+  GET  /              the control page (#50): push-to-talk, a button per command, status, task report
+  GET  /api           this API list (JSON)
+The latest /task_report (TaskReport, end of task, TSK-02) is part of /api/status and /api/events as "report".
 Control commands (pause/continue/stop) without a task_id use the robot's current task_id.
 
 Timing log per command (JSON lines with --timing-log, and /api/timings), all in ms relative to the end of
@@ -39,6 +43,10 @@ from numbat_laptop.rosbridge import BridgeError, RosbridgeClient
 
 TASK_COMMAND = ("/task_command", "numbat_interfaces/msg/TaskCommand")
 TASK_STATUS = ("/task_status", "numbat_interfaces/msg/TaskStatus")
+TASK_REPORT = ("/task_report", "numbat_interfaces/msg/TaskReport")
+REPORT_KEYS = ("task_id", "action", "object_class", "completed", "stopped_by_user", "duration_s", "objects_per_box",
+               "objects_unresolved", "interventions", "failure_causes", "failure_counts")
+PAGE = Path(__file__).with_name("static") / "control.html"
 STATUS_KEYS = ("task_id", "state", "paused", "phase", "action", "object_class", "objects_per_box", "objects_found",
                "objects_unresolved", "retries", "battery_voltage", "battery_percentage", "last_error",
                "last_command_id", "last_command_reply", "last_command_message")
@@ -68,6 +76,7 @@ class ControlServer:
     timing_log: Path | None = None
     log: Callable[[str], None] = lambda m: print(m, file=sys.stderr, flush=True)
     status: dict = field(default_factory=dict)
+    report: dict | None = None
     status_seq: int = 0
     timings: deque = field(default_factory=lambda: deque(maxlen=200))
 
@@ -77,6 +86,7 @@ class ControlServer:
         self._whisper_lock = threading.Lock()        # one transcription at a time (CPU)
         self.bridge.advertise(*TASK_COMMAND)
         self.bridge.subscribe(*TASK_STATUS, self._on_status)
+        self.bridge.subscribe(*TASK_REPORT, self._on_report)
 
     # ------------------------------------------------------------------ robot side
     def _on_status(self, msg: dict) -> None:
@@ -88,11 +98,25 @@ class ControlServer:
             self.status_seq += 1
             self._cond.notify_all()
 
+    def _on_report(self, msg: dict) -> None:
+        rep = {k: msg.get(k) for k in REPORT_KEYS}
+        with self._cond:
+            rep["received_s"] = time.time()
+            self.report = rep
+            self.status_seq += 1
+            self._cond.notify_all()
+
     def public_status(self) -> dict:
         with self._cond:
             st = dict(self.status)
+            report = dict(self.report) if self.report else None
         age = time.time() - st.pop("received_s") if "received_s" in st else None
-        return {"connected": bool(self.bridge.connected), "status_age_s": age, "status": st}
+        return {"connected": bool(self.bridge.connected), "status_age_s": age, "status": st, "report": report}
+
+    def page_config(self) -> dict:
+        return {"classes": self.parser.classes, "max_clip_s": self.max_clip_s, "ack_timeout_s": self.ack_timeout_s,
+                "speech": self.transcriber is not None,
+                "commands": ["collect all <class>", "sort everything", "pause", "continue", "stop"]}
 
     def wait_status_change(self, seq: int, timeout_s: float) -> int:
         with self._cond:
@@ -231,19 +255,33 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
 
         def do_GET(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
-            if path == "/":
-                return self._json(HTTPStatus.OK, {"service": "numbat control server (#49)",
+            if path in ("/", "/index.html"):
+                return self._page()
+            if path == "/api":
+                return self._json(HTTPStatus.OK, {"service": "numbat control server (#49, #50)",
                                                   "api": ["/api/clip", "/api/command", "/api/status", "/api/events",
-                                                          "/api/timings"]})
+                                                          "/api/timings", "/api/config"]})
             if not path.startswith("/api/") or not self._auth():
                 return None if path.startswith("/api/") else self._json(HTTPStatus.NOT_FOUND, {"ok": False})
             if path == "/api/status":
                 return self._json(HTTPStatus.OK, server.public_status())
+            if path == "/api/config":
+                return self._json(HTTPStatus.OK, server.page_config())
             if path == "/api/timings":
                 return self._json(HTTPStatus.OK, {"timings": list(server.timings)[-50:]})
             if path == "/api/events":
                 return self._events()
             return self._json(HTTPStatus.NOT_FOUND, {"ok": False})
+
+        def _page(self) -> None:
+            # The page itself holds no secrets; every /api/* call it makes needs the access code.
+            body = PAGE.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
 
         def _events(self) -> None:
             self.send_response(HTTPStatus.OK)

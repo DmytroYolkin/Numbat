@@ -1,0 +1,12 @@
+# Scripted transcripts, in the order the browser test speaks (run_browser_test.py).
+# Chromium
+collect all eraser
+pause
+continue
+stop
+sort everything
+stop
+don't stop
+# Chrome with iPhone 13 emulation
+collect all screwdriver
+stop

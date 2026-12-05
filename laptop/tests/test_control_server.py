@@ -214,3 +214,45 @@ def test_transcriber_error_answers_with_json(make):
     assert status == 500 and body["stage"] == "transcribe" and "model crashed" in body["reason"]
     assert not bridge.published
     assert srv.timings[-1]["result"] == "error"
+# ------------------------------------------------------------------ control page (#50)
+
+
+def test_page_served_without_code_and_api_needs_code(make):
+    srv, bridge, url = make()
+    with urllib.request.urlopen(url + "/", timeout=5) as r:
+        html = r.read().decode()
+        assert r.headers["Content-Type"].startswith("text/html")
+    for needle in ("Hold to talk", 'data-cmd="pause"', 'data-cmd="continue"', 'data-cmd="stop"', "/api/clip",
+                   "/api/events", "Task report"):
+        assert needle in html
+    assert call(url, "/api/config", code=None)[0] == 401
+    assert call(url, "/api", code=None)[0] == 200
+
+
+def test_page_config_lists_every_class_for_buttons(make):
+    srv, bridge, url = make()
+    status, cfg = call(url, "/api/config")
+    assert status == 200
+    names = [c["name"] for c in cfg["classes"]]
+    assert names == [c["name"] for c in srv.parser.classes] and "glue_stick" in names
+    assert {c["name"]: c["label"] for c in cfg["classes"]}["glue_stick"] == "glue stick"
+    assert cfg["max_clip_s"] == srv.max_clip_s and cfg["speech"] is True
+    # every collect button text the page builds is accepted by the parser (CTL-06)
+    for c in cfg["classes"]:
+        assert srv.parser.parse(f"collect all {c['label']}", source="button").object_class == c["name"]
+
+
+def test_task_report_in_status_and_events(make):
+    srv, bridge, url = make()
+    assert ("subscribe", "/task_report", "numbat_interfaces/msg/TaskReport") in bridge.ops
+    assert call(url, "/api/status")[1]["report"] is None
+    with urllib.request.urlopen(url + "/api/events?code=secret", timeout=5) as r:
+        r.readline(); r.readline()
+        bridge.callbacks["/task_report"]({"task_id": "task-9", "action": "sort", "completed": False,
+                                          "stopped_by_user": True, "duration_s": 312.5, "objects_per_box": [2, 1, 0, 0],
+                                          "objects_unresolved": 1, "interventions": 0,
+                                          "failure_causes": ["grasp", "navigation"], "failure_counts": [2, 1]})
+        line = r.readline().decode()
+        rep = json.loads(line[6:])["report"]
+    assert rep["task_id"] == "task-9" and rep["failure_counts"] == [2, 1] and rep["duration_s"] == 312.5
+    assert call(url, "/api/status")[1]["report"]["objects_per_box"] == [2, 1, 0, 0]
