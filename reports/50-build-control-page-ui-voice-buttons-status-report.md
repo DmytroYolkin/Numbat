@@ -6,7 +6,7 @@
 | PR | See the linked pull request on issue #50 (stacked on #49's PR #120) |
 | Author(s) | Dmytro Yolkin (with Claude Code) |
 | Date | 2026-12-05 |
-| Status | final for the automated part; mobile Safari check open (see Result) |
+| Status | final for the automated part; mobile Safari voice check open (see Result) |
 
 ## Report
 
@@ -36,8 +36,13 @@ Verification: screen recordings.
   the start of a 1.5 s push-to-talk hold (voice). It never showed Paused earlier.
 - **(c):** desktop Chrome 158, plus Chrome with iPhone 13 emulation (390 × 844, touch, mobile UA):
   buttons, CTL-04, voice in tap mode, task report.
-  - **Not tested in Safari.** Playwright's WebKit build is not installed on this machine (it needs a
-    download). A real iPhone check needs a phone and the HTTPS tunnel (#51). See Follow-ups.
+  - **WebKit 27.2 (Safari's engine) with iPhone 13 emulation: 9 / 10**
+    ([checks_webkit.json](assets/50/checks_webkit.json), [recording](assets/50/recording_webkit-iphone13.mp4)):
+    - pass: buttons, busy, CTL-04 (Paused 3.08 s after the click, never earlier), Continue, Stop, task report,
+      Sort everything;
+    - **voice not testable:** Playwright's Windows WebKit build has no `navigator.mediaDevices` and no
+      `MediaRecorder`. iOS Safari has both (MediaRecorder since iOS 14.3), so voice in Safari needs a real
+      iPhone over the HTTPS tunnel (#51).
 
 Screen recordings: [desktop](assets/50/recording_chromium.mp4) (58.6 s) and
 [phone](assets/50/recording_chrome-iphone13.mp4) (29 s).
@@ -88,6 +93,7 @@ Screen recordings: [desktop](assets/50/recording_chromium.mp4) (58.6 s) and
 | 5 | Test starts from Idle; demo log ASCII; phone voice by tap / tap (touch emulation has no hold) | 36 / 36 | — |
 | 6 | Phone screenshot review | Header wrapped onto 2 lines; box counters 3 + 1 | Compact header on ≤ 520 px ("Code" button), 2 × 2 counters |
 | 7 | Final run (fresh server and coordinator) | **36 / 36**. Ack after publish: median 6.7 ms (buttons, n = 20), 5.3 ms (voice, n = 8). Voice end-of-speech → published median 155 ms (decode + scripted transcriber, no Whisper) | [timing.jsonl](assets/50/timing.jsonl), [console](assets/50/browser_console.txt), [voice clips received](assets/50/laptop_voice_log.txt): 1.3–1.6 s clips |
+| 9 | WebKit 27.2 (`playwright install webkit`), iPhone 13 emulation | 9 / 10; voice FAIL | WebKit on Windows has no media capture APIs. The page said "Voice needs HTTPS", which was wrong on a secure page. It now says "No voice in this browser" when the APIs are missing |
 | 8 | `tools/ci/pytest_packages.sh` in `numbat-dev:jazzy` | config 43, bench 28, laptop 116 (incl. rosbridge e2e), tools 70: all pass | — |
 
 ### Errors and fixes
@@ -140,8 +146,8 @@ confirmation, the page showed "Pausing…" at once and "Paused" only after the r
 (2.8 s after the click), as CTL-04 requires.
 
 ### Follow-ups
-- Mobile Safari (acceptance c): run `run_browser_test.py --webkit` after `playwright install webkit`,
-  and check on a real iPhone over the HTTPS tunnel (#51).
+- Mobile Safari voice (acceptance c): check push-to-talk on a real iPhone over the HTTPS tunnel (#51).
+  Everything else passed in WebKit.
 - Real Whisper on the laptop (#53 model choice) instead of the scripted transcriber.
 - SAF-03 heartbeat: nothing sends `/control_heartbeat` yet (see the PR description). Needs a decision
   whether the page or the server sends it.

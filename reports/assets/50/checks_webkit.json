@@ -1,0 +1,62 @@
+[
+  {
+    "browser": "webkit-iphone13",
+    "check": "CTL-06 a button for every command",
+    "ok": true,
+    "detail": "['Collect all screwdrivers', 'Collect all erasers', 'Collect all glue sticks', 'Collect all small blocks', 'Sort everything'] + ['Pause', 'Continue', 'Stop']"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "button 'Collect all erasers' accepted, Running",
+    "ok": true,
+    "detail": "accepted \u201ccollect all eraser\u201d"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "collect while running \u2192 busy shown",
+    "ok": true,
+    "detail": "busy \u201ccollect all screwdriver\u201d"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "CTL-04 pause by button: Pausing\u2026 shown, Paused only after robot confirmation",
+    "ok": true,
+    "detail": "Paused after 3.08 s (mock confirms after 2.5 s); states seen: ['Paused', 'Pausing\u2026 | Waiting for the robot to confirm it has stopped.']"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "button Continue \u2192 Running",
+    "ok": true,
+    "detail": "accepted \u201ccontinue\u201d"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "TSK-02 task report shown after stop",
+    "ok": true,
+    "detail": "stopped by user collect eraser \u00b7 0 min 15 s Objects per box\t Box 1 \u00b7 screwdriver\t0 Box 2 \u00b7 eraser\t0 Box 3 \u00b7 glue stick\t0 Box 4 \u00b7 small block\t0 Unresolved\t0 Inte"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "button 'Sort everything' accepted",
+    "ok": true,
+    "detail": "accepted \u201csort everything\u201d"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "webkit-iphone13",
+    "check": "voice available",
+    "ok": false,
+    "detail": "Voice needs HTTPS"
+  }
+]

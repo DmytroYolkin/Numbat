@@ -365,7 +365,8 @@ async function start() {
   if (res.status !== 200) return;
   config = res.body;
   buildButtons();
-  if (!micOk) { ptt.disabled = true; ptt.textContent = "Voice needs HTTPS"; $("pttHint").textContent = "Open the https:// link (QR code) for voice. Buttons and text work here."; }
+  if (!window.isSecureContext) { ptt.disabled = true; ptt.textContent = "Voice needs HTTPS"; $("pttHint").textContent = "Open the https:// link (QR code) for voice. Buttons and text work here."; }
+  else if (!micOk) { ptt.disabled = true; ptt.textContent = "No voice in this browser"; $("pttHint").textContent = "This browser cannot record audio. Use the buttons or the text box (phone keyboard dictation works)."; }
   else if (!config.speech) { ptt.disabled = true; ptt.textContent = "Speech is off on the laptop"; }
   const s = await api("/api/status"); if (s.status === 200) onStatus(s.body);
   if (events) events.close();
