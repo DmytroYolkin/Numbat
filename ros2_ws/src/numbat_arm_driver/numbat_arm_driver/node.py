@@ -200,13 +200,14 @@ class ArmNode(Node):
             if veto:
                 raise GuardError(veto)
             points = trajectory_points(message.trajectory, self.driver.names, message.gripper)
-            self._sequences[message.goal_id] = message.sequence
             with self._submission_lock:
                 if (self._future is not None and not self._future.done()) or self._chunk_queue:
                     if len(self._chunk_queue) >= self.value("chunk_queue_depth"):
                         raise GuardError(f"chunk queue full ({self.value('chunk_queue_depth')})")
+                    self._sequences[message.goal_id] = message.sequence
                     self._chunk_queue.append((message, points))
                     return
+                self._sequences[message.goal_id] = message.sequence
                 self._start_chunk(message, points)
         except Exception as error:
             self._reject_chunk(message, str(error))
