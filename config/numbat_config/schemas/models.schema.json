@@ -30,6 +30,7 @@
           }
         },
         "selected": {"$ref": "#/$defs/text"},
+        "detection_range_m": {"type": "object", "additionalProperties": {"anyOf": [{"const": "TBD"}, {"type": "number", "exclusiveMinimum": 0}]}},
         "candidates": {"$ref": "#/$defs/candidates"}
       }
     },

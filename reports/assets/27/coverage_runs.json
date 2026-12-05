@@ -1,0 +1,62 @@
+[
+ {
+  "map": "empty",
+  "range_m": 2.5,
+  "lookouts": 12,
+  "coverage": 1.0,
+  "unviewable_cells": 0,
+  "straight_line_path_m": 6.2,
+  "plan_ms_p50": 188.9,
+  "plan_ms_max": 223.4
+ },
+ {
+  "map": "one_wall",
+  "range_m": 2.5,
+  "lookouts": 16,
+  "coverage": 1.0,
+  "unviewable_cells": 0,
+  "straight_line_path_m": 7.9,
+  "plan_ms_p50": 164.9,
+  "plan_ms_max": 222.8
+ },
+ {
+  "map": "two_walls",
+  "range_m": 2.5,
+  "lookouts": 17,
+  "coverage": 1.0,
+  "unviewable_cells": 0,
+  "straight_line_path_m": 12.6,
+  "plan_ms_p50": 174.4,
+  "plan_ms_max": 212.2
+ },
+ {
+  "map": "empty",
+  "range_m": 1.0,
+  "lookouts": 64,
+  "coverage": 1.0,
+  "unviewable_cells": 0,
+  "straight_line_path_m": 25.4,
+  "plan_ms_p50": 60.4,
+  "plan_ms_max": 86.9
+ },
+ {
+  "map": "one_wall",
+  "range_m": 1.0,
+  "lookouts": 63,
+  "coverage": 1.0,
+  "unviewable_cells": 0,
+  "straight_line_path_m": 27.8,
+  "plan_ms_p50": 58.6,
+  "plan_ms_max": 101.6
+ },
+ {
+  "map": "two_walls",
+  "range_m": 1.0,
+  "lookouts": 66,
+  "coverage": 1.0,
+  "unviewable_cells": 0,
+  "straight_line_path_m": 30.8,
+  "plan_ms_p50": 51.7,
+  "plan_ms_max": 79.0
+ }
+]

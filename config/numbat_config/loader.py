@@ -260,6 +260,10 @@ def _cross_checks(data: dict[str, dict]) -> list[str]:
     for box, name in sorted(stations.items()):
         if box not in class_boxes:
             e.append(f"objects.yaml + arena.yaml: station {name!r} has no class in objects.yaml")
+    class_names = {c["name"] for c in data["objects"]["classes"]}
+    for cls in data["models"]["perception"].get("detection_range_m", {}):
+        if cls not in class_names:
+            e.append(f"models.yaml + objects.yaml: perception.detection_range_m has unknown class {cls!r}")
     limit = data["robot"]["arm"]["max_object_weight_g"]
     for c in data["objects"]["classes"]:
         if c["max_weight_g"] > limit:

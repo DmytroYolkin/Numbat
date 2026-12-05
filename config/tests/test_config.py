@@ -322,3 +322,13 @@ def test_values_match_context():
     assert [c["name"] for c in m["speech"]["candidates"]] == ["tiny.en", "base.en", "small.en"]
     assert [c["name"] for c in m["vla"]["candidates"]] == ["smolvla", "xvla"]
     assert m["vla"]["selection"]["min_pick_success"] == {"successes": 16, "trials": 20}
+
+
+def test_detection_range_unknown_class(cfg_dir):
+    mutate(cfg_dir, "models", lambda d: d["perception"]["detection_range_m"].update(stapler=1.0))
+    assert_error(cfg_dir, "perception.detection_range_m has unknown class 'stapler'")
+
+
+def test_detection_range_must_be_positive(cfg_dir):
+    mutate(cfg_dir, "models", lambda d: d["perception"]["detection_range_m"].update(eraser=-1.0))
+    assert errors_for(cfg_dir)
