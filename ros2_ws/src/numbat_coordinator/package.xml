@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>numbat_coordinator</name>
+  <version>0.1.0</version>
+  <description>Task coordinator: phases 0-6, Pause/Continue/Stop, interlocks, task status and report (#67).</description>
+  <maintainer email="numbat-team@users.noreply.github.com">Numbat team</maintainer>
+  <license>MIT</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>numbat_interfaces</exec_depend>
+  <exec_depend>action_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-jsonschema</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>numbat_mock</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
