@@ -17,7 +17,7 @@ stateDiagram-v2
   running --> stopping: stop
   paused --> stopping: stop
   stopping --> paused: pause (stop flag kept)
-  stopping --> idle: home reached, report sent (stopped_by_user)
+  stopping --> idle: home reached, report sent (stopped_by_user); contact loss does not pause the return home
   running --> idle: phase 6 done, report sent
 ```
 

@@ -63,10 +63,11 @@ on the mocks; CTL-01 asks ≤ 1 s for the base to stop (measured on the robot in
 | Continue restarts the current phase from its beginning | Resume the exact operation | Goals were cancelled on pause; restarting the phase re-plans from fresh localisation, as §3.2 asks | No spec change |
 | Phase 4 on Continue retries the pick without re-parking | Re-approach | The base has not moved since the pause | No spec change |
 | Pause allowed while stopping (stop flag kept) | Reject | Pause must always stop the base; the return home then still ends as "stopped by user" | No spec change |
+| Contact loss (SAF-03) pauses only while running, not during the return home after Stop (Dmytro, 2026-12-05) | Pause in every moving state | After Stop the person wants the robot home; a page lost on the way must not leave it halfway. A user Pause still works while stopping. Found in the #126 test | SAF-03 refined: add a DEC line to context/04 once #110 adds context/ |
 | Missing `yolo_seg/set_paused` = nothing to pause | Fail and pause | YOLO not running frees the GPU anyway; every other missing server fails the operation | No spec change |
 
 ### Adjustments
-- None. Parameter defaults (dwell 1 s, pre-dock 0.40 m, 3 navigation failures, 1 place retry) are starting
+- SAF-03 applies while running only, not during the return home after Stop (decision above). Parameter defaults (dwell 1 s, pre-dock 0.40 m, 3 navigation failures, 1 place retry) are starting
   values for #72/#75.
 
 ### Evidence

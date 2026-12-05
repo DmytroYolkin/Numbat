@@ -283,6 +283,20 @@ def test_contact_loss_pauses():
     assert w.c.state == PAUSED                    # reconnect does not resume on its own
 
 
+def test_contact_loss_does_not_pause_return_home():
+    w = started()
+    hold_in_phase(w, 3, "drive")
+    w.cmd("stop")
+    w.pending.clear()
+    hold_in_phase(w, 6, "align")                  # returning home, no heartbeat from here on
+    w.tick(5.0)
+    assert w.c.state == STOPPING and "contact" not in w.c.last_error
+    w.hold = set()
+    w.complete("align")                           # home reached
+    w.run()
+    assert w.c.state == IDLE and w.reports[-1]["stopped_by_user"]
+
+
 def test_heartbeat_keeps_running():
     w = started()
     w.hold = {"drive"}

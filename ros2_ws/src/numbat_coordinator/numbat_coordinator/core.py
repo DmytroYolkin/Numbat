@@ -174,8 +174,9 @@ class Coordinator:
         self.last_heartbeat = self.now()
 
     def tick(self) -> None:
-        """Periodic: control-page watchdog (SAF-03)."""
-        if self.state in (RUNNING, STOPPING) and self.now() - self.last_heartbeat > self.s.contact_loss_s:
+        """Periodic: control-page watchdog (SAF-03). Only while running: the return home after Stop is not
+        paused on contact loss (decision 2026-12-05), so a lost page cannot leave the robot halfway home."""
+        if self.state == RUNNING and self.now() - self.last_heartbeat > self.s.contact_loss_s:
             self._pause("control page contact lost")
 
     def on_targets(self, targets: list[TargetInfo]) -> None:
