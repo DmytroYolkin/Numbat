@@ -1,0 +1,202 @@
+"""Laptop control server (#49) with a fake rosbridge and a fake transcriber (no ROS, no Whisper)."""
+from __future__ import annotations
+
+import io
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+import wave
+from pathlib import Path
+
+import pytest
+
+from numbat_laptop.control_server import ControlServer, create_http_server, speech_model_from_config
+from numbat_laptop.parser import CommandParser
+from numbat_laptop.rosbridge import OP_PING, OP_TEXT, BridgeError, WebSocket, encode_frame
+
+CONFIG = Path(__file__).resolve().parents[2] / "config"
+
+
+def wav(seconds: float, rate: int = 16000) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"\x00\x00" * int(seconds * rate))
+    return buf.getvalue()
+
+
+class FakeBridge:
+    """Records publishes; acknowledges like the coordinator (TaskStatus.last_command_id) when auto_ack."""
+
+    def __init__(self, auto_ack=True, reply="accepted", connected=True):
+        self.auto_ack, self.reply, self.connected = auto_ack, reply, connected
+        self.published, self.ops, self.callbacks = [], [], {}
+        self.task_id = ""
+
+    def advertise(self, topic, msg_type):
+        self.ops.append(("advertise", topic, msg_type))
+
+    def subscribe(self, topic, msg_type, cb):
+        self.ops.append(("subscribe", topic, msg_type))
+        self.callbacks[topic] = cb
+
+    def status(self, **fields):
+        self.callbacks["/task_status"]({"state": "idle", "phase": 0, "objects_per_box": [0, 0, 0, 0], **fields})
+
+    def publish(self, topic, msg):
+        if not self.connected:
+            raise BridgeError("not connected to rosbridge")
+        self.published.append((topic, msg))
+        if self.auto_ack:
+            if msg["action"] in ("collect", "sort") and not msg["task_id"]:
+                self.task_id = "task-7"
+            threading.Timer(0.05, lambda: self.status(task_id=self.task_id or msg["task_id"], state="running",
+                                                      last_command_id=msg["command_id"], last_command_reply=self.reply,
+                                                      last_command_message="ok")).start()
+
+
+@pytest.fixture
+def make(tmp_path):
+    servers = []
+
+    def _make(bridge=None, text="sort everything", code="secret", **kw):
+        bridge = bridge or FakeBridge()
+        srv = ControlServer(bridge, CommandParser(CONFIG), (lambda _audio: text) if text is not None else None,
+                            access_code=code, timing_log=tmp_path / "timing.jsonl", log=lambda _m: None, **kw)
+        httpd = create_http_server(srv, "127.0.0.1", 0)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        servers.append(httpd)
+        return srv, bridge, f"http://127.0.0.1:{httpd.server_address[1]}"
+
+    yield _make
+    for h in servers:
+        h.shutdown()
+        h.server_close()
+
+
+def call(url, path, body=None, headers=None, code="secret"):
+    h = {"X-Access-Code": code} if code else {}
+    h |= headers or {}
+    req = urllib.request.Request(url + path, data=body, headers=h, method="POST" if body is not None else "GET")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def test_clip_to_command_to_ack_with_timings(make, tmp_path):
+    srv, bridge, url = make(text="sort everything")
+    end_ms = time.time() * 1000 - 300                     # speech ended 300 ms ago on the phone
+    status, body = call(url, "/api/clip", wav(1.5), {"X-Speech-End-Ms": f"{end_ms:.0f}"})
+    assert status == 200 and body["ok"] and body["reply"] == "accepted", body
+    assert body["transcript"] == "sort everything" and body["clip_s"] == 1.5
+    topic, msg = bridge.published[0]
+    assert topic == "/task_command"
+    assert set(msg) == {"command_id", "task_id", "action", "object_class", "scope", "source", "stamp"}
+    assert (msg["action"], msg["scope"], msg["source"], msg["task_id"]) == ("sort", "all", "voice", "")
+    assert abs(msg["stamp"]["sec"] + msg["stamp"]["nanosec"] / 1e9 - end_ms / 1000) < 0.002   # stamp = end of speech
+    t = body["timing_ms"]
+    assert list(t) == ["received", "decoded", "transcribed", "parsed", "published", "acked"]
+    assert 250 < t["received"] <= t["published"] <= t["acked"]
+    rec = json.loads((tmp_path / "timing.jsonl").read_text().splitlines()[-1])
+    assert rec["command_id"] == msg["command_id"] and rec["result"] == "accepted"
+    status, timings = call(url, "/api/timings")
+    assert timings["timings"][-1]["command_id"] == msg["command_id"]
+
+
+def test_button_control_uses_current_task(make):
+    srv, bridge, url = make()
+    bridge.status(task_id="task-3", state="running", phase=2)
+    status, body = call(url, "/api/command", json.dumps({"text": "pause", "source": "button"}).encode())
+    assert status == 200 and body["reply"] == "accepted"
+    msg = bridge.published[-1][1]
+    assert (msg["action"], msg["task_id"], msg["source"]) == ("pause", "task-3", "button")
+
+
+def test_rejections(make):
+    srv, bridge, url = make(text="what time is it?")
+    status, body = call(url, "/api/clip", wav(1.0))
+    assert status == 422 and body["stage"] == "parse" and bridge.published == []
+    status, body = call(url, "/api/clip", wav(7.0))                       # > max_clip_s = 6 s
+    assert status == 413 and "6" in body["reason"]
+    status, body = call(url, "/api/command", json.dumps({"text": "pause"}).encode())   # no task at all
+    assert status == 422 and body["code"] == "task_required"
+    status, body = call(url, "/api/command", b"not json")
+    assert status == 400
+
+
+def test_access_code(make):
+    srv, bridge, url = make()
+    assert call(url, "/api/status", code=None)[0] == 401
+    assert call(url, "/api/status", code="wrong")[0] == 401
+    assert call(url, "/api/command", json.dumps({"text": "sort everything"}).encode(), code="nope")[0] == 401
+    assert bridge.published == []
+    with urllib.request.urlopen(url + "/api/status?code=secret", timeout=5) as r:     # EventSource style
+        assert r.status == 200
+
+
+def test_no_ack_and_disconnected(make):
+    srv, bridge, url = make(bridge=FakeBridge(auto_ack=False), ack_timeout_s=0.3)
+    status, body = call(url, "/api/command", json.dumps({"text": "sort everything"}).encode())
+    assert status == 504 and body["stage"] == "ack"
+    srv2, bridge2, url2 = make(bridge=FakeBridge(connected=False))
+    status, body = call(url2, "/api/command", json.dumps({"text": "sort everything"}).encode())
+    assert status == 503 and body["stage"] == "publish"
+
+
+def test_status_and_event_stream(make):
+    srv, bridge, url = make()
+    bridge.status(task_id="task-1", state="paused", paused=True, phase=4, objects_per_box=[1, 0, 2, 0],
+                  battery_percentage=71.5, last_error="object not lifted")
+    status, body = call(url, "/api/status")
+    st = body["status"]
+    assert body["connected"] and st["paused"] and st["phase_name"] == "pick"
+    assert st["objects_per_box"] == [1, 0, 2, 0] and st["battery_percentage"] == 71.5
+    assert st["last_error"] == "object not lifted"
+    with urllib.request.urlopen(url + "/api/events?code=secret", timeout=5) as r:
+        line = r.readline().decode()
+        assert line.startswith("data: ") and json.loads(line[6:])["status"]["task_id"] == "task-1"
+        bridge.status(task_id="task-1", state="running", phase=5)
+        r.readline()
+        line = r.readline().decode()
+        assert json.loads(line[6:])["status"]["phase_name"] == "place"
+
+
+def test_speech_model_from_config():
+    model, compute, max_clip, rate = speech_model_from_config(str(CONFIG))
+    assert (model, compute, max_clip, rate) == ("base.en", "int8", 6.0, 16000)   # selected is TBD (#53) → default
+
+
+class _Sock:
+    def __init__(self, data):
+        self.data, self.sent = data, b""
+
+    def recv(self, n):
+        out, self.data = self.data[:n], self.data[n:]
+        return out
+
+    def sendall(self, b):
+        self.sent += b
+
+
+def _ws(data):
+    ws = WebSocket.__new__(WebSocket)
+    ws.sock, ws._buf, ws._send_lock = _Sock(data), b"", threading.Lock()
+    return ws
+
+
+def test_websocket_frames_fragments_ping_and_large():
+    big = ("x" * 70000).encode()
+    data = (encode_frame(OP_PING, b"hi", mask=False)
+            + encode_frame(OP_TEXT, b'{"op":', mask=False, fin=False) + encode_frame(0x0, b'"publish"}', mask=False)
+            + encode_frame(OP_TEXT, big, mask=True))
+    ws = _ws(data)
+    assert ws.recv() == '{"op":"publish"}'
+    assert ws.sock.sent[:1] == b"\x8a"                    # pong answered the ping
+    assert ws.recv() == big.decode()                      # 64-bit length + masked payload
+    assert _ws(encode_frame(0x8, b"\x03\xe8", mask=False)).recv() is None

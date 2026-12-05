@@ -87,3 +87,62 @@ cloudflared tunnel --url http://127.0.0.1:8765
 
 CTL-05 requires an access code on the real control page; that belongs to #49/#51, not to
 this tool.
+
+## Control server (#49)
+
+`numbat-control` is the laptop service between the phone or browser (control page, #50) and the robot.
+It takes a clip or a button press and returns the robot's acknowledgement:
+
+```bash
+pip install -e config -e "laptop[speech]"                  # faster-whisper for voice; --no-whisper for buttons only
+numbat-control --rosbridge ws://<robot>:9090 --access-code "$(openssl rand -hex 4)" --timing-log timings.jsonl
+```
+
+On the robot, rosbridge must run: `ros2 run rosbridge_server rosbridge_websocket` (port 9090).
+
+**Voice path:**
+
+1. The clip (16 kHz mono WAV, or anything ffmpeg reads; ≤ `speech.input.max_clip_s` = 6 s) is
+   transcribed by faster-whisper. The model is `speech.selected` from `config/models.yaml`, or
+   `speech.default` (`base.en`) while `selected` is TBD (#53).
+2. The parser (#48) turns the text into a TaskCommand.
+3. The command is published on `/task_command` via rosbridge.
+4. The server waits until `/task_status.last_command_id` equals the new `command_id`, which is the
+   coordinator's ack.
+
+Control commands without a task ID use the robot's current `task_id`.
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `POST /api/clip` | audio body; `X-Speech-End-Ms` (phone's end of speech, Unix ms), optional `X-Task-Id` | transcript, command, `reply` / `message` from the robot, `timing_ms` |
+| `POST /api/command` | `{"text": "pause", "source": "button"}` (or `"text"`), optional `task_id` | as above, without the transcript |
+| `GET /api/status` | | `connected`, `status_age_s`, status: phase (+ name), counts per box, battery, last error, paused, state, last command reply |
+| `GET /api/events` | Server-Sent Events | the same status on every change; keep-alive every 10 s |
+| `GET /api/timings` | | last 50 timing records |
+
+**Errors** come back as `ok: false` with `stage` and `reason`:
+
+| HTTP | Meaning |
+|---|---|
+| 422 | parse rejection |
+| 413 | clip too long |
+| 503 | rosbridge down, or no speech model |
+| 504 | no acknowledgement within `--ack-timeout-s` |
+| 401 | missing or wrong access code |
+
+**Access code:** every `/api/*` request needs the `X-Access-Code` header, or `?code=` for `EventSource`.
+The comparison is constant-time. The server binds to 127.0.0.1 by default; put the tunnel or reverse
+proxy in front.
+
+**Timing log:** one JSON line per command (`--timing-log`, `/api/timings`). Stages are `received`,
+`decoded`, `transcribed`, `parsed`, `published`, `acked`, in ms after the end of speech (voice) or the
+request (buttons). SPE-02 reads speech → command as `published` and speech → ack as `acked`.
+
+**rosbridge client** (`numbat_laptop/rosbridge.py`): stdlib only (WebSocket RFC 6455 + rosbridge v2
+`advertise`/`publish`/`subscribe`). It reconnects in the background and re-sends its subscriptions.
+
+**Tests:**
+
+- `laptop/tests/test_control_server.py`: fake bridge and fake transcriber.
+- `laptop/tests/test_control_e2e.py`: real `rosbridge_server` + a coordinator stand-in. It runs where
+  ROS 2 and numbat_interfaces are sourced (dev container, CI pytest step) and is skipped elsewhere.
