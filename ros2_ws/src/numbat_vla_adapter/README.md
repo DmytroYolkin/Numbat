@@ -24,6 +24,9 @@ ros2 run numbat_vla_adapter vla_adapter            # ROS environment
   policy's outcome is passed through (`success` / `failure` / `uncertain`). It also ends on cancel
   (Pause/Stop; a chunk that arrives after the cancel is never published), on timeout, on interlock loss,
   or on a policy or IPC error.
+- **Active goal (#56):** `vla/active_goal` (`std_msgs/String`, LATCHED) carries the goal_id of the running
+  pick/place, set at goal start. It is cleared to `""` on cancel or failure, and kept after success so the
+  arm can finish the last chunk. The arm-side chunk guard executes only chunks of this goal.
 - **Logging:** each inference logs image age (capture → request), policy time and adapter overhead.
   Feedback carries `last_image_age_ms`.
 

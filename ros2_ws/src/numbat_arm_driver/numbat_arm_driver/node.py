@@ -1,4 +1,5 @@
 """ROS owner of the arm; default backend is synthetic and disconnected from hardware."""
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import copy
 import importlib
@@ -57,6 +58,7 @@ class ArmNode(Node):
         defaults = {"backend": "mock", "config_dir": os.environ.get("NUMBAT_CONFIG_DIR", ""),
                     "joint_state_rate_hz": 20.0, "speed": 10, "timeout_s": 10.0,
                     "enable_hardware_motion": False, "fk_provider": "", "chunk_guard_provider": "",
+                    "chunk_queue_depth": 2,
                     "gripper_open_value": -1, "gripper_closed_value": -1,
                     "deadman_button": 0, "joy_axes": [0, 1, 2, 3, 4, 5], "jog_step_rad": 0.02}
         for key, value in defaults.items():
@@ -86,16 +88,22 @@ class ArmNode(Node):
         else:
             raise ValueError("backend must be mock or hardware")
         self.driver = ArmDriver(backend, robot, fk=fk)
-        self.chunk_guard = plugin(self.value("chunk_guard_provider")) if self.value("chunk_guard_provider") else None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="arm-motion")
         self._future = None
-        self._submission_lock = threading.Lock()
+        self._submission_lock = threading.RLock()
         self._sequences = {}
+        # VLA chunks that arrive while a chunk runs wait here (FIFO, bounded); the guard re-checks each one
+        # when it starts. Pause/Stop/phase change/goal change/interlock loss discards them (#56, VLA-06).
+        self._chunk_queue = deque()
+        self.chunk_rejects = []          # (goal_id, sequence, reason) for every rejected or discarded chunk
         self.callbacks = ReentrantCallbackGroup()
+        provider = plugin(self.value("chunk_guard_provider")) if self.value("chunk_guard_provider") else None
+        attach = getattr(provider, "attach", None)
+        self.chunk_guard = attach(self) if callable(attach) else provider
         reliable = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.states = self.create_publisher(JointState, "joint_states", reliable)
-        self.interlock = self.create_subscription(Bool, "interlock/base_stopped", lambda msg: self.driver.set_base_stopped(msg.data), latched, callback_group=self.callbacks)
+        self.interlock = self.create_subscription(Bool, "interlock/base_stopped", self._interlock, latched, callback_group=self.callbacks)
         self.targets = self.create_subscription(JointTrajectory, "arm/joint_targets", self._targets, reliable, callback_group=self.callbacks)
         self.chunks = self.create_subscription(ActionChunk, "action_chunks", self._chunk, reliable, callback_group=self.callbacks)
         self.joy = self.create_subscription(Joy, "arm/joy", self._joy, reliable, callback_group=self.callbacks)
@@ -107,6 +115,11 @@ class ArmNode(Node):
 
     def value(self, name):
         return self.get_parameter(name).value
+
+    def _interlock(self, message):
+        if message.data is not True:          # discard first, so the cancelled motion cannot start a queued chunk
+            self.clear_chunk_queue("base interlock lost")
+        self.driver.set_base_stopped(message.data)
 
     def _publish(self):
         try:
@@ -154,23 +167,90 @@ class ArmNode(Node):
         except Exception as error:
             self.get_logger().error(f"Jog rejected: {error}")
 
+    def _reject_chunk(self, message, reason):
+        self.chunk_rejects.append((message.goal_id, message.sequence, reason))
+        self.get_logger().error(f"Action chunk rejected: {message.goal_id[:8] or '-'}#{message.sequence}: {reason}")
+
+    def _chunk_veto(self, message, at_start=True):
+        """None if the chunk may move the arm now, else the reason.
+        at_start (arrival, start of execution): image age (VLA-04) + the full #56 guard.
+        During execution (before each point): the guard's authorisation only (goal, phase, task state), so a
+        chunk that started with a fresh image is not cut off when that image ages past the limit mid-chunk."""
+        now = self.get_clock().now().nanoseconds
+        guard = self.chunk_guard
+        if at_start:
+            stamp = message.image_stamp.sec * 1_000_000_000 + message.image_stamp.nanosec
+            age_ms = (now - stamp) / 1e6
+            limit = self.driver.robot["timing"]["image_age_reject_ms"]
+            if not 0 <= age_ms <= limit:
+                return f"image age {age_ms:.0f} ms outside 0..{limit} ms"
+        else:
+            guard = getattr(guard, "authorised", guard)
+        if guard(message, now) is not True:
+            return getattr(self.chunk_guard, "last_reason", "") or "VLA chunk guard rejected chunk"
+        return None
+
     def _chunk(self, message):
         try:
             if self.chunk_guard is None:
                 raise GuardError("VLA chunk guard provider (#56) not installed; refusing chunk")
             if not message.goal_id or message.phase not in (4, 5) or message.sequence <= self._sequences.get(message.goal_id, -1):
                 raise GuardError("Invalid phase/goal or repeated/out-of-order sequence")
-            def guard():
-                stamp = message.image_stamp.sec * 1_000_000_000 + message.image_stamp.nanosec
-                now = self.get_clock().now().nanoseconds
-                age_ms = (now - stamp) / 1e6
-                return 0 <= age_ms <= self.driver.robot["timing"]["image_age_reject_ms"] and self.chunk_guard(message, now) is True
-            if not guard():
-                raise GuardError("Image age or external VLA guard rejected chunk")
-            self._submit(trajectory_points(message.trajectory, self.driver.names, message.gripper), extra_guard=guard)
+            veto = self._chunk_veto(message)
+            if veto:
+                raise GuardError(veto)
+            points = trajectory_points(message.trajectory, self.driver.names, message.gripper)
             self._sequences[message.goal_id] = message.sequence
+            with self._submission_lock:
+                if (self._future is not None and not self._future.done()) or self._chunk_queue:
+                    if len(self._chunk_queue) >= self.value("chunk_queue_depth"):
+                        raise GuardError(f"chunk queue full ({self.value('chunk_queue_depth')})")
+                    self._chunk_queue.append((message, points))
+                    return
+                self._start_chunk(message, points)
         except Exception as error:
-            self.get_logger().error(f"Action chunk rejected: {error}")
+            self._reject_chunk(message, str(error))
+
+    def _start_chunk(self, message, points):
+        stopped = []
+
+        def still_authorised():                  # re-checked before every dispatched point
+            veto = self._chunk_veto(message, at_start=False)
+            if veto:
+                stopped.append(veto)
+                self._reject_chunk(message, f"stopped during execution: {veto}")
+            return veto is None
+
+        def done(future):
+            result = None if future.cancelled() else future.result()
+            if result is not None and result.outcome == "failure" and not stopped:
+                # joint limit / workspace / interlock / timeout from the driver core (#17)
+                self._reject_chunk(message, f"arm guard: {result.reason}")
+            self._next_chunk()
+
+        self._submit(points, extra_guard=still_authorised).add_done_callback(done)
+
+    def _next_chunk(self):
+        while True:
+            with self._submission_lock:
+                if not self._chunk_queue or (self._future is not None and not self._future.done()):
+                    return
+                message, points = self._chunk_queue.popleft()
+                veto = self._chunk_veto(message)          # VLA-04: image age at execution start
+                if veto is None:
+                    try:
+                        self._start_chunk(message, points)
+                        return
+                    except Exception as error:
+                        veto = str(error)
+            self._reject_chunk(message, f"at execution start: {veto}")
+
+    def clear_chunk_queue(self, reason):
+        with self._submission_lock:
+            dropped = list(self._chunk_queue)
+            self._chunk_queue.clear()
+        for message, _ in dropped:
+            self._reject_chunk(message, f"discarded from queue: {reason}")
 
     def _carry_result(self, timeout_s=None):
         future = None

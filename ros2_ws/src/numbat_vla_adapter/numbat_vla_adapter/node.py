@@ -33,7 +33,7 @@ from rclpy.node import Node
 from rclpy.serialization import deserialize_message
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image, JointState
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
@@ -125,6 +125,9 @@ class VlaAdapter(Node):
         self.create_subscription(JointState, "joint_states", lambda m: self._store("_joints", m), SENSOR, callback_group=cb)
         self.create_subscription(Bool, "interlock/base_stopped", self._on_interlock, LATCHED, callback_group=cb)
         self.chunk_pub = self.create_publisher(ActionChunk, "action_chunks", RELIABLE)
+        # Authority for the arm-side chunk guard (#56): goal_id of the running pick/place, "" = none.
+        self.active_goal_pub = self.create_publisher(String, "vla/active_goal", LATCHED)
+        self.active_goal_pub.publish(String(data=""))
         self.carry = self.create_client(Trigger, "arm/carry_pose", callback_group=cb)
         self.server = ActionServer(self, Manipulate, "manipulate", execute_callback=self._execute,
                                    goal_callback=self._on_goal, cancel_callback=lambda _g: CancelResponse.ACCEPT,
@@ -181,7 +184,12 @@ class VlaAdapter(Node):
         try:
             if g.primitive == Manipulate.Goal.PRIMITIVE_CARRY_POSE:
                 return self._carry_pose(gh, t0)
-            return self._episode(gh, t0)
+            result = self._episode(gh, t0)
+            if result.outcome != Manipulate.Result.OUTCOME_SUCCESS:
+                # Cancel/failure: no chunk of this goal may move the arm any more. After success the goal
+                # stays active until the next one, so the arm can finish the last chunk.
+                self.active_goal_pub.publish(String(data=""))
+            return result
         finally:
             self._busy.release()
 
@@ -209,6 +217,7 @@ class VlaAdapter(Node):
         timeout = g.timeout_s if g.timeout_s > 0 else p("default_timeout_s")
         if not self._base_stopped:
             return self._result(gh, "failure", "base not stopped (SAF-04 interlock)", t0, 0, "abort")
+        self.active_goal_pub.publish(String(data=g.goal_id))
         try:
             info, _ = self.client.request({"type": "info"})
             self.client.request({"type": "reset", "goal_id": g.goal_id, "instruction": instruction})

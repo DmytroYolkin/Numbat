@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>numbat_chunk_guard</name>
+  <version>0.1.0</version>
+  <description>Chunk guards for VLA action chunks: image age, active goal and phase, queue discard on Pause/Stop/phase change (VLA-04/05/06, SAF-04). arm_driver plugin.</description>
+  <maintainer email="numbat-team@users.noreply.github.com">Numbat team</maintainer>
+  <license>MIT</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>numbat_interfaces</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>numbat_arm_driver</test_depend>
+  <test_depend>numbat_vla_adapter</test_depend>
+  <test_depend>python3-yaml</test_depend>
+  <test_depend>python3-jsonschema</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
