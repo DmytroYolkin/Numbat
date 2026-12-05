@@ -1,0 +1,50 @@
+{
+ "contact_loss_pauses": [
+  {
+   "from": "task_start",
+   "to_pausing_s": 3.015,
+   "to_paused_s": 3.1
+  },
+  {
+   "from": "last_heartbeat",
+   "to_pausing_s": null,
+   "to_paused_s": 3.263
+  },
+  {
+   "from": "last_heartbeat",
+   "to_pausing_s": 3.156,
+   "to_paused_s": 3.347
+  }
+ ],
+ "heartbeat_one_page_S1": {
+  "n": 14,
+  "rate_hz": 1.94,
+  "gap_median_s": 0.509,
+  "gap_p95_s": 0.564,
+  "gap_max_s": 0.594
+ },
+ "heartbeat_after_reconnect_S2": {
+  "n": 22,
+  "rate_hz": 1.95,
+  "gap_median_s": 0.511,
+  "gap_p95_s": 0.583,
+  "gap_max_s": 0.592
+ },
+ "heartbeat_phone_only_S4": {
+  "n": 15,
+  "rate_hz": 2.19,
+  "gap_median_s": 0.498,
+  "gap_p95_s": 0.549,
+  "gap_max_s": 0.584
+ },
+ "heartbeat_hidden_tab_S5": {
+  "n": 717,
+  "rate_hz": 2.0,
+  "gap_median_s": 0.515,
+  "gap_p95_s": 0.6,
+  "gap_max_s": 0.967
+ },
+ "heartbeats_during_S0_no_page": 0,
+ "heartbeats_during_S2_offline": 0,
+ "heartbeats_total": 792
+}
