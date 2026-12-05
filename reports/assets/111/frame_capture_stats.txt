@@ -1,0 +1,4 @@
+# synthetic (last stats line, logged at shutdown)
+[INFO] [1796440510.786620922] [frame_capture]: frame_capture stats: color_in=1751, depth_in=1766, info_in=1784, pairs_out=59, not_due=1692, unmatched=0, no_info=0, stamp_reset=0, elapsed_s=61.1, out_hz=0.965, max_skew_ms=0.0
+# noise (last stats line, logged at shutdown)
+[INFO] [1796440589.641722320] [frame_capture]: frame_capture stats: color_in=839, depth_in=838, info_in=842, pairs_out=59, not_due=780, unmatched=0, no_info=0, stamp_reset=0, elapsed_s=61.6, out_hz=0.958, max_skew_ms=0.0
