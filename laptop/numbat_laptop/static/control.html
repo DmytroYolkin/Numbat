@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#16181d">
 <title>Numbat control</title>
 <!-- Control page (#50): push-to-talk, a button for every command (CTL-06), robot status with
-     "Pausing" -> "Paused" only on robot confirmation (CTL-04), task report (TSK-02). No external files:
+     "Pausing" -> "Paused" only on robot confirmation (CTL-04), task report (TSK-02), safety heartbeat
+     while open (SAF-03, #126: page closed or offline for 3 s -> robot pauses). No external files:
      it works offline (self-signed fallback, CTL-05). Served by numbat_laptop.control_server at "/". -->
 <style>
   :root {
@@ -107,7 +108,10 @@
       <dt>Unresolved</dt><dd id="unresolved">—</dd>
       <dt>Retries</dt><dd id="retries">—</dd>
       <dt>Battery</dt><dd id="battery">—</dd>
+      <dt>Safety link</dt><dd id="safety">—</dd>
     </dl>
+    <div id="safetyNote" class="note bad" hidden>This page is not reaching the robot. A running task pauses
+      3 s after the last heartbeat. Use the robot's power switch in an emergency.</div>
   </section>
 
   <section aria-labelledby="h-voice">
@@ -359,11 +363,74 @@ ptt.addEventListener("pointercancel", release);
 ptt.addEventListener("contextmenu", (e) => e.preventDefault());
 ptt.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); rec ? stopRec() : startRec(); } });
 
+// ------------------------------------------------------------------ safety heartbeat (SAF-03, #126)
+// While this page is open it pings the laptop server at 2 Hz; the server relays each ping to the robot as
+// /control_heartbeat. Tab closed, phone offline or tunnel down -> no pings -> the robot pauses after 3 s.
+// The timer runs in a Web Worker: browsers throttle main-thread timers in background tabs (Chrome: to once a
+// minute after 5 min hidden), workers keep their 500 ms rhythm. A locked phone stops both: then this page
+// is gone for the robot, which is what SAF-03 wants.
+const PAGE_ID = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : "p" + Math.random().toString(36).slice(2);
+const HB_URL = location.origin + "/api/heartbeat";   // absolute: a blob: worker cannot resolve "/api/..."
+let hb = { okAt: -1e9, body: null, worker: null };
+
+async function hbBeat(url, code, page) {                 // runs in the worker (or here as a fallback)
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const t = setTimeout(() => ctl && ctl.abort(), 2000);
+  try {
+    const r = await fetch(url, { method: "POST", cache: "no-store", signal: ctl ? ctl.signal : undefined,
+      headers: Object.assign({ "Content-Type": "application/json" }, code ? { "X-Access-Code": code } : {}),
+      body: JSON.stringify({ page }) });
+    let body = {};
+    try { body = await r.json(); } catch (_) { body = { ok: false, reason: "HTTP " + r.status }; }
+    return { status: r.status, body };
+  } catch (e) {
+    return { status: 0, body: { ok: false, reason: "laptop server unreachable" } };
+  } finally { clearTimeout(t); }
+}
+
+function onBeat(res) {
+  hb.body = res.body;
+  if (res.status === 200 && res.body.ok) hb.okAt = performance.now();
+  if (res.status === 401) setLink("bad", "access code needed");
+  renderSafety();
+}
+
+function renderSafety() {
+  const live = performance.now() - hb.okAt < 1500;
+  const b = hb.body || {};
+  const others = (b.pages || 1) - 1;
+  const el = $("safety");
+  if (live) { el.className = "ok"; el.textContent = "on" + (others > 0 ? ` · ${others + 1} pages open` : ""); }
+  else { el.className = "bad"; el.textContent = "off · " + (b.reason || (b.robot_link === false ? "robot link down" : "no answer")); }
+  $("safetyNote").hidden = live || hb.body === null;
+}
+
+function startHeartbeat() {
+  const msg = { url: HB_URL, code, page: PAGE_ID };
+  if (hb.worker) { hb.worker.postMessage(msg); return; }
+  try {
+    const src = `const hbBeat = ${hbBeat.toString()};
+      let cfg = null, busy = false;
+      async function tick() { if (!cfg || busy) return; busy = true;
+        try { postMessage(await hbBeat(cfg.url, cfg.code, cfg.page)); } finally { busy = false; } }
+      onmessage = (e) => { const first = !cfg; cfg = e.data; if (first) { tick(); setInterval(tick, 500); } };`;
+    hb.worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+    hb.worker.onmessage = (e) => onBeat(e.data);
+    hb.worker.postMessage(msg);
+  } catch (_) {                                        // no workers: main-thread timer (throttled when hidden)
+    hb.worker = { postMessage: (m) => Object.assign(msg, m) };
+    let busy = false;
+    const tick = async () => { if (busy) return; busy = true; try { onBeat(await hbBeat(msg.url, msg.code, msg.page)); } finally { busy = false; } };
+    tick(); setInterval(tick, 500);
+  }
+}
+
 // ------------------------------------------------------------------ start
 async function start() {
   const res = await api("/api/config");
   if (res.status !== 200) return;
   config = res.body;
+  startHeartbeat();
   buildButtons();
   if (!window.isSecureContext) { ptt.disabled = true; ptt.textContent = "Voice needs HTTPS"; $("pttHint").textContent = "Open the https:// link (QR code) for voice. Buttons and text work here."; }
   else if (!micOk) { ptt.disabled = true; ptt.textContent = "No voice in this browser"; $("pttHint").textContent = "This browser cannot record audio. Use the buttons or the text box (phone keyboard dictation works)."; }
@@ -374,7 +441,7 @@ async function start() {
   events.onmessage = (e) => onStatus(JSON.parse(e.data));
   events.onerror = () => setLink("bad", "laptop server unreachable");
 }
-setInterval(render, 1000);   // keeps the "status N s old" warning current
+setInterval(() => { render(); renderSafety(); }, 1000);   // keeps "status N s old" and the safety link current
 start();
 </script>
 </body>

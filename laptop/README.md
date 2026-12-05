@@ -120,6 +120,7 @@ Control commands without a task ID use the robot's current `task_id`.
 | `GET /api/events` | Server-Sent Events | the same status on every change; keep-alive every 10 s |
 | `GET /api/timings` | | last 50 timing records |
 | `GET /api/config` | | classes (name, label, box) for the buttons, `max_clip_s`, speech on/off |
+| `POST /api/heartbeat` | `{"page": "<random id per tab>"}`, sent by every open control page at 2 Hz | `heartbeat`: `sent` / `rate_limited` / `not_sent`, open `pages`, `robot_link` (#126) |
 | `GET /` | (no code needed) | the control page (#50) |
 
 **Errors** come back as `ok: false` with `stage` and `reason`:
@@ -165,6 +166,15 @@ in the browser.
 | Pause | Shows **Pausing…** (with "waiting for the robot") until the robot reports `state: paused` **and** `paused: true`; never Paused from the command ack alone | CTL-04 |
 | Commands sent | Each reply (accepted / busy / rejected / duplicate / error) with the robot's message and the ack time | CTL-02, CTL-03 |
 | Task report | Last `/task_report`: outcome, duration, objects per box, unresolved, interventions, failures by cause | TSK-02 |
+| Safety link | While the page is open it pings `/api/heartbeat` at 2 Hz (timer in a Web Worker, so a background tab keeps it). Shows **on** (and how many pages are open) or **off** with a warning | SAF-03 |
+
+**Safety heartbeat (SAF-03, #126).** The robot hears `/control_heartbeat` only while at least one control
+page is open and reaching the laptop: the server relays each page ping (at most 4 Hz) and never sends
+one on its own. Tab closed, phone offline, tunnel or laptop down → no heartbeat → the coordinator pauses
+3 s later (`robot.yaml timing.contact_loss_pause_s`) and waits for **Continue**. Consequences:
+- a task needs an open control page (laptop or phone); any one page is enough;
+- a locked phone stops its page: keep the laptop page open if the phone may lock;
+- coming back online does not resume the task: the robot stays paused until Continue.
 
 Responsive: two columns on a laptop, one on a phone (≥ 48 px touch targets, safe-area insets, dark mode).
 The browser test (Chrome desktop + iPhone 13 emulation) is in `reports/assets/50/`.

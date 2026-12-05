@@ -45,7 +45,7 @@ Compatibility rules:
 | `/task_command` | `numbat_interfaces/msg/TaskCommand` | rosbridge (laptop control server, #49) | coordinator | on demand | `RELIABLE` |
 | `/task_status` | `numbat_interfaces/msg/TaskStatus` | coordinator | rosbridge (control page, dashboard), metrics, arm_driver (chunk guards, #56) | on change + ≥ 1 Hz | `LATCHED` |
 | `/task_report` | `numbat_interfaces/msg/TaskReport` | coordinator | rosbridge (control page) | end of task | `LATCHED` |
-| `/control_heartbeat` | `std_msgs/msg/Header` | rosbridge (control server) | coordinator (3 s silence → pause, SAF-03) | 2 Hz | `SENSOR` |
+| `/control_heartbeat` | `std_msgs/msg/Header` | rosbridge (control server relays pings from open control pages, #126; none without a page) | coordinator (3 s silence → pause, SAF-03) | 2 Hz | `SENSOR` |
 | `/scan` | `sensor_msgs/msg/LaserScan` | LiDAR driver | amcl, nav2 costmaps, slam_toolbox (mapping) | 6–12 Hz | `SENSOR` |
 | `/odom` | `nav_msgs/msg/Odometry` | base driver | ekf_filter_node | driver rate (EC-06) | `RELIABLE` (sub: `SENSOR`) |
 | `/imu` | `sensor_msgs/msg/Imu` | base driver | ekf_filter_node | driver rate (EC-06) | `SENSOR` |
