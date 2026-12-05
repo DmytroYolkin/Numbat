@@ -17,6 +17,9 @@ perception:
     min_precision: 0.95
     max_p95_latency_ms: 200    # capture → detection with navigation running (PER-02)
   selected: TBD                # set by #45
+  # Tested detector distance per class (NAV-05, §8.1 note: a 40 mm block is ≈ 19 px at 1 m, 10 px at 2 m).
+  # search_planner uses it as the lookout range (small blocks closer). Measured in #46.
+  detection_range_m: {screwdriver: TBD, eraser: TBD, glue_stick: TBD, small_block: TBD}
   candidates:
     - {name: yolo11n-seg, role: baseline, weights: yolo11n-seg.pt, params_m: 2.9, gflops: 9.8}
     - {name: yolo26n-seg, role: candidate, weights: TBD, params_m: 2.7, gflops: 9.3}
