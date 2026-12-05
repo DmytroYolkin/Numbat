@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "numbat-vla-policy"
+version = "0.1.0"
+description = "vla_policy process + local IPC protocol with the ROS adapter (#55); stdlib + numpy only"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+numbat-vla-policy = "numbat_vla_policy.server:main"
+
+[tool.setuptools]
+packages = ["numbat_vla_policy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
