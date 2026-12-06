@@ -1,0 +1,4 @@
+{"t": 1796490059.1833193, "event": "task started", "reply": "accepted", "safety": "on"}
+{"t": 1796490060.214688, "event": "S5 page hidden", "visibility": "hidden"}
+{"t": 1796490420.6218243, "event": "S5 end", "hidden_s": 360.4, "state": "running", "last_error": "", "visibility": "hidden"}
+{"t": 1796490420.6232734, "event": "S5 main-thread probe", "ticks": 259, "expected": 720, "max_gap_s": 60.0, "gaps_over_5_s": 4}

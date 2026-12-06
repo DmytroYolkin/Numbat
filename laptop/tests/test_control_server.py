@@ -51,7 +51,7 @@ class FakeBridge:
         if not self.connected:
             raise BridgeError("not connected to rosbridge")
         self.published.append((topic, msg))
-        if self.auto_ack:
+        if self.auto_ack and topic == "/task_command":
             if msg["action"] in ("collect", "sort") and not msg["task_id"]:
                 self.task_id = "task-7"
             threading.Timer(0.05, lambda: self.status(task_id=self.task_id or msg["task_id"], state="running",
@@ -256,3 +256,68 @@ def test_task_report_in_status_and_events(make):
         rep = json.loads(line[6:])["report"]
     assert rep["task_id"] == "task-9" and rep["failure_counts"] == [2, 1] and rep["duration_s"] == 312.5
     assert call(url, "/api/status")[1]["report"]["objects_per_box"] == [2, 1, 0, 0]
+
+
+# ---------------------------------------------------------------- SAF-03 heartbeat (#126)
+def beat(url, page="page-a", code="secret"):
+    return call(url, "/api/heartbeat", json.dumps({"page": page}).encode(), code=code)
+
+
+def heartbeats(bridge):
+    return [m for t, m in bridge.published if t == "/control_heartbeat"]
+
+
+def test_heartbeat_only_from_page_pings(make):
+    srv, bridge, url = make(heartbeat_min_interval_s=0.0)
+    assert ("advertise", "/control_heartbeat", "std_msgs/msg/Header") in bridge.ops
+    time.sleep(0.6)
+    assert heartbeats(bridge) == []                       # the server never beats on its own
+    t0 = time.time()
+    status, body = beat(url)
+    assert status == 200 and body == {"ok": True, "heartbeat": "sent", "reason": "", "pages": 1, "robot_link": True}
+    (hb,) = heartbeats(bridge)
+    assert hb["frame_id"] == "control_page" and abs(hb["stamp"]["sec"] + hb["stamp"]["nanosec"] / 1e9 - t0) < 1.0
+    assert 0 <= hb["stamp"]["nanosec"] < 1_000_000_000
+    for _ in range(3):
+        beat(url)
+    assert len(heartbeats(bridge)) == 4                   # one heartbeat per ping
+    assert bridge.published[0][0] == "/control_heartbeat"  # nothing else was published
+
+
+def test_heartbeat_needs_access_code_and_page_id(make):
+    srv, bridge, url = make()
+    assert beat(url, code=None)[0] == 401 and beat(url, code="wrong")[0] == 401
+    assert call(url, "/api/heartbeat", b"{}")[0] == 400
+    assert call(url, "/api/heartbeat", b"not json")[0] == 400
+    assert beat(url, page="")[0] == 400 and beat(url, page="x" * 65)[0] == 400
+    assert heartbeats(bridge) == []
+
+
+def test_heartbeat_rate_limited_across_pages(make):
+    srv, bridge, url = make(heartbeat_min_interval_s=0.25)
+    results = [beat(url, page=p)[1]["heartbeat"] for p in ("phone", "laptop", "phone", "laptop")]
+    assert results == ["sent", "rate_limited", "rate_limited", "rate_limited"]
+    assert beat(url, page="phone")[1]["pages"] == 2       # both pages count as open
+    time.sleep(0.3)
+    assert beat(url, page="laptop")[1]["heartbeat"] == "sent"
+    assert len(heartbeats(bridge)) == 2
+
+
+def test_pages_expire_and_show_in_status(make):
+    srv, bridge, url = make(page_alive_s=0.3)
+    beat(url, page="a")
+    beat(url, page="b")
+    assert call(url, "/api/status")[1]["pages_open"] == 2
+    time.sleep(0.4)
+    assert call(url, "/api/status")[1]["pages_open"] == 0
+    assert beat(url, page="a")[1]["pages"] == 1           # b expired
+
+
+def test_heartbeat_with_robot_link_down(make):
+    bridge = FakeBridge(connected=False)
+    srv, bridge, url = make(bridge=bridge, heartbeat_min_interval_s=10.0)
+    status, body = beat(url)
+    assert status == 200 and not body["ok"] and body["heartbeat"] == "not_sent" and not body["robot_link"]
+    bridge.connected = True                               # link back: the next ping sends at once,
+    assert beat(url)[1]["heartbeat"] == "sent"            # not 10 s later
+    assert len(heartbeats(bridge)) == 1

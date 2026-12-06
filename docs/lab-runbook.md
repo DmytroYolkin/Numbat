@@ -26,7 +26,7 @@ Complete these before powering on the robot or entering the arena:
 - **Dedicated E-stop person:** For every powered run (driving or arm motion), one team member **must stand next to the robot's physical power switch**. The power switch is the hardware emergency stop and works independently of software.
 - **Lab safety layer (`G-10`):** Enforced by the lab container (`0.4 m/s` max linear, `1.5 rad/s` max angular, `0.5 s` `cmd_vel` timeout). Numbat's own cap is **0.3 m/s** (`SAF-01`).
 - **Arm/base interlock (`SAF-04`):** Base stays stopped (`/interlock/base_stopped == true`) while the arm moves; arm stays in its carry pose while driving.
-- **Control heartbeat (`SAF-03`):** If the control page stops sending `/control_heartbeat` for **3.0 s**, the robot pauses.
+- **Control heartbeat (`SAF-03`):** Every open control page pings the laptop server at 2 Hz and the server relays it as `/control_heartbeat`. If no page is reaching the robot for **3.0 s** (tab closed, phone locked or offline, tunnel or laptop down), the robot pauses and waits for Continue. Keep one control page open for the whole run; the page shows **Safety link: on/off**. The mock stack's `mock_control_link` also publishes it: do not run it together with the real control page.
 - **Lab container rules:** **No `sudo`** on the robot. Work only inside **`/group/ws/src`**, built with `colcon build --symlink-install`.
 
 ## 3. Power-Mode Check & Environment Snapshot

@@ -1,0 +1,68 @@
+[
+ {
+  "browser": "chrome",
+  "check": "S0 no page open: task pauses \u2248 3 s after start (contact lost)",
+  "ok": true,
+  "detail": "paused 3.05 s after the accepted command; last_error 'control page contact lost'"
+ },
+ {
+  "browser": "chrome",
+  "check": "S1 page shows Safety link on",
+  "ok": true,
+  "detail": "on"
+ },
+ {
+  "browser": "chrome",
+  "check": "S1 task keeps running 8 s with the page open",
+  "ok": true,
+  "detail": "state running, phase 2"
+ },
+ {
+  "browser": "chrome",
+  "check": "S2 page offline \u2192 robot paused within 3 s + 1 heartbeat period (\u2264 4.0 s)",
+  "ok": true,
+  "detail": "paused 3.26 s after the cut; last_error 'control page contact lost'"
+ },
+ {
+  "browser": "chrome",
+  "check": "S2 offline page shows Safety link off + warning",
+  "ok": true,
+  "detail": "off \u00b7 laptop server unreachable"
+ },
+ {
+  "browser": "chrome",
+  "check": "S2 back online: Safety link on, robot stays paused (no auto-resume)",
+  "ok": true,
+  "detail": "safety 'on', state paused"
+ },
+ {
+  "browser": "chrome",
+  "check": "S2 Continue \u2192 running again",
+  "ok": true,
+  "detail": "0.11 s"
+ },
+ {
+  "browser": "chrome",
+  "check": "S4 two pages open: both counted",
+  "ok": true,
+  "detail": "desktop 'on \u00b7 2 pages open', phone 'on \u00b7 2 pages open'"
+ },
+ {
+  "browser": "chrome",
+  "check": "S4 desktop tab closed, phone open \u2192 task keeps running (8 s)",
+  "ok": true,
+  "detail": "state running, last_error ''"
+ },
+ {
+  "browser": "chrome",
+  "check": "S3 last page closed \u2192 robot paused within 4.0 s",
+  "ok": true,
+  "detail": "paused 3.08 s after the close; last_error 'control page contact lost'"
+ },
+ {
+  "browser": "chrome",
+  "check": "S5 page hidden 6 min \u2192 task still running (heartbeat kept)",
+  "ok": true,
+  "detail": "visibility visible; state running after 360 s; last_error ''"
+ }
+]

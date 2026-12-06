@@ -1,0 +1,15 @@
+{"t": 1796482139.487932, "event": "S0 begin"}
+{"t": 1796482139.5103698, "event": "task started", "how": "server, no page open", "task": "985a5a29-eca0-4621-9396-94cb030b0392"}
+{"t": 1796482142.561306, "event": "S0 robot paused", "after_s": 3.048919677734375, "last_error": "control page contact lost"}
+{"t": 1796482173.8558128, "event": "S1 page open", "safety": "on"}
+{"t": 1796482174.2369933, "event": "task started", "how": "page button", "task": "97d2fc84-2670-4d17-950d-e04276b47556"}
+{"t": 1796482182.347684, "event": "S2 page offline"}
+{"t": 1796482185.6222053, "event": "S2 robot paused", "after_s": 3.257312774658203, "last_error": "control page contact lost"}
+{"t": 1796482186.721344, "event": "S2 page online"}
+{"t": 1796482191.1380155, "event": "S2 continued", "after_s": 0.11475491523742676}
+{"t": 1796482199.5396388, "event": "S4 desktop page closed, phone page still open"}
+{"t": 1796482207.5579152, "event": "S3 last page closed"}
+{"t": 1796482210.6642156, "event": "S3 robot paused", "after_s": 3.0793848037719727, "last_error": "control page contact lost"}
+{"t": 1796482241.570522, "event": "task started", "how": "server, page open", "task": "a517a3c7-8192-449e-ac3f-55fbbe255764"}
+{"t": 1796482242.6912034, "event": "S5 page hidden", "visibility": "visible"}
+{"t": 1796482602.968269, "event": "S5 end", "hidden_s": 360.3, "state": "running", "last_error": ""}

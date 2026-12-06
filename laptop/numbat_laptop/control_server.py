@@ -15,6 +15,11 @@ EventSource stream, which cannot set headers):
   GET  /api/config    classes (name, label, box) for the command buttons, max clip length, speech on/off
   GET  /              the control page (#50): push-to-talk, a button per command, status, task report
   GET  /api           this API list (JSON)
+  POST /api/heartbeat {"page": "<id>"} sent by every open control page at 2 Hz (SAF-03, #126). Each ping is
+                      relayed as /control_heartbeat (std_msgs/Header, ≥ heartbeat_min_interval_s apart), so the
+                      robot hears a heartbeat only while at least one page is alive: tab closed, phone offline or
+                      tunnel down → no heartbeat → the coordinator pauses after 3 s (robot.yaml contact_loss_pause_s).
+                      The server never sends a heartbeat on its own.
 The latest /task_report (TaskReport, end of task, TSK-02) is part of /api/status and /api/events as "report".
 Control commands (pause/continue/stop) without a task_id use the robot's current task_id.
 
@@ -44,6 +49,9 @@ from numbat_laptop.rosbridge import BridgeError, RosbridgeClient
 TASK_COMMAND = ("/task_command", "numbat_interfaces/msg/TaskCommand")
 TASK_STATUS = ("/task_status", "numbat_interfaces/msg/TaskStatus")
 TASK_REPORT = ("/task_report", "numbat_interfaces/msg/TaskReport")
+HEARTBEAT = ("/control_heartbeat", "std_msgs/msg/Header")
+HEARTBEAT_FRAME = "control_page"
+MAX_PAGE_ID = 64
 REPORT_KEYS = ("task_id", "action", "object_class", "completed", "stopped_by_user", "duration_s", "objects_per_box",
                "objects_unresolved", "interventions", "failure_causes", "failure_counts")
 PAGE = Path(__file__).with_name("static") / "control.html"
@@ -73,6 +81,8 @@ class ControlServer:
     max_clip_s: float = 6.0
     ack_timeout_s: float = 3.0
     max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
+    heartbeat_min_interval_s: float = 0.25           # relay at most 4 Hz however many pages are open
+    page_alive_s: float = 1.5                        # a page counts as open this long after its last ping
     timing_log: Path | None = None
     log: Callable[[str], None] = lambda m: print(m, file=sys.stderr, flush=True)
     status: dict = field(default_factory=dict)
@@ -84,7 +94,12 @@ class ControlServer:
         self._cond = threading.Condition()
         self._log_lock = threading.Lock()
         self._whisper_lock = threading.Lock()        # one transcription at a time (CPU)
+        self._hb_lock = threading.Lock()
+        self._pages: dict[str, float] = {}           # page id → monotonic time of its last ping
+        self._hb_last = float("-inf")                # monotonic time of the last relayed heartbeat
+        self.heartbeats_sent = 0
         self.bridge.advertise(*TASK_COMMAND)
+        self.bridge.advertise(*HEARTBEAT)
         self.bridge.subscribe(*TASK_STATUS, self._on_status)
         self.bridge.subscribe(*TASK_REPORT, self._on_report)
 
@@ -111,11 +126,44 @@ class ControlServer:
             st = dict(self.status)
             report = dict(self.report) if self.report else None
         age = time.time() - st.pop("received_s") if "received_s" in st else None
-        return {"connected": bool(self.bridge.connected), "status_age_s": age, "status": st, "report": report}
+        return {"connected": bool(self.bridge.connected), "status_age_s": age, "status": st, "report": report,
+                "pages_open": self.pages_open()}
+
+    # ------------------------------------------------------------------ SAF-03 heartbeat
+    def page_heartbeat(self, page_id: str) -> tuple[int, dict]:
+        """One ping from an open page → maybe one /control_heartbeat. Never sends without a ping."""
+        now = time.monotonic()
+        with self._hb_lock:
+            self._pages[page_id] = now
+            for k in [k for k, t in self._pages.items() if now - t > self.page_alive_s]:
+                del self._pages[k]
+            pages = len(self._pages)
+            due = now - self._hb_last >= self.heartbeat_min_interval_s
+            if due:
+                self._hb_last = now
+        result, reason = "rate_limited", ""
+        if due:
+            t = time.time_ns()
+            try:
+                self.bridge.publish(HEARTBEAT[0], {"stamp": {"sec": t // 1_000_000_000, "nanosec": t % 1_000_000_000},
+                                                   "frame_id": HEARTBEAT_FRAME})
+                result = "sent"
+                self.heartbeats_sent += 1
+            except BridgeError as exc:
+                result, reason = "not_sent", str(exc)
+                with self._hb_lock:
+                    self._hb_last = float("-inf")    # the next ping retries at once
+        return HTTPStatus.OK, {"ok": result != "not_sent", "heartbeat": result, "reason": reason, "pages": pages,
+                               "robot_link": bool(self.bridge.connected)}
+
+    def pages_open(self) -> int:
+        now = time.monotonic()
+        with self._hb_lock:
+            return sum(1 for t in self._pages.values() if now - t <= self.page_alive_s)
 
     def page_config(self) -> dict:
         return {"classes": self.parser.classes, "max_clip_s": self.max_clip_s, "ack_timeout_s": self.ack_timeout_s,
-                "speech": self.transcriber is not None,
+                "speech": self.transcriber is not None, "heartbeat_hz": 2.0,
                 "commands": ["collect all <class>", "sort everything", "pause", "continue", "stop"]}
 
     def wait_status_change(self, seq: int, timeout_s: float) -> int:
@@ -260,7 +308,7 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
             if path == "/api":
                 return self._json(HTTPStatus.OK, {"service": "numbat control server (#49, #50)",
                                                   "api": ["/api/clip", "/api/command", "/api/status", "/api/events",
-                                                          "/api/timings", "/api/config"]})
+                                                          "/api/timings", "/api/config", "/api/heartbeat"]})
             if not path.startswith("/api/") or not self._auth():
                 return None if path.startswith("/api/") else self._json(HTTPStatus.NOT_FOUND, {"ok": False})
             if path == "/api/status":
@@ -311,6 +359,14 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
             if body is None:
                 return None
             task_id = self.headers.get("X-Task-Id") or None
+            if path == "/api/heartbeat":
+                try:
+                    page = str(json.loads(body)["page"])
+                except (ValueError, KeyError, TypeError):
+                    return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "reason": 'body must be {"page": "<id>"}'})
+                if not 0 < len(page) <= MAX_PAGE_ID:
+                    return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "reason": f"page id must be 1..{MAX_PAGE_ID} chars"})
+                return self._json(*server.page_heartbeat(page))
             if path == "/api/clip":
                 end = self.headers.get("X-Speech-End-Ms")
                 try:

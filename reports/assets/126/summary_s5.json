@@ -1,0 +1,15 @@
+{
+ "heartbeats": 718,
+ "rate_hz": 2.0,
+ "gap_median_s": 0.502,
+ "gap_p95_s": 0.61,
+ "gap_max_s": 0.871,
+ "contact_loss_pauses_while_hidden": 0,
+ "main_thread_probe": {
+  "ticks": 259,
+  "expected": 720,
+  "max_gap_s": 60.0,
+  "gaps_over_5_s": 4
+ },
+ "note": "pause at +364 s = after the test closed Chrome at the end (expected)"
+}
