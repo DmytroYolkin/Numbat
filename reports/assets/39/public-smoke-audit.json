@@ -1,0 +1,29 @@
+{
+  "annotations_sha256": "25f740fb7d64cc22aa74f27052dad286b18f50edf758825f6f9b5541b22a913c",
+  "complete_splits_required": false,
+  "fixture_only": true,
+  "frames": [
+    {
+      "color": "000000000139.jpg",
+      "frame_id": "public_139",
+      "lighting": "public indoor image",
+      "reviewed": true,
+      "reviewer": "Codex visual inspection: negative smoke fixture, no training approval",
+      "session_id": "public-coco-139",
+      "sha256": "347694037de1323f84dd1a2a46a2ce49ccf5763ba5ab1ed3aa8893f6c9ab068e",
+      "source_sha256": "ffe0f0cec3b2e27aab1967229cdf0a0d7751dcdd5800322f0b8ac0dffb3b8a8d",
+      "source_url": "https://s3.amazonaws.com/images.cocodataset.org/val2017/000000000139.jpg",
+      "specimen_ids": [],
+      "split": "train"
+    }
+  ],
+  "objects_sha256": "bdb91c0447bb1c48c34ca702df12d3115727220903082fbfe3b4317b17acc074",
+  "seed": "numbat-v1",
+  "specimens_sha256": "f807bb7a517d3091958cfbc65f01c5268c50e01b778134b8af629fd88a3d9501",
+  "split_policy": "connected session OR specimen OR RGB hash",
+  "target_ratios": {
+    "test": 0.25,
+    "train": 0.625,
+    "val": 0.125
+  }
+}
