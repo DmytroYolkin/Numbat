@@ -43,7 +43,7 @@ Compatibility rules:
 | Topic | Type | Publisher | Subscribers | Rate | QoS |
 |---|---|---|---|---|---|
 | `/task_command` | `numbat_interfaces/msg/TaskCommand` | rosbridge (laptop control server, #49) | coordinator | on demand | `RELIABLE` |
-| `/task_status` | `numbat_interfaces/msg/TaskStatus` | coordinator | rosbridge (control page, dashboard), metrics | on change + ≥ 1 Hz | `LATCHED` |
+| `/task_status` | `numbat_interfaces/msg/TaskStatus` | coordinator | rosbridge (control page, dashboard), metrics, arm_driver (chunk guards, #56) | on change + ≥ 1 Hz | `LATCHED` |
 | `/task_report` | `numbat_interfaces/msg/TaskReport` | coordinator | rosbridge (control page) | end of task | `LATCHED` |
 | `/control_heartbeat` | `std_msgs/msg/Header` | rosbridge (control server) | coordinator (3 s silence → pause, SAF-03) | 2 Hz | `SENSOR` |
 | `/scan` | `sensor_msgs/msg/LaserScan` | LiDAR driver | amcl, nav2 costmaps, slam_toolbox (mapping) | 6–12 Hz | `SENSOR` |
@@ -66,6 +66,7 @@ Compatibility rules:
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | collision_monitor (single owner of the wheels, §10.4) | base driver | 20 Hz (> 2 Hz lab timeout, G-10) | `RELIABLE` |
 | `/joint_states` | `sensor_msgs/msg/JointState` (6 joints + `gripper` 0..1) | arm_driver | robot_state_publisher, vla_adapter, metrics | ≥ 10 Hz (EC-04) | `RELIABLE` (sub: `SENSOR`) |
 | `/action_chunks` | `numbat_interfaces/msg/ActionChunk` | vla_adapter | arm_driver (chunk guards, #56) | per chunk (≈ 1–5 Hz) | `RELIABLE` |
+| `/vla/active_goal` | `std_msgs/msg/String` (goal_id; `""` = none) | vla_adapter | arm_driver (chunk guards: only chunks of this goal may move the arm, #56) | on change | `LATCHED` |
 | `/interlock/base_stopped` | `std_msgs/msg/Bool` | coordinator | arm_driver, vla_adapter (arm moves only when true, SAF-04) | on change | `LATCHED` |
 | `/metrics` | `diagnostic_msgs/msg/DiagnosticArray` | metrics | rosbridge (dashboard) | 1–2 Hz | `RELIABLE` |
 | `/tf` | `tf2_msgs/msg/TFMessage` | ekf or base driver (`odom → base_footprint`, one owner, #32), amcl (`map → odom`), robot_state_publisher (arm joints) | all | 20–50 Hz | `TF` |

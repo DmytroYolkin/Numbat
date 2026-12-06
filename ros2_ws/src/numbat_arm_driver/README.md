@@ -38,7 +38,7 @@ memory, never writes them into `config/robot.yaml`, and keeps a TBD carry pose r
 | `interlock/base_stopped` | `std_msgs/Bool` | Reliable/transient-local; motion refused until explicitly true; false cancels/stops active motion |
 | `arm/joint_targets` | `trajectory_msgs/JointTrajectory` | Manual/replay position targets; exact six joint names then `gripper`; no velocity/effort fields |
 | `arm/joy` | `sensor_msgs/Joy` | Six mapped axes and held deadman button; release cancels; all movements use the same guards |
-| `action_chunks` | `numbat_interfaces/ActionChunk` | Refused by default until the #56 guard plugin is provided; validates joint order, phase, sequence and image age |
+| `action_chunks` | `numbat_interfaces/ActionChunk` | Refused unless a guard plugin is set (`chunk_guard_provider:=numbat_chunk_guard.plugin:guard`, #56); validates joint order, phase, sequence and image age; chunks arriving while one runs wait in a FIFO of `chunk_queue_depth` (default 2) |
 | `arm/carry_pose` | `std_srvs/Trigger` | Execute configured carry pose while preserving gripper; fail if TBD/interlock/guards reject |
 | `arm/manipulate` | `numbat_interfaces/Manipulate` | Local carry primitive with result; pick/place returns `uncertain` without moving |
 
@@ -75,8 +75,22 @@ actual state/control rates; only mock publication has been measured here.
 
 `chunk_guard_provider:=package.module:function` must be a trusted callable
 `guard(ActionChunk, now_ros_ns) -> bool`, returning exactly `True` only for the current
-authorized goal/phase and all #56 conditions. It is rechecked on dispatch, along with
-image age. No provider means no VLA chunk execution, including in mock mode.
+authorized goal/phase and all #56 conditions. No provider means no VLA chunk execution,
+including in mock mode. If the provider has `attach(node)`, the driver calls it once and
+uses the returned guard (the #56 plugin subscribes to `task_status` and `vla/active_goal`
+this way).
+
+Chunk checks (#56, VLA-04/05/06):
+
+- **On arrival and when a queued chunk starts:** image age 0–500 ms
+  (`timing.image_age_reject_ms`) plus the full guard.
+- **Before every dispatched point:** the guard's `authorised()` (goal, phase, task state;
+  no age). A chunk that started with a fresh image therefore runs to its end, while a
+  Pause, Stop, phase change or goal change still stops it at the next point.
+- **Discarding the queue:** `clear_chunk_queue(reason)` discards queued chunks; the guard
+  calls it on those changes, and the driver calls it on interlock loss.
+- **Logging:** every refused, discarded or stopped chunk is logged as
+  `Action chunk rejected: <goal>#<seq>: <reason>` and kept in `chunk_rejects`.
 
 ## Record, replay and jog
 

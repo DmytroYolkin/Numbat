@@ -262,3 +262,31 @@ def test_denormalise():
     lim = np.radians([[-165, 165], [-90, 30]])
     out = denormalise(np.array([[-1.0, 1.0], [0.0, 0.0], [2.0, -3.0]]), lim)
     assert out == pytest.approx(np.radians([[-165, 30], [0, -30], [165, -90]]))
+
+
+def active_goals(r):
+    from std_msgs.msg import String
+    seen = []
+    r.ros.node.create_subscription(String, "vla/active_goal", lambda m: seen.append(m.data), LATCHED)
+    return seen
+
+
+def test_active_goal_published_for_chunk_guard(rig):
+    """#56: the arm-side guard authorises only chunks of vla/active_goal."""
+    r = rig()
+    seen = active_goals(r)
+    assert wait_for(lambda: seen == [""])                     # latched "none" at start-up
+    assert r.run(goal_id="g-act-1").outcome == "success"
+    assert wait_for(lambda: seen[-1] == "g-act-1")           # kept after success: the last chunk may finish
+    assert r.run(goal_id="g-act-2", object_class="spoon").outcome == "failure"
+    assert wait_for(lambda: seen[-1] == "")                  # failure: nothing of that goal may move the arm
+
+
+def test_active_goal_cleared_on_cancel(rig):
+    r = rig(policy=DummyPolicy(episode_chunks=50))
+    seen = active_goals(r)
+    h = r.send(goal_id="g-act-3")
+    assert wait_for(lambda: seen and seen[-1] == "g-act-3")
+    r.ros.result(h.cancel_goal_async())
+    r.ros.result(h.get_result_async())
+    assert wait_for(lambda: seen[-1] == "")
