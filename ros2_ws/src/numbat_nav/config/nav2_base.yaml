@@ -1,0 +1,299 @@
+# Base Nav2 + AMCL parameters for Numbat (ROS 2 Jazzy 1.3.14, #25).
+# Controller-specific `FollowPath` settings live in config/controllers/{rpp,dwb,mppi}.yaml.
+# Frame conventions: `map -> odom -> base_footprint -> base_link -> {laser, camera_link}` (DEC-004).
+# Speed cap: 0.3 m/s (SAF-01, G-09) inside the 0.4 m/s lab safety layer (G-10).
+# Control loop: 20.0 Hz (NAV-08, G-10 > 2 Hz lab timeout).
+
+amcl:
+  ros__parameters:
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    global_frame_id: "map"
+    odom_frame_id: "odom"
+    base_frame_id: "base_footprint"
+    scan_topic: "/scan"
+    tf_broadcast: true
+    transform_tolerance: 0.5
+    set_initial_pose: false
+    min_particles: 500
+    max_particles: 2000
+    pf_err: 0.05
+    pf_z: 0.99
+    resample_interval: 1
+    update_min_d: 0.05
+    update_min_a: 0.05
+    alpha1: 0.15
+    alpha2: 0.15
+    alpha3: 0.15
+    alpha4: 0.15
+    alpha5: 0.15
+    laser_model_type: "likelihood_field"
+    laser_min_range: 0.05
+    laser_max_range: 12.0
+    laser_likelihood_max_dist: 2.0
+    max_beams: 60
+    z_hit: 0.8
+    z_short: 0.05
+    z_max: 0.05
+    z_rand: 0.1
+    sigma_hit: 0.15
+    lambda_short: 0.1
+    do_beamskip: false
+    beam_skip_distance: 0.5
+    beam_skip_threshold: 0.3
+    beam_skip_error_threshold: 0.9
+    recovery_alpha_slow: 0.0
+    recovery_alpha_fast: 0.0
+    save_pose_rate: 0.5
+
+bt_navigator:
+  ros__parameters:
+    global_frame: "map"
+    robot_base_frame: "base_footprint"
+    odom_topic: "/odometry/filtered"
+    bt_loop_duration: 10
+    default_server_timeout: 20
+    wait_for_service_timeout: 1000
+    action_server_result_timeout: 900.0
+    navigators: ["navigate_to_pose", "navigate_through_poses"]
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+    navigate_through_poses:
+      plugin: "nav2_bt_navigator::NavigateThroughPosesNavigator"
+    error_code_names:
+      - compute_path_error_code
+      - follow_path_error_code
+
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 10.0
+    costmap_update_timeout: 1.0
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_navfn_planner::NavfnPlanner"
+      tolerance: 0.15
+      use_astar: true
+      allow_unknown: true
+
+controller_server:
+  ros__parameters:
+    controller_frequency: 20.0
+    costmap_update_timeout: 0.30
+    odom_topic: "/odometry/filtered"
+    enable_stamped_cmd_vel: false
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    use_realtime_priority: false
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.15
+      movement_time_allowance: 10.0
+    general_goal_checker:
+      stateful: true
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.05
+      yaw_goal_tolerance: 0.08
+
+behavior_server:
+  ros__parameters:
+    local_costmap_topic: "local_costmap/costmap_raw"
+    global_costmap_topic: "global_costmap/costmap_raw"
+    local_footprint_topic: "local_costmap/published_footprint"
+    global_footprint_topic: "global_costmap/published_footprint"
+    cycle_frequency: 10.0
+    global_frame: "odom"
+    robot_base_frame: "base_footprint"
+    transform_tolerance: 0.2
+    enable_stamped_cmd_vel: false
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "wait"]
+    spin:
+      plugin: "nav2_behaviors::Spin"
+    backup:
+      plugin: "nav2_behaviors::BackUp"
+    drive_on_heading:
+      plugin: "nav2_behaviors::DriveOnHeading"
+    wait:
+      plugin: "nav2_behaviors::Wait"
+    simulate_ahead_time: 1.5
+    max_rotational_vel: 0.8
+    min_rotational_vel: 0.25
+    rotational_acc_lim: 2.0
+
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 20.0
+    stamp_smoothed_velocity_with_smoothing_time: false
+    scale_velocities: false
+    feedback: "OPEN_LOOP"
+    max_velocity: [0.3, 0.0, 1.0]
+    min_velocity: [-0.3, 0.0, -1.0]
+    max_accel: [0.6, 0.0, 2.0]
+    max_decel: [-1.0, 0.0, -2.5]
+    odom_topic: "/odometry/filtered"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 0.4
+    enable_stamped_cmd_vel: false
+
+collision_monitor:
+  ros__parameters:
+    base_frame_id: "base_footprint"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.2
+    source_timeout: 1.0
+    base_shift_correction: true
+    stop_pub_timeout: 2.0
+    enable_stamped_cmd_vel: false
+    polygons: ["PolygonStop", "PolygonSlowdown"]
+    PolygonStop:
+      type: "polygon"
+      action_type: "stop"
+      # 0.15 m ahead of 0.161 m front bumper (covers reaction + braking at 0.3 m/s + safety margin)
+      points: "[[0.311, 0.170], [0.311, -0.170], [-0.241, -0.170], [-0.241, 0.170]]"
+      min_points: 4
+      visualize: true
+      polygon_pub_topic: "polygon_stop"
+      enabled: true
+    PolygonSlowdown:
+      type: "polygon"
+      action_type: "slowdown"
+      slowdown_ratio: 0.5
+      points: "[[0.511, 0.220], [0.511, -0.220], [-0.281, -0.220], [-0.281, 0.220]]"
+      min_points: 4
+      visualize: true
+      polygon_pub_topic: "polygon_slowdown"
+      enabled: true
+    observation_sources: ["scan", "depth_points"]
+    scan:
+      type: "scan"
+      topic: "/scan"
+      min_height: 0.05
+      max_height: 0.65
+      enabled: true
+    depth_points:
+      type: "pointcloud"
+      topic: "/camera/depth/points"
+      min_height: 0.015
+      max_height: 0.65
+      enabled: true
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      update_frequency: 10.0
+      publish_frequency: 5.0
+      global_frame: "odom"
+      robot_base_frame: "base_footprint"
+      rolling_window: true
+      width: 3
+      height: 3
+      resolution: 0.025
+      footprint: "[[0.161, 0.110], [0.161, -0.110], [-0.161, -0.110], [-0.161, 0.110]]"
+      footprint_padding: 0.02
+      plugins: ["static_layer", "obstacle_layer", "depth_voxel_layer", "inflation_layer"]
+      always_send_full_costmap: true
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: "/scan"
+          data_type: "LaserScan"
+          marking: true
+          clearing: true
+          max_obstacle_height: 0.65
+          obstacle_min_range: 0.05
+          obstacle_max_range: 5.0
+          raytrace_min_range: 0.05
+          raytrace_max_range: 6.0
+          inf_is_valid: true
+      depth_voxel_layer:
+        plugin: "nav2_costmap_2d::VoxelLayer"
+        enabled: true
+        publish_voxel_map: false
+        origin_z: 0.0
+        z_resolution: 0.02
+        z_voxels: 16
+        max_obstacle_height: 0.65
+        mark_threshold: 0
+        observation_sources: depth_points
+        depth_points:
+          topic: "/camera/depth/points"
+          data_type: "PointCloud2"
+          marking: true
+          clearing: true
+          min_obstacle_height: 0.015
+          max_obstacle_height: 0.65
+          obstacle_min_range: 0.30
+          obstacle_max_range: 3.0
+          raytrace_min_range: 0.30
+          raytrace_max_range: 3.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.35
+        cost_scaling_factor: 5.0
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      update_frequency: 2.0
+      publish_frequency: 1.0
+      global_frame: "map"
+      robot_base_frame: "base_footprint"
+      resolution: 0.025
+      track_unknown_space: true
+      footprint: "[[0.161, 0.110], [0.161, -0.110], [-0.161, -0.110], [-0.161, 0.110]]"
+      footprint_padding: 0.02
+      plugins: ["static_layer", "obstacle_layer", "depth_obstacle_layer", "inflation_layer"]
+      always_send_full_costmap: true
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: "/scan"
+          data_type: "LaserScan"
+          marking: true
+          clearing: true
+          max_obstacle_height: 0.65
+          obstacle_min_range: 0.05
+          obstacle_max_range: 5.0
+          raytrace_min_range: 0.05
+          raytrace_max_range: 6.0
+          inf_is_valid: true
+      depth_obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: depth_points
+        depth_points:
+          topic: "/camera/depth/points"
+          data_type: "PointCloud2"
+          marking: true
+          clearing: true
+          min_obstacle_height: 0.015
+          max_obstacle_height: 0.65
+          obstacle_min_range: 0.30
+          obstacle_max_range: 3.0
+          raytrace_min_range: 0.30
+          raytrace_max_range: 3.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.35
+        cost_scaling_factor: 5.0
+
+map_server:
+  ros__parameters:
+    yaml_filename: ""
