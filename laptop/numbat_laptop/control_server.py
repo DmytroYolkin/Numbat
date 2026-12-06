@@ -13,7 +13,9 @@ EventSource stream, which cannot set headers):
   GET  /api/events    Server-Sent Events: the same status on every change (+ keep-alive comments)
   GET  /api/timings   last per-command timing records
   GET  /api/config    classes (name, label, box) for the command buttons, max clip length, speech on/off
+  GET  /api/metrics   latest /metrics DiagnosticArray + /targets + robot pose + /map for /dashboard (#70)
   GET  /              the control page (#50): push-to-talk, a button per command, status, task report
+  GET  /dashboard     the dashboard page (#70): computing, models, and task/map panels
   GET  /api           this API list (JSON)
   POST /api/heartbeat {"page": "<id>"} sent by every open control page at 2 Hz (SAF-03, #126). Each ping is
                       relayed as /control_heartbeat (std_msgs/Header, ≥ heartbeat_min_interval_s apart), so the
@@ -32,6 +34,7 @@ from __future__ import annotations
 import argparse
 import hmac
 import json
+import math
 import sys
 import threading
 import time
@@ -49,12 +52,17 @@ from numbat_laptop.rosbridge import BridgeError, RosbridgeClient
 TASK_COMMAND = ("/task_command", "numbat_interfaces/msg/TaskCommand")
 TASK_STATUS = ("/task_status", "numbat_interfaces/msg/TaskStatus")
 TASK_REPORT = ("/task_report", "numbat_interfaces/msg/TaskReport")
+METRICS_TOPIC = ("/metrics", "diagnostic_msgs/msg/DiagnosticArray")
+TARGETS_TOPIC = ("/targets", "numbat_interfaces/msg/TargetArray")
+ODOM_TOPIC = ("/odometry/filtered", "nav_msgs/msg/Odometry")
+MAP_TOPIC = ("/map", "nav_msgs/msg/OccupancyGrid")
 HEARTBEAT = ("/control_heartbeat", "std_msgs/msg/Header")
 HEARTBEAT_FRAME = "control_page"
 MAX_PAGE_ID = 64
 REPORT_KEYS = ("task_id", "action", "object_class", "completed", "stopped_by_user", "duration_s", "objects_per_box",
                "objects_unresolved", "interventions", "failure_causes", "failure_counts")
 PAGE = Path(__file__).with_name("static") / "control.html"
+DASHBOARD_PAGE = Path(__file__).with_name("static") / "dashboard.html"
 STATUS_KEYS = ("task_id", "state", "paused", "phase", "action", "object_class", "objects_per_box", "objects_found",
                "objects_unresolved", "retries", "battery_voltage", "battery_percentage", "last_error",
                "last_command_id", "last_command_reply", "last_command_message")
@@ -87,6 +95,11 @@ class ControlServer:
     log: Callable[[str], None] = lambda m: print(m, file=sys.stderr, flush=True)
     status: dict = field(default_factory=dict)
     report: dict | None = None
+    metrics: dict = field(default_factory=dict)
+    metrics_received_s: float | None = None
+    targets: list[dict] = field(default_factory=list)
+    robot_pose: dict | None = None
+    arena_map: dict | None = None
     status_seq: int = 0
     timings: deque = field(default_factory=lambda: deque(maxlen=200))
 
@@ -102,6 +115,10 @@ class ControlServer:
         self.bridge.advertise(*HEARTBEAT)
         self.bridge.subscribe(*TASK_STATUS, self._on_status)
         self.bridge.subscribe(*TASK_REPORT, self._on_report)
+        self.bridge.subscribe(*METRICS_TOPIC, self._on_metrics)
+        self.bridge.subscribe(*TARGETS_TOPIC, self._on_targets)
+        self.bridge.subscribe(*ODOM_TOPIC, self._on_odom)
+        self.bridge.subscribe(*MAP_TOPIC, self._on_map)
 
     # ------------------------------------------------------------------ robot side
     def _on_status(self, msg: dict) -> None:
@@ -120,6 +137,97 @@ class ControlServer:
             self.report = rep
             self.status_seq += 1
             self._cond.notify_all()
+
+    def _on_metrics(self, msg: dict) -> None:
+        parsed: dict[str, dict] = {}
+        for st in msg.get("status") or []:
+            name = st.get("name", "")
+            if not name:
+                continue
+            vals = {kv["key"]: kv.get("value", "") for kv in (st.get("values") or []) if "key" in kv}
+            parsed[name] = {
+                "level": int(st.get("level", 0)),
+                "message": st.get("message", ""),
+                "values": vals,
+            }
+        with self._cond:
+            self.metrics = parsed
+            self.metrics_received_s = time.time()
+            self.status_seq += 1
+            self._cond.notify_all()
+
+    def _on_targets(self, msg: dict) -> None:
+        out = []
+        for t in msg.get("targets") or []:
+            pose = (t.get("pose") or {}).get("position") or {}
+            out.append({
+                "id": t.get("id", ""),
+                "object_class": t.get("object_class", ""),
+                "state": t.get("state", ""),
+                "x": float(t["x"] if "x" in t else pose.get("x", 0.0)),
+                "y": float(t["y"] if "y" in t else pose.get("y", 0.0)),
+                "attempts": int(t.get("attempts", 0)),
+            })
+        with self._cond:
+            self.targets = out
+            self.status_seq += 1
+            self._cond.notify_all()
+
+    def _on_odom(self, msg: dict) -> None:
+        pose = (msg.get("pose") or {}).get("pose") or {}
+        pos = pose.get("position") or {}
+        q = pose.get("orientation") or {}
+        qx, qy, qz, qw = float(q.get("x", 0.0)), float(q.get("y", 0.0)), float(q.get("z", 0.0)), float(q.get("w", 1.0))
+        yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+        with self._cond:
+            self.robot_pose = {"x": float(pos.get("x", 0.0)), "y": float(pos.get("y", 0.0)), "yaw": yaw}
+            self.status_seq += 1
+            self._cond.notify_all()
+
+    def _on_map(self, msg: dict) -> None:
+        info = msg.get("info") or {}
+        w, h = int(info.get("width", 0)), int(info.get("height", 0))
+        res = float(info.get("resolution", 0.05))
+        orig = (info.get("origin") or {}).get("position") or {}
+        data = msg.get("data") or []
+        if w <= 0 or h <= 0 or len(data) != w * h:
+            return
+        step = max(1, max(w, h) // 120)
+        dw, dh = (w + step - 1) // step, (h + step - 1) // step
+        grid = [int(data[y * w + x]) for y in range(0, h, step) for x in range(0, w, step)]
+        with self._cond:
+            self.arena_map = {
+                "width": dw,
+                "height": dh,
+                "resolution": res * step,
+                "origin_x": float(orig.get("x", 0.0)),
+                "origin_y": float(orig.get("y", 0.0)),
+                "data": grid,
+            }
+            self.status_seq += 1
+            self._cond.notify_all()
+
+    def public_metrics(self) -> dict:
+        with self._cond:
+            st = dict(self.status)
+            report = dict(self.report) if self.report else None
+            metrics = {k: {"level": v["level"], "message": v["message"], "values": dict(v["values"])}
+                       for k, v in self.metrics.items()}
+            targets = list(self.targets)
+            robot_pose = dict(self.robot_pose) if self.robot_pose else None
+            arena_map = dict(self.arena_map) if self.arena_map else None
+            m_age = time.time() - self.metrics_received_s if self.metrics_received_s is not None else None
+        st.pop("received_s", None)
+        return {
+            "connected": bool(self.bridge.connected),
+            "metrics_age_s": m_age,
+            "metrics": metrics,
+            "status": st,
+            "report": report,
+            "targets": targets,
+            "robot_pose": robot_pose,
+            "map": arena_map,
+        }
 
     def public_status(self) -> dict:
         with self._cond:
@@ -304,15 +412,20 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
         def do_GET(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
             if path in ("/", "/index.html"):
-                return self._page()
+                return self._page(PAGE)
+            if path in ("/dashboard", "/dashboard.html"):
+                return self._page(DASHBOARD_PAGE)
             if path == "/api":
-                return self._json(HTTPStatus.OK, {"service": "numbat control server (#49, #50)",
+                return self._json(HTTPStatus.OK, {"service": "numbat control server (#49, #50, #70)",
                                                   "api": ["/api/clip", "/api/command", "/api/status", "/api/events",
-                                                          "/api/timings", "/api/config", "/api/heartbeat"]})
+                                                          "/api/timings", "/api/config", "/api/heartbeat",
+                                                          "/api/metrics"]})
             if not path.startswith("/api/") or not self._auth():
                 return None if path.startswith("/api/") else self._json(HTTPStatus.NOT_FOUND, {"ok": False})
             if path == "/api/status":
                 return self._json(HTTPStatus.OK, server.public_status())
+            if path == "/api/metrics":
+                return self._json(HTTPStatus.OK, server.public_metrics())
             if path == "/api/config":
                 return self._json(HTTPStatus.OK, server.page_config())
             if path == "/api/timings":
@@ -321,9 +434,9 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
                 return self._events()
             return self._json(HTTPStatus.NOT_FOUND, {"ok": False})
 
-        def _page(self) -> None:
+        def _page(self, page_path: Path) -> None:
             # The page itself holds no secrets; every /api/* call it makes needs the access code.
-            body = PAGE.read_bytes()
+            body = page_path.read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
