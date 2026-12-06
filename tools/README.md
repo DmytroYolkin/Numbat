@@ -2,6 +2,7 @@
 
 Repo tooling and helper scripts (report check, environment checks, fit-test tools).
 
+- [`fit_test.py`](fit_test.py) + [`fit_tests/`](fit_tests/README.md): Navigation fit tests from rosbags (#26), one command each. `amcl` NAV-03 floor-mark error, `drift` NAV-01 loop drift, `tracking` NAV-08 tracking error and controller Hz, `docking` NAV-12 docking error (bag or tape measurements). Output: CSV, plot and successes with a Wilson 95 % CI. Floor marks and docking poses come from `config/arena.yaml` (stops on TBD).
 - [`report_check.py`](report_check.py): CI check requiring `reports/<N>-*.md` for the closed issue.
 - [`ec06_env_check.py`](ec06_env_check.py): No-`sudo` EC-06 environment check for the lab Jazzy container and Jetson host (#9).
 - [`lab_up.sh`](lab_up.sh): One-command lab bring-up (pull, `colcon build --symlink-install`, source, launch layer without `sudo`, #10). Stops if `ROS_DOMAIN_ID` is unset or `0` for `arm`/`record_*`, and for every layer in the lab container (G-15); `--allow-default-domain` overrides.

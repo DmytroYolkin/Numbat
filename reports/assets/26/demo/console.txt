@@ -1,0 +1,79 @@
+# Fit test amcl (NAV-03)
+
+## NAV-03: ≤ 5 cm and 3° per stop
+
+| Condition | Successes | Rate | Wilson 95 % CI |
+|---|---|---|---|
+| 1 | 1/1 | 100% | [21%, 100%] |
+| 2 | 1/1 | 100% | [21%, 100%] |
+| 3 | 1/1 | 100% | [21%, 100%] |
+| 4 | 1/1 | 100% | [21%, 100%] |
+| 5 | 1/1 | 100% | [21%, 100%] |
+| 6 | 1/1 | 100% | [21%, 100%] |
+| 7 | 1/1 | 100% | [21%, 100%] |
+| 8 | 1/1 | 100% | [21%, 100%] |
+| 9 | 0/1 | 0% | [0%, 79%] |
+| 10 | 0/1 | 0% | [0%, 79%] |
+| all | 8/10 | 80% | [49%, 94%] |
+
+rows: <demo>/res_amcl/rows.csv
+plot: <demo>/res_amcl/err_cm.png
+# Fit test drift (NAV-01)
+
+## NAV-01 drift ≤ 0.3 m / 10 m
+
+| Condition | Successes | Rate | Wilson 95 % CI |
+|---|---|---|---|
+| all | 2/3 | 67% | [21%, 94%] |
+
+## NAV-01 pose ≥ 30 Hz
+
+| Condition | Successes | Rate | Wilson 95 % CI |
+|---|---|---|---|
+| all | 3/3 | 100% | [44%, 100%] |
+
+rows: <demo>/res_drift/rows.csv
+plot: <demo>/res_drift/drift_m_per_10m.png
+# Fit test tracking (NAV-08)
+
+## NAV-08 tracking mean ≤ 5 cm
+
+| Condition | Successes | Rate | Wilson 95 % CI |
+|---|---|---|---|
+| all | 2/3 | 67% | [21%, 94%] |
+
+## NAV-08 tracking p95 ≤ 5 cm
+
+| Condition | Successes | Rate | Wilson 95 % CI |
+|---|---|---|---|
+| all | 2/3 | 67% | [21%, 94%] |
+
+## NAV-08 tracking max ≤ 5 cm
+
+| Condition | Successes | Rate | Wilson 95 % CI |
+|---|---|---|---|
+| all | 2/3 | 67% | [21%, 94%] |
+
+## NAV-08 controller ≥ 20 Hz
+
+| Condition | Successes | Rate | Wilson 95 % CI |
+|---|---|---|---|
+| all | 3/3 | 100% | [44%, 100%] |
+
+rows: <demo>/res_tracking/rows.csv
+plot: <demo>/res_tracking/p95_cm.png
+# Fit test docking (NAV-12)
+
+## NAV-12: ≤ 2 cm and 3° per stop
+
+| Condition | Successes | Rate | Wilson 95 % CI |
+|---|---|---|---|
+| box_1 | 1/1 | 100% | [21%, 100%] |
+| box_2 | 0/1 | 0% | [0%, 79%] |
+| box_3 | 0/1 | 0% | [0%, 79%] |
+| box_4 | 1/1 | 100% | [21%, 100%] |
+| home | 1/1 | 100% | [21%, 100%] |
+| all | 3/5 | 60% | [23%, 88%] |
+
+rows: <demo>/res_docking/rows.csv
+plot: <demo>/res_docking/err_cm.png
