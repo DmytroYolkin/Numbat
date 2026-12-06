@@ -81,7 +81,7 @@ If topics do not appear, run `ros2 multicast receive` / `ros2 multicast send` (s
 |---|---|---|
 | `mock` | Starts `numbat_mock` (`mock_robot.launch.py`) | Ready (dev container & laptop) |
 | `arm` | Starts `numbat_arm_driver` (`arm_driver` node) | Ready (mock-first; hardware gated by `#20`/`#21`) |
-| `record_nav`, `record_perception`, `record_vla` | Delegates to the rosbag preset scripts below | Ready |
+| `record_nav`, `record_perception`, `record_vla`, `record_frames` | Delegates to the rosbag preset scripts below | Ready |
 | `drivers`, `localization`, `nav`, `perception`, `control` | Robot hardware & mission layers | Added as `#19`, `#25`, `#41`, `#49`, `#67` land |
 
 ## 6. Rosbag Recording Presets
@@ -96,6 +96,7 @@ All presets record **MCAP** with **`zstd_fast`** compression (see [topics.md](to
 |---|---|---|
 | [`tools/record_nav.sh`](../tools/record_nav.sh) | EKF, AMCL, Nav2, AprilTag docking, battery | `/tf`, `/tf_static`, `/odom`, `/odometry/filtered`, `/imu`, `/scan`, `/amcl_pose`, `/map`, `/cmd_vel*`, `/battery_state`, `/task_status`, `/control_heartbeat`, `/tag_detections` |
 | [`tools/record_perception.sh`](../tools/record_perception.sh) | YOLO-seg dataset capture & target memory | `/camera/color/image_raw`, `/camera/color/camera_info`, `/camera/depth/image_raw`, `/detections`, `/targets`, `/tf`, `/tf_static`, `/odom`, `/task_status` |
+| [`tools/record_frames.sh`](../tools/record_frames.sh) | Dataset frames for labelling (#39 / #43): perception preset with `--max-rate 1` | `/capture/color/image_raw`, `/capture/color/camera_info`, `/capture/depth/image_raw` (matching triples, ≤ 1 Hz, from `numbat_capture`), plus the non-camera perception topics |
 | [`tools/record_vla.sh`](../tools/record_vla.sh) | Arm demonstrations, VLA chunks, interlock | `/wrist_camera/image_raw`, `/camera/color/image_raw`, `/camera/color/camera_info`, `/joint_states`, `/action_chunks`, `/interlock/base_stopped`, `/tf`, `/tf_static`, `/task_status` |
 
 ```bash
@@ -104,6 +105,13 @@ All presets record **MCAP** with **`zstd_fast`** compression (see [topics.md](to
 
 # Timed recording (e.g. 30 s) to a custom path
 ./tools/record_perception.sh --duration 30 --output /group/bags/session1_perc
+
+# Dataset frames: colour + depth + camera_info at most once per second (#111).
+# About 30x less data than record_perception.sh; the full-rate camera topics are not recorded.
+./tools/record_frames.sh --duration 600 --output /group/bags/session1_frames
+./tools/record_perception.sh --max-rate 2 --duration 600   # another rate
+# Replay the frames under the camera names the perception nodes expect:
+ros2 bag play /group/bags/session1_frames --remap /capture/color/image_raw:=/camera/color/image_raw   /capture/depth/image_raw:=/camera/depth/image_raw /capture/color/camera_info:=/camera/color/camera_info
 
 # List topics in a preset or preview the ros2 bag command
 ./tools/record_vla.sh --list-topics

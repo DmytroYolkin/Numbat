@@ -1,0 +1,36 @@
+{
+  "label": "synthetic",
+  "camera_color_hz_in_full_bag": 26.98,
+  "full": {
+    "duration_s": 57.7,
+    "messages": {
+      "/camera/color/camera_info": 1732,
+      "/camera/color/image_raw": 1557,
+      "/camera/depth/image_raw": 1706
+    },
+    "camera_raw_MB": 2070.15,
+    "disk_MB": 2.282,
+    "raw_MB_per_min": 2152.71,
+    "disk_MB_per_min": 2.373
+  },
+  "frames": {
+    "duration_s": 56.0,
+    "messages": {
+      "/capture/color/camera_info": 56,
+      "/capture/color/image_raw": 56,
+      "/capture/depth/image_raw": 56
+    },
+    "camera_raw_MB": 71.71,
+    "disk_MB": 0.101,
+    "raw_MB_per_min": 74.57,
+    "disk_MB_per_min": 0.105
+  },
+  "pairs": 56,
+  "pairs_with_depth_same_stamp": 56,
+  "pairs_with_info_same_stamp": 56,
+  "pair_gap_s_min": 1.0,
+  "pair_gap_s_max": 1.0665,
+  "frames_rate_hz": 0.971,
+  "raw_reduction_x": 28.9,
+  "disk_reduction_x": 22.6
+}

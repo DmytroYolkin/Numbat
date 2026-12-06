@@ -29,6 +29,7 @@ Layers:
   record_nav         Run tools/record_nav.sh (forwards extra args after --)
   record_perception  Run tools/record_perception.sh
   record_vla         Run tools/record_vla.sh
+  record_frames      Run tools/record_frames.sh (perception, colour + depth pairs at <= 1 Hz)
   drivers|localization|nav|perception|control
                      Robot mission layers (fail closed until their launch PRs land)
 
@@ -81,7 +82,7 @@ if [[ -z "$LAYER" ]]; then
 fi
 
 case "$LAYER" in
-  record_nav|record_perception|record_vla)
+  record_nav|record_perception|record_vla|record_frames)
     numbat_require_domain_id "$ALLOW_DEFAULT_DOMAIN" "required for layer '$LAYER'"
     FWD=()
     [[ "$DRY_RUN" -eq 1 ]] && FWD+=(--dry-run)

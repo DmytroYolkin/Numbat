@@ -57,6 +57,7 @@ Compatibility rules:
 | `/camera/color/camera_info` | `sensor_msgs/msg/CameraInfo` | Orbbec camera driver | apriltag_ros, target_memory | 30 Hz | `SENSOR` |
 | `/camera/depth/image_raw` | `sensor_msgs/msg/Image` (aligned to colour) | Orbbec camera driver | target_memory | 30 Hz | `SENSOR` |
 | `/camera/depth/points` | `sensor_msgs/msg/PointCloud2` | Orbbec camera driver | nav2 costmaps (depth obstacle layer, NAV-09) | 30 Hz (or throttled) | `SENSOR` |
+| `/capture/color/image_raw`, `/capture/depth/image_raw`, `/capture/color/camera_info` | `sensor_msgs/msg/Image`, `sensor_msgs/msg/Image`, `sensor_msgs/msg/CameraInfo` (same bytes as the `/camera/...` messages) | frame_capture (`numbat_capture`, only while `tools/record_frames.sh` / `--max-rate` records) | rosbag2 (dataset capture, #39 / #43) | ≤ `max_rate_hz` (1 Hz); the three share one stamp | `RELIABLE` |
 | `/wrist_camera/image_raw` | `sensor_msgs/msg/Image` | wrist camera driver (#22) | vla_adapter | 30 Hz | `SENSOR` |
 | `/detections` | `numbat_interfaces/msg/DetectionArray` | yolo_seg | target_memory, metrics | ≤ 10 Hz; 0 Hz while paused (phases 4–5) | `SENSOR` |
 | `/targets` | `numbat_interfaces/msg/TargetArray` | target_memory | coordinator, search_planner, approach_planner, metrics | on change | `LATCHED` |

@@ -84,6 +84,7 @@ def test_lab_up_unknown_layer_fails_cleanly():
         ("record_nav.sh", "nav"),
         ("record_perception.sh", "perception"),
         ("record_vla.sh", "vla"),
+        ("record_frames.sh", "perception"),
     ],
 )
 def test_bag_presets_dry_run_and_topics_documented(script: str, preset: str):
@@ -104,7 +105,8 @@ def test_bag_presets_dry_run_and_topics_documented(script: str, preset: str):
 
 
 def test_no_sudo_in_lab_scripts():
-    for name in ("lab_up.sh", "bag_presets.sh", "record_nav.sh", "record_perception.sh", "record_vla.sh"):
+    for name in ("lab_up.sh", "bag_presets.sh", "record_nav.sh", "record_perception.sh", "record_vla.sh",
+                 "record_frames.sh"):
         text = (TOOLS_DIR / name).read_text(encoding="utf-8")
         # Allow explanatory comment mentioning "no sudo", forbid any sudo command call
         for line in text.splitlines():
@@ -149,7 +151,7 @@ def test_lab_up_in_lab_container_requires_domain(tmp_path: Path, domain: str | N
     assert "ros_domain_id=42" in res_set.stdout
 
 
-@pytest.mark.parametrize("layer", ["arm", "record_nav", "record_perception", "record_vla"])
+@pytest.mark.parametrize("layer", ["arm", "record_nav", "record_perception", "record_vla", "record_frames"])
 @pytest.mark.parametrize("where", ["dev", "laptop"])
 def test_lab_up_arm_and_record_layers_always_require_domain(tmp_path: Path, layer: str, where: str):
     env = _place(tmp_path, where, None)
@@ -212,3 +214,53 @@ def test_runbook_review_fixes():
     teardown = runbook.split("## 7.", 1)[1]
     # Data comes off the robot before it is parked and powered down
     assert teardown.index("rsync") < teardown.index("Park & power down")
+
+
+CAMERA_TOPICS = {"/camera/color/image_raw", "/camera/color/camera_info", "/camera/depth/image_raw"}
+CAPTURE_TOPICS = {"/capture/color/image_raw", "/capture/color/camera_info", "/capture/depth/image_raw"}
+
+
+def _topics(*args: str) -> set[str]:
+    res = _run(["bash", str(TOOLS_DIR / "bag_presets.sh"), *args, "--list-topics"])
+    assert res.returncode == 0, res.stderr
+    return {ln.strip() for ln in res.stdout.splitlines() if ln.strip()}
+
+
+def test_max_rate_swaps_camera_topics_for_capture_topics():
+    """#111: the throttled preset records the paired /capture/* copies, not the 30 Hz camera."""
+    full = _topics("perception")
+    throttled = _topics("perception", "--max-rate", "1")
+    assert CAMERA_TOPICS <= full and not CAPTURE_TOPICS & full
+    assert CAPTURE_TOPICS <= throttled and not CAMERA_TOPICS & throttled
+    assert full - CAMERA_TOPICS == throttled - CAPTURE_TOPICS  # every other topic is kept
+
+    res = _run(["bash", str(TOOLS_DIR / "record_frames.sh"), "--dry-run", "--duration", "5"])
+    assert res.returncode == 0, res.stderr
+    lines = res.stdout.splitlines()
+    assert "numbat_capture.node" in lines[0] and "max_rate_hz:=1" in lines[0] and "(background)" in lines[0]
+    assert "ros2 bag record" in lines[1] and "/capture/depth/image_raw" in lines[1]
+    assert "/camera/color/image_raw" not in lines[1]
+
+    res = _run(["bash", str(TOOLS_DIR / "record_frames.sh"), "--dry-run", "--max-rate", "0.5",
+                "--max-pair-skew-ms", "15"])
+    assert res.returncode == 0, res.stderr
+    assert "max_rate_hz:=0.5" in res.stdout and "max_pair_skew_ms:=15" in res.stdout
+
+
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        (["nav", "--max-rate", "1"], "only for the perception preset"),
+        (["vla", "--max-rate", "1"], "only for the perception preset"),
+        (["perception", "--max-rate", "0"], "positive number"),
+        (["perception", "--max-rate", "-1"], "positive number"),
+        (["perception", "--max-rate", "fast"], "positive number"),
+        (["perception", "--max-rate"], "requires a rate"),
+        (["perception", "--max-pair-skew-ms", "10"], "needs --max-rate"),
+        (["perception", "--max-rate", "1", "--max-pair-skew-ms", "0"], "positive number"),
+    ],
+)
+def test_max_rate_rejects_bad_input(args: list[str], message: str):
+    res = _run(["bash", str(TOOLS_DIR / "bag_presets.sh"), args[0], "--dry-run", *args[1:]])
+    assert res.returncode == 2
+    assert message in res.stderr

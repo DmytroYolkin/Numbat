@@ -14,6 +14,13 @@ Options:
   --output DIR       Output bag directory (default: <bag root>/numbat_<preset>_<ts>)
   --duration SEC     Stop recording cleanly after SEC seconds (SIGTERM)
   --storage TYPE     mcap (default) or sqlite3
+  --max-rate HZ      perception only: record matching colour + depth + camera_info at most HZ
+                     times per second (by capture stamp) instead of the full camera rate. Starts
+                     numbat_capture.node (frame_capture) and records its /capture/* topics (#111).
+                     tools/record_frames.sh = perception --max-rate 1.
+  --max-pair-skew-ms MS
+                     With --max-rate: largest colour/depth stamp difference kept as a pair
+                     (default: the node's max_pair_skew_ms, 20 ms)
   --dry-run          Print the ros2 bag command without executing
   --list-topics      Print the preset's topic list (one per line) and exit
   --allow-default-domain
@@ -44,6 +51,8 @@ STORAGE="mcap"
 DRY_RUN=0
 LIST_TOPICS=0
 ALLOW_DEFAULT_DOMAIN=0
+MAX_RATE=""
+MAX_PAIR_SKEW_MS=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -56,6 +65,12 @@ while [[ $# -gt 0 ]]; do
     --storage)
       [[ $# -ge 2 ]] || { echo "error: --storage requires mcap or sqlite3" >&2; exit 2; }
       STORAGE="$2"; shift 2 ;;
+    --max-rate)
+      [[ $# -ge 2 ]] || { echo "error: --max-rate requires a rate in Hz" >&2; exit 2; }
+      MAX_RATE="$2"; shift 2 ;;
+    --max-pair-skew-ms)
+      [[ $# -ge 2 ]] || { echo "error: --max-pair-skew-ms requires milliseconds" >&2; exit 2; }
+      MAX_PAIR_SKEW_MS="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --list-topics) LIST_TOPICS=1; shift ;;
     --allow-default-domain) ALLOW_DEFAULT_DOMAIN=1; shift ;;
@@ -87,6 +102,31 @@ case "$PRESET" in
     echo "error: unknown preset '$PRESET' (expected: nav, perception, vla)" >&2
     exit 2 ;;
 esac
+
+positive_number() { [[ "$1" =~ ^[0-9]*\.?[0-9]+$ && ! "$1" =~ ^0*\.?0*$ ]]; }
+CAPTURE_CMD=()
+if [[ -n "$MAX_RATE" ]]; then
+  [[ "$PRESET" == "perception" ]] || { echo "error: --max-rate is only for the perception preset" >&2; exit 2; }
+  positive_number "$MAX_RATE" || { echo "error: --max-rate must be a positive number (Hz), got '$MAX_RATE'" >&2; exit 2; }
+  # python3 -m, not ros2 run: ros2 run can leave its child running when it is signalled.
+  CAPTURE_CMD=(python3 -m numbat_capture.node --ros-args -p "max_rate_hz:=$MAX_RATE")
+  if [[ -n "$MAX_PAIR_SKEW_MS" ]]; then
+    positive_number "$MAX_PAIR_SKEW_MS" || { echo "error: --max-pair-skew-ms must be a positive number" >&2; exit 2; }
+    CAPTURE_CMD+=(-p "max_pair_skew_ms:=$MAX_PAIR_SKEW_MS")
+  fi
+  # Full-rate camera topics are replaced by the throttled, paired copies.
+  KEPT=()
+  for t in "${TOPICS[@]}"; do
+    case "$t" in
+      /camera/color/image_raw|/camera/color/camera_info|/camera/depth/image_raw) ;;
+      *) KEPT+=("$t") ;;
+    esac
+  done
+  TOPICS=(/capture/color/image_raw /capture/color/camera_info /capture/depth/image_raw "${KEPT[@]}")
+elif [[ -n "$MAX_PAIR_SKEW_MS" ]]; then
+  echo "error: --max-pair-skew-ms needs --max-rate" >&2
+  exit 2
+fi
 
 if [[ "$LIST_TOPICS" -eq 1 ]]; then
   printf '%s\n' "${TOPICS[@]}"
@@ -120,6 +160,12 @@ fi
 CMD+=(--topics "${TOPICS[@]}")
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
+  if [[ ${#CAPTURE_CMD[@]} -gt 0 ]]; then
+    printf '[dry-run] (background)'
+    printf ' %q' "${CAPTURE_CMD[@]}"
+    printf '
+'
+  fi
   if [[ -n "$DURATION" ]]; then
     printf '[dry-run] timeout --kill-after=5s --signal=TERM %ss' "$DURATION"
     printf ' %q' "${CMD[@]}"
@@ -134,6 +180,40 @@ fi
 
 mkdir -p "$(dirname "$OUTPUT_DIR")"
 
+if [[ ${#CAPTURE_CMD[@]} -gt 0 ]]; then
+  "${CAPTURE_CMD[@]}" &
+  CAPTURE_PID=$!
+  stop_capture() {
+    if kill -0 "$CAPTURE_PID" 2>/dev/null; then
+      kill -INT "$CAPTURE_PID" 2>/dev/null || true  # SIGINT: the node logs its final stats
+      for _ in $(seq 1 50); do kill -0 "$CAPTURE_PID" 2>/dev/null || break; sleep 0.1; done
+      kill -KILL "$CAPTURE_PID" 2>/dev/null || true
+    fi
+    wait "$CAPTURE_PID" 2>/dev/null || true
+  }
+  trap stop_capture EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  # Record only once the node is up: a node that fails to start (package not built, bad
+  # parameter) must not leave a bag without camera frames.
+  ready=0
+  for _ in $(seq 1 40); do
+    if ! kill -0 "$CAPTURE_PID" 2>/dev/null; then
+      echo "error: the numbat_capture frame_capture node exited; is the package built and sourced?" >&2
+      exit 1
+    fi
+    if ros2 topic list 2>/dev/null | grep -qx /capture/color/image_raw; then
+      ready=1
+      break
+    fi
+    sleep 0.5
+  done
+  if [[ "$ready" -ne 1 ]]; then
+    echo "error: frame_capture did not advertise /capture/color/image_raw within 20 s" >&2
+    exit 1
+  fi
+fi
+
 if [[ -n "$DURATION" ]]; then
   set +e
   timeout --kill-after=5s --signal=TERM "${DURATION}s" "${CMD[@]}"
@@ -143,6 +223,13 @@ if [[ -n "$DURATION" ]]; then
   if [[ "$rc" -eq 0 || "$rc" -eq 124 ]]; then
     exit 0
   fi
+  exit "$rc"
+elif [[ ${#CAPTURE_CMD[@]} -gt 0 ]]; then
+  # Not exec: the EXIT trap must stop the capture node when recording ends.
+  set +e
+  "${CMD[@]}"
+  rc=$?
+  set -e
   exit "$rc"
 else
   exec "${CMD[@]}"
