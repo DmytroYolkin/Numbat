@@ -13,6 +13,7 @@ import shutil
 import socket
 import ssl
 import subprocess
+import tempfile
 import threading
 import time
 from typing import Callable
@@ -69,13 +70,28 @@ def ensure_self_signed_cert(cert_dir: Path, extra_ips: list[str] | None = None) 
         raise TunnelError("openssl CLI not found; cannot generate self-signed TLS certificate")
     ips = ["127.0.0.1"] + [ip for ip in (extra_ips or []) if ip and ip != "127.0.0.1"]
     san = ",".join(["DNS:localhost"] + [f"IP:{ip}" for ip in ips])
-    cmd = [
-        openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-        "-keyout", str(key_path), "-out", str(cert_path),
-        "-days", "365", "-subj", "/CN=numbat-control",
-        "-addext", f"subjectAltName={san}",
-    ]
-    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    cnf_text = (
+        "[req]\n"
+        "prompt = no\n"
+        "distinguished_name = dn\n"
+        "x509_extensions = v3_req\n"
+        "[dn]\n"
+        "CN = numbat-control\n"
+        "[v3_req]\n"
+        f"subjectAltName = {san}\n"
+    )
+    with tempfile.NamedTemporaryFile("w", suffix=".cnf", delete=False, encoding="utf-8") as tmp:
+        tmp.write(cnf_text)
+        cnf_path = Path(tmp.name)
+    try:
+        cmd = [
+            openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+            "-keyout", str(key_path), "-out", str(cert_path),
+            "-days", "365", "-config", str(cnf_path),
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    finally:
+        cnf_path.unlink(missing_ok=True)
     if res.returncode != 0:
         raise TunnelError(f"openssl failed: {res.stderr.strip() or res.stdout.strip()}")
     return cert_path, key_path

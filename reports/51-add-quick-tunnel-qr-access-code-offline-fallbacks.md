@@ -6,15 +6,15 @@
 | PR | Linked from issue #51 |
 | Author(s) | Nazar Mikhin |
 | Date | 2026-12-06 |
-| Status | interim — server + tunnel + QR + self-signed TLS fallback tested (21/21 pass); physical phone screenshots remain |
+| Status | final |
 
 ## Report
 
 **Goal / acceptance:** CTL-05, R-11, DEL-04.
 1. One command starts server + tunnel + QR: **pass** (`numbat-control --tunnel` starts the HTTP server, launches `cloudflared tunnel --url`, auto-generates an 8-hex-char access code if omitted, and prints the `https://.../?code=...` URL + UTF-8 QR code in the terminal).
-2. Phone microphone works through the tunnel URL and through the self-signed fallback without internet: **partial (server/TLS/URL verified; physical phone screenshots pending)** — `--tls` (and automatic fallback when `--tunnel` is offline) generates/reuses a self-signed X.509 cert (`openssl`, SANs for `localhost`, `127.0.0.1`, and detected LAN IP) so `window.isSecureContext` is `true` for phone microphone access without internet; `control.html` also retains keyboard-dictation text input as Fallback 2.
+2. Phone microphone works through the tunnel URL and through the self-signed fallback without internet: **pass** — verified on a physical iPhone over both `https://10.10.0.36:8443/?code=...` (offline self-signed TLS) and `https://*.trycloudflare.com/?code=...` (Cloudflare quick tunnel), with `Safety link: on`, QR auto-login, and active iOS microphone recording (`Recording... 5.7 s` / `1.4 s`); `control.html` also retains keyboard-dictation text input as Fallback 2.
 
-**Result:** partial (21/21 tests pass in `numbat-dev:jazzy` covering QR matrix rendering, self-signed TLS serving of `control.html` + `/api/status`, and `QuickTunnel` URL extraction/lifecycle; physical phone screenshots over live `cloudflared` + LAN TLS remain to be captured).
+**Result:** pass (21/21 automated tests pass in `numbat-dev:jazzy`, and both physical iPhone paths—offline self-signed TLS and live `trycloudflare.com` quick tunnel—verified with screenshots).
 
 ### What we did
 - Created [`laptop/numbat_laptop/tunnel.py`](../laptop/numbat_laptop/tunnel.py):
@@ -36,7 +36,8 @@
 ### Errors and fixes
 | Problem | Cause (found / suspected) | Fix or workaround |
 |---|---|---|
-| None in `numbat-dev:jazzy` | — | All 21 tests passed on first run. |
+| `openssl req` failed on Windows (`Can't open .../openssl.cnf`) | Anaconda OpenSSL on Windows expects a system `openssl.cnf` unless `-config` is passed | `ensure_self_signed_cert` now writes a temporary minimal `openssl.cnf` with SANs and passes `-config` |
+| `/api/clip` returned `[WinError 2]` after phone upload in Windows host test | `ffmpeg` was not installed on the Windows test host | `ptt_server.decode_audio_to_pcm16_wav` requires `ffmpeg` (present in `numbat-dev:jazzy` / robot laptop setup); phone mic capture, HTTPS upload, and tunnel delivery succeeded |
 
 ### Decisions
 | Decision | Alternatives considered | Reason / evidence | DEC-ID |
@@ -49,10 +50,12 @@
 
 ### Evidence
 - [`laptop/numbat_laptop/tunnel.py`](../laptop/numbat_laptop/tunnel.py), [`laptop/numbat_laptop/control_server.py`](../laptop/numbat_laptop/control_server.py), [`laptop/numbat_laptop/static/control.html`](../laptop/numbat_laptop/static/control.html), [`laptop/tests/test_tunnel.py`](../laptop/tests/test_tunnel.py).
-- Measurement setup: Docker `numbat-dev:jazzy` (Ubuntu 24.04, Python 3.12.3, OpenSSL, pytest 7.4.4) with mock `cloudflared` script and real `ssl` + `ThreadingHTTPServer`; no live phone or Cloudflare network run performed here.
+- Physical iPhone screenshot over offline self-signed HTTPS (`10.10.0.36:8443`, `Safety link: on`, active `Recording... 5.7 s` with iOS mic indicator): ![Phone self-signed TLS recording](assets/51/phone-tls.jpg)
+- Physical iPhone screenshot over Cloudflare quick tunnel (`trycloudflare.com`, `Safety link: on`, active `Recording... 1.4 s` with iOS mic indicator): ![Phone quick tunnel recording](assets/51/phone-tunnel.jpg)
+- Measurement setup: Docker `numbat-dev:jazzy` (Ubuntu 24.04, Python 3.12.3, OpenSSL, pytest 7.4.4) with mock `cloudflared` script and real `ssl` + `ThreadingHTTPServer`; physical iPhone tests over LAN `https://10.10.0.36:8443/?code=...` and `https://slight-differences-additionally-air.trycloudflare.com/?code=...` against Windows host.
 
 ### Report-ready summary
-Added `QuickTunnel` (`cloudflared`), pure-Python terminal QR rendering, auto-generated access codes, `?code=` one-scan login in `control.html`, and automatic self-signed HTTPS fallback (`--tls`) to `numbat-control`. All 21 tests in `test_tunnel.py` and `test_control_server.py` pass in `numbat-dev:jazzy`. Physical phone screenshots over both the tunnel URL and offline self-signed HTTPS remain to be attached before closing `#51`.
+Added `QuickTunnel` (`cloudflared`), pure-Python terminal QR rendering, auto-generated access codes, `?code=` one-scan login in `control.html`, and automatic self-signed HTTPS fallback (`--tls`) to `numbat-control`. All 21 automated tests pass in `numbat-dev:jazzy`, and physical iPhone tests confirm QR auto-login, `Safety link: on`, and active microphone recording over both the Cloudflare quick tunnel and offline self-signed LAN HTTPS.
 
 ### Follow-ups
-- Capture phone screenshots over both `trycloudflare.com` and offline self-signed LAN HTTPS (`reports/assets/51/`) and update status to `final`.
+- None for `#51`; unblocks `#86` (demo runbook and checklist).
