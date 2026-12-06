@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import hmac
 import json
+import secrets
 import sys
 import threading
 import time
@@ -409,7 +410,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-whisper", action="store_true", help="buttons/text only (no speech model loaded)")
     ap.add_argument("--ack-timeout-s", type=float, default=3.0)
     ap.add_argument("--timing-log", type=Path, default=None)
+    ap.add_argument("--tunnel", action="store_true", help="start Cloudflare quick tunnel + QR (falls back to --tls if offline)")
+    ap.add_argument("--tls", action="store_true", help="serve HTTPS with a cached self-signed cert (offline fallback)")
+    ap.add_argument("--no-tunnel-fallback", action="store_true", help="fail instead of falling back to --tls if --tunnel fails")
+    ap.add_argument("--tunnel-timeout-s", type=float, default=15.0)
+    ap.add_argument("--cert-dir", type=Path, default=Path.home() / ".cache" / "numbat" / "tls")
+    ap.add_argument("--no-qr", action="store_true", help="do not print terminal QR code")
     a = ap.parse_args(argv)
+
+    from numbat_laptop.tunnel import (
+        QuickTunnel, TunnelError, detect_lan_ip, ensure_self_signed_cert, render_qr_terminal, wrap_server_tls,
+    )
+
+    access_code = a.access_code
+    if (a.tunnel or a.tls) and not access_code:
+        access_code = secrets.token_hex(4)
 
     model, compute_type, max_clip_s, _rate = speech_model_from_config(a.config_dir)
     model = a.model or model
@@ -419,18 +434,56 @@ def main(argv: list[str] | None = None) -> int:
         transcriber = make_faster_whisper_transcriber(model, compute_type)
     log = lambda m: print(f"[control] {m}", file=sys.stderr, flush=True)  # noqa: E731
     bridge = RosbridgeClient(a.rosbridge, log=log)
-    server = ControlServer(bridge, CommandParser(a.config_dir), transcriber, access_code=a.access_code,
+    server = ControlServer(bridge, CommandParser(a.config_dir), transcriber, access_code=access_code,
                            max_clip_s=max_clip_s, ack_timeout_s=a.ack_timeout_s, timing_log=a.timing_log, log=log)
     bridge.start()
-    if not a.access_code:
+    if not access_code:
         log("WARNING: no --access-code; anyone who reaches this port can command the robot")
-    httpd = create_http_server(server, a.host, a.port)
-    log(f"listening on http://{a.host}:{a.port} (speech: {'off' if transcriber is None else model}); rosbridge {a.rosbridge}")
+
+    use_tls = a.tls
+    bind_host = "0.0.0.0" if (use_tls and a.host == "127.0.0.1") else a.host
+    httpd = create_http_server(server, bind_host, a.port)
+    tunnel: QuickTunnel | None = None
+    public_url = f"http://{bind_host}:{httpd.server_port}"
+
+    if a.tunnel:
+        tunnel = QuickTunnel(f"http://127.0.0.1:{httpd.server_port}", log=log)
+        try:
+            public_url = tunnel.start(timeout_s=a.tunnel_timeout_s)
+        except TunnelError as exc:
+            tunnel = None
+            if a.no_tunnel_fallback:
+                httpd.server_close()
+                bridge.close()
+                log(f"tunnel failed: {exc}")
+                return 1
+            log(f"tunnel unavailable ({exc}); falling back to offline self-signed HTTPS (--tls)")
+            use_tls = True
+
+    if use_tls:
+        if bind_host == "127.0.0.1":
+            httpd.server_close()
+            bind_host = "0.0.0.0"
+            httpd = create_http_server(server, bind_host, a.port)
+        lan_ip = detect_lan_ip()
+        cert_path, key_path = ensure_self_signed_cert(a.cert_dir, extra_ips=[lan_ip])
+        wrap_server_tls(httpd, cert_path, key_path)
+        public_url = f"https://{lan_ip}:{httpd.server_port}"
+
+    full_url = f"{public_url}/?code={access_code}" if access_code and (a.tunnel or use_tls) else public_url
+    log(f"listening on {public_url} (speech: {'off' if transcriber is None else model}); rosbridge {a.rosbridge}")
+    if access_code and (a.tunnel or use_tls):
+        log(f"access code: {access_code}")
+        log(f"phone URL:   {full_url}")
+        if not a.no_qr:
+            print("\n" + render_qr_terminal(full_url) + "\n", file=sys.stderr, flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if tunnel is not None:
+            tunnel.stop()
         httpd.server_close()
         bridge.close()
     return 0
