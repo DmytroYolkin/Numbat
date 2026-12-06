@@ -1,0 +1,117 @@
+header:
+  stamp:
+    sec: 1796439060
+    nanosec: 913372452
+  frame_id: ''
+status:
+- level: "\0"
+  name: numbat/yolo
+  message: ok
+  hardware_id: numbat
+  values:
+  - key: rate_hz
+    value: '0.00'
+  - key: frames
+    value: '0'
+  - key: model
+    value: ''
+  - key: latency_ms_p50
+    value: nan
+  - key: latency_ms_p99
+    value: nan
+  - key: inference_ms_p50
+    value: nan
+  - key: inference_ms_p99
+    value: nan
+  - key: window_s
+    value: '10.00'
+- level: "\0"
+  name: numbat/vla
+  message: ok
+  hardware_id: numbat
+  values:
+  - key: chunk_rate_hz
+    value: '0.00'
+  - key: chunks
+    value: '0'
+  - key: action_rate_hz
+    value: '0.00'
+  - key: inference_ms_p50
+    value: nan
+  - key: inference_ms_p99
+    value: nan
+  - key: image_age_ms_p50
+    value: nan
+  - key: image_age_ms_p99
+    value: nan
+  - key: image_age_over_500ms
+    value: '0'
+  - key: window_s
+    value: '10.00'
+- level: "\x01"
+  name: numbat/control
+  message: control-loop deadline misses
+  hardware_id: numbat
+  values:
+  - key: joint_state_rate_hz
+    value: '19.25'
+  - key: deadline_misses
+    value: '41'
+  - key: nominal_hz
+    value: '20.00'
+  - key: window_s
+    value: '10.00'
+- level: "\0"
+  name: numbat/compute
+  message: ok
+  hardware_id: numbat
+  values:
+  - key: tegrastats_samples
+    value: '30'
+  - key: cpu_pct
+    value: '40.00'
+  - key: gpu_pct
+    value: '91.00'
+  - key: ram_used_mb
+    value: '3432'
+  - key: ram_total_mb
+    value: '7620'
+  - key: temp_max_c
+    value: '52.10'
+  - key: power_w
+    value: '9.44'
+  - key: power_w_p50
+    value: '9.45'
+  - key: power_w_p99
+    value: '9.73'
+  - key: mem_available_mb
+    value: '11305'
+  - key: window_s
+    value: '10.00'
+- level: "\0"
+  name: numbat/task
+  message: ok
+  hardware_id: numbat
+  values:
+  - key: phase_changes
+    value: '2'
+  - key: picks
+    value: '1'
+  - key: failures
+    value: '0'
+  - key: retries
+    value: '0'
+  - key: state
+    value: running
+  - key: phase
+    value: '2'
+  - key: last_event
+    value: 'pick: +1 (boxes [0, 1, 0, 0])'
+  - key: window_s
+    value: '10.00'
+---
+--- node log
+[INFO] [1796439046.211148971] [metrics]: tegrastats: python3 -m numbat_mock.fake_tegrastats --profile load --interval 500
+[INFO] [1796439052.412940442] [metrics]: task event phase: 2 -> 4
+[INFO] [1796439055.060643747] [metrics]: task event phase: 4 -> 2
+[INFO] [1796439055.091143708] [metrics]: task event pick: +1 (boxes [0, 1, 0, 0])

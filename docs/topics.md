@@ -74,7 +74,7 @@ Compatibility rules:
 
 `/cmd_vel` chain: one Collision Monitor protects both drivers of the wheels. The coordinator sends an `AlignStation` goal only while Nav2 is idle, so exactly one node publishes `/cmd_vel_smoothed` at any time. *To be confirmed in #25 / #30.*
 
-`/metrics` uses `DiagnosticArray` (key/value per component) so #69 can add values without changing a message. Keys are listed in #69.
+`/metrics` uses `DiagnosticArray` (key/value per component) so #69 can add values without changing a message. Keys: [numbat_metrics README](../ros2_ws/src/numbat_metrics/README.md).
 
 ## Actions
 
