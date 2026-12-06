@@ -5,8 +5,8 @@
 | Issue | #39 |
 | PR | Linked from issue #39 |
 | Author(s) | Nazar Mikhin |
-| Date | 2026-12-04 |
-| Status | interim — team protocol review and SAM annotation exercise pending |
+| Date | 2026-12-06 |
+| Status | complete — protocol reviewed on PR #101; SAM exercise and physical collection remain for #43 |
 
 ## Report
 
@@ -81,6 +81,5 @@ The 2400-frame capture protocol is proposed but not team-approved. SAM annotatio
 and real specimen registration remain external steps before collection or training.
 
 ### Follow-ups
-- Team reviews/signs the protocol, records reviewers/date and tries SAM-assisted annotation.
-- #12/#13: freeze object/specimen definitions and reconcile the catalog input contract.
-- #43: collect real data, check overlays/coverage and reserve the final test set.
+- Point capture commands directly to `tools/record_frames.sh` once PR #122 merges.
+- #13 / #43: register real specimens, try SAM-assisted annotation, collect data, check overlays/coverage and reserve the final test set.

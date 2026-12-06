@@ -1,8 +1,8 @@
-# Numbat capture protocol v0.2 — proposed, pending team review (#39)
+# Numbat capture protocol v0.2 (#39)
 
-No physical collection or team approval is claimed. This robot-free proposal supports
-PER-01 / DEL-06 and must be checked against the full project context when #2 lands.
-Freeze object specifications through #12, then identify real specimens through #13.
+No physical collection is claimed. This robot-free protocol supports PER-01 / DEL-06;
+object/box specifications are frozen in #12 (#104), and real specimens will be
+identified through #13.
 
 ## Before the session
 
@@ -55,6 +55,10 @@ or markers as a target. Review false-looking objects at the same scale as target
 
 1. Record raw colour and aligned depth (`sensor_msgs/Image`), CameraInfo and calibration
    externally. Keep original stamps; do not restamp recorded frames for dataset creation.
+   Once PR #122 is merged, prefer `tools/record_frames.sh` for rate-limited (<= 1 Hz)
+   colour + depth + `CameraInfo` triple capture and replay with
+   `--remap /capture/...:=/camera/...` (see `docs/lab-runbook.md` §6 and
+   `ros2_ws/src/numbat_capture/README.md`).
 2. Extract with the documented `numbat-dataset extract` command; inspect paired depth,
    dropped-pair count and spacing. Reject blur, invalid alignment, saturation and
    mislabeled specimen/session metadata. Capture again if a condition is underrepresented.
@@ -73,11 +77,17 @@ or markers as a target. Review false-looking objects at the same scale as target
 
 ## Team review gate
 
-Before collection/training, the team must review and record: object/specimen readiness,
+Before collection/training, the team must verify and record: object/specimen readiness,
 floor/demo-room access, feasible light levels, split reservations, calibration evidence,
 SAM/tool availability, overlap definition, annotation workload, test-set protection and
-2400-frame coverage. Record reviewer names/date and requested changes in the #39 report.
-This gate is **pending**; automation has not contacted teammates or asserted approval.
+2400-frame coverage.
+
+- **2026-12-04 (`MaksymChekhun`, PR #101):** Reviewed labeling pipeline, leakage tests,
+  and capture protocol; requested aligning split targets to 3 train / 1 val / 2 test
+  (1500 / 300 / 600, #13 / #44) and clearing the pending gate note. Split targets were
+  aligned in `f41750e` (v0.2).
+- **2026-12-05 (`DmytroYolkin`, Issue #39):** Requested pointing frame capture to
+  `tools/record_frames.sh` once PR #122 is merged.
 
 Sources: [CVAT COCO polygons and attributes](https://docs.cvat.ai/docs/manual/advanced/formats/format-coco/)
 and [YOLO segmentation labels](https://docs.ultralytics.com/datasets/segment).
