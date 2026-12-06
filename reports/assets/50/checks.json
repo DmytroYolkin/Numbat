@@ -1,0 +1,218 @@
+[
+  {
+    "browser": "chromium",
+    "check": "CTL-06 a button for every command",
+    "ok": true,
+    "detail": "['Collect all screwdrivers', 'Collect all erasers', 'Collect all glue sticks', 'Collect all small blocks', 'Sort everything'] + ['Pause', 'Continue', 'Stop']"
+  },
+  {
+    "browser": "chromium",
+    "check": "button 'Collect all screwdrivers' accepted, Running",
+    "ok": true,
+    "detail": "accepted \u201ccollect all screwdriver\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "collect while running \u2192 busy shown",
+    "ok": true,
+    "detail": "busy \u201ccollect all eraser\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "CTL-04 pause by button: Pausing\u2026 shown, Paused only after robot confirmation",
+    "ok": true,
+    "detail": "Paused after 2.83 s (mock confirms after 2.5 s); states seen: ['Paused', 'Pausing\u2026 | Waiting for the robot to confirm it has stopped.']"
+  },
+  {
+    "browser": "chromium",
+    "check": "button Continue \u2192 Running",
+    "ok": true,
+    "detail": "accepted \u201ccontinue\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "button 'Collect all erasers' accepted, Running",
+    "ok": true,
+    "detail": "accepted \u201ccollect all eraser\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "button 'Collect all glue sticks' accepted, Running",
+    "ok": true,
+    "detail": "accepted \u201ccollect all glue stick\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "button 'Collect all small blocks' accepted, Running",
+    "ok": true,
+    "detail": "accepted \u201ccollect all small block\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "TSK-02 task report shown after stop",
+    "ok": true,
+    "detail": "stopped by user collect small block \u00b7 0 min 3 s Objects per box\t Box 1 \u00b7 screwdriver\t0 Box 2 \u00b7 eraser\t0 Box 3 \u00b7 glue stick\t0 Box 4 \u00b7 small block\t0 Unresolved\t0 "
+  },
+  {
+    "browser": "chromium",
+    "check": "button 'Sort everything' accepted",
+    "ok": true,
+    "detail": "accepted \u201csort everything\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "voice 'collect all eraser' \u2192 accepted",
+    "ok": true,
+    "detail": "accepted \u201ccollect all eraser\u201d voice \u00b7 13:16:10 \u00b7 ack 517 ms \u00b7 collect eraser: started task-27"
+  },
+  {
+    "browser": "chromium",
+    "check": "CTL-04 pause by voice: Pausing\u2026 shown, Paused only after robot confirmation",
+    "ok": true,
+    "detail": "Paused after 4.36 s (mock confirms after 2.5 s); states seen: ['Paused', 'Pausing\u2026 | Waiting for the robot to confirm it has stopped.', 'Running']"
+  },
+  {
+    "browser": "chromium",
+    "check": "voice 'continue' \u2192 accepted",
+    "ok": true,
+    "detail": "accepted \u201ccontinue\u201d voice \u00b7 13:16:18 \u00b7 ack 161 ms \u00b7 continuing the same phase"
+  },
+  {
+    "browser": "chromium",
+    "check": "voice 'stop' \u2192 accepted",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d voice \u00b7 13:16:20 \u00b7 ack 170 ms \u00b7 stopping: carry pose, returning home"
+  },
+  {
+    "browser": "chromium",
+    "check": "voice 'sort everything' \u2192 accepted",
+    "ok": true,
+    "detail": "accepted \u201csort everything\u201d voice \u00b7 13:16:25 \u00b7 ack 159 ms \u00b7 sort everything: started task-28"
+  },
+  {
+    "browser": "chromium",
+    "check": "voice 'stop' \u2192 accepted",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d voice \u00b7 13:16:27 \u00b7 ack 160 ms \u00b7 stopping: carry pose, returning home"
+  },
+  {
+    "browser": "chromium",
+    "check": "voice 'don't stop' \u2192 rejected",
+    "ok": true,
+    "detail": "error \u201cdon't stop\u201d voice \u00b7 13:16:32 \u00b7 Unclear command. Use collect all <class>, sort everything, pause, continue/resume, or stop/cancel."
+  },
+  {
+    "browser": "chromium",
+    "check": "text box 'collect all small block' accepted",
+    "ok": true,
+    "detail": "accepted \u201ccollect all small block\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "stop by text \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201ccancel\u201d"
+  },
+  {
+    "browser": "chromium",
+    "check": "question rejected with a message (CTL-03)",
+    "ok": true,
+    "detail": "error \u201cis the robot done?\u201d text \u00b7 13:16:36 \u00b7 Questions are not commands. Say one supported command."
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "CTL-06 a button for every command",
+    "ok": true,
+    "detail": "['Collect all screwdrivers', 'Collect all erasers', 'Collect all glue sticks', 'Collect all small blocks', 'Sort everything'] + ['Pause', 'Continue', 'Stop']"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "button 'Collect all erasers' accepted, Running",
+    "ok": true,
+    "detail": "accepted \u201ccollect all eraser\u201d"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "collect while running \u2192 busy shown",
+    "ok": true,
+    "detail": "busy \u201ccollect all screwdriver\u201d"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "CTL-04 pause by button: Pausing\u2026 shown, Paused only after robot confirmation",
+    "ok": true,
+    "detail": "Paused after 2.83 s (mock confirms after 2.5 s); states seen: ['Paused', 'Pausing\u2026 | Waiting for the robot to confirm it has stopped.']"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "button Continue \u2192 Running",
+    "ok": true,
+    "detail": "accepted \u201ccontinue\u201d"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "TSK-02 task report shown after stop",
+    "ok": true,
+    "detail": "stopped by user collect eraser \u00b7 0 min 15 s Objects per box\t Box 1 \u00b7 screwdriver\t0 Box 2 \u00b7 eraser\t0 Box 3 \u00b7 glue stick\t0 Box 4 \u00b7 small block\t0 Unresolved\t0 Inte"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "button 'Sort everything' accepted",
+    "ok": true,
+    "detail": "accepted \u201csort everything\u201d"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "stop by button \u2192 Stopping \u2192 Idle",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "voice 'collect all screwdriver' \u2192 accepted",
+    "ok": true,
+    "detail": "accepted \u201ccollect all screwdriver\u201d voice \u00b7 13:17:03 \u00b7 ack 169 ms \u00b7 collect screwdriver: started task-32"
+  },
+  {
+    "browser": "chrome-iphone13",
+    "check": "voice 'stop' \u2192 accepted",
+    "ok": true,
+    "detail": "accepted \u201cstop\u201d voice \u00b7 13:17:05 \u00b7 ack 154 ms \u00b7 stopping: carry pose, returning home"
+  }
+]

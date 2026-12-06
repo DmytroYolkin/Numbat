@@ -119,6 +119,8 @@ Control commands without a task ID use the robot's current `task_id`.
 | `GET /api/status` | | `connected`, `status_age_s`, status: phase (+ name), counts per box, battery, last error, paused, state, last command reply |
 | `GET /api/events` | Server-Sent Events | the same status on every change; keep-alive every 10 s |
 | `GET /api/timings` | | last 50 timing records |
+| `GET /api/config` | | classes (name, label, box) for the buttons, `max_clip_s`, speech on/off |
+| `GET /` | (no code needed) | the control page (#50) |
 
 **Errors** come back as `ok: false` with `stage` and `reason`:
 
@@ -127,6 +129,7 @@ Control commands without a task ID use the robot's current `task_id`.
 | 422 | parse rejection |
 | 413 | clip too long |
 | 503 | rosbridge down, or no speech model |
+| 500 | the speech model raised an error (`stage: transcribe`) |
 | 504 | no acknowledgement within `--ack-timeout-s` |
 | 401 | missing or wrong access code |
 
@@ -146,3 +149,22 @@ request (buttons). SPE-02 reads speech → command as `published` and speech →
 - `laptop/tests/test_control_server.py`: fake bridge and fake transcriber.
 - `laptop/tests/test_control_e2e.py`: real `rosbridge_server` + a coordinator stand-in. It runs where
   ROS 2 and numbat_interfaces are sourced (dev container, CI pytest step) and is skipped elsewhere.
+
+## Control page (#50)
+
+`numbat-control` serves the page at `/`: <http://127.0.0.1:8080/> on the laptop, or the tunnel's
+HTTPS URL on phones (#51). It is one file, [`numbat_laptop/static/control.html`](numbat_laptop/static/control.html),
+with no external resources, so it also works offline. It asks once for the access code and keeps it
+in the browser.
+
+| Part | What it does | Requirement |
+|---|---|---|
+| Voice | **Hold to talk**, or tap once to start and once to send. Records with `MediaRecorder` (webm/opus or mp4), stops by itself at `max_clip_s`, posts the clip to `/api/clip` with the end-of-speech time. Needs HTTPS or localhost; otherwise the page says so and the buttons still work | CTL-05, SPE-02 |
+| Commands | One button per class from `config/objects.yaml` ("Collect all erasers" …), **Sort everything**, **Pause**, **Continue**, **Stop**, and a text box (fallback, e.g. phone dictation) | CTL-06 |
+| Status | Live through `/api/events`: state, phase, objects per box (with each box's class), found, unresolved, retries, battery, last error. The link badge turns amber when the status is > 3 s old and red when the robot link is down | §3.1 |
+| Pause | Shows **Pausing…** (with "waiting for the robot") until the robot reports `state: paused` **and** `paused: true`; never Paused from the command ack alone | CTL-04 |
+| Commands sent | Each reply (accepted / busy / rejected / duplicate / error) with the robot's message and the ack time | CTL-02, CTL-03 |
+| Task report | Last `/task_report`: outcome, duration, objects per box, unresolved, interventions, failures by cause | TSK-02 |
+
+Responsive: two columns on a laptop, one on a phone (≥ 48 px touch targets, safe-area insets, dark mode).
+The browser test (Chrome desktop + iPhone 13 emulation) is in `reports/assets/50/`.

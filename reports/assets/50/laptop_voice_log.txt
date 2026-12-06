@@ -1,0 +1,10 @@
+[laptop] rosbridge connected: ws://127.0.0.1:9090
+[laptop] clip 1.32 s, peak 0.989 -> scripted transcript 'collect all eraser'
+[laptop] clip 1.44 s, peak 0.989 -> scripted transcript 'pause'
+[laptop] clip 1.56 s, peak 0.989 -> scripted transcript 'continue'
+[laptop] clip 1.50 s, peak 0.989 -> scripted transcript 'stop'
+[laptop] clip 1.44 s, peak 0.989 -> scripted transcript 'sort everything'
+[laptop] clip 1.44 s, peak 0.989 -> scripted transcript 'stop'
+[laptop] clip 1.44 s, peak 0.989 -> scripted transcript "don't stop"
+[laptop] clip 1.32 s, peak 0.985 -> scripted transcript 'collect all screwdriver'
+[laptop] clip 1.44 s, peak 0.989 -> scripted transcript 'stop'

@@ -1,0 +1,40 @@
+[chromium] PASS CTL-06 a button for every command ['Collect all screwdrivers', 'Collect all erasers', 'Collect all glue sticks', 'Collect all small blocks', 'Sort everything'] + ['Pause', 'Continue', 'Stop']
+[chromium] PASS button 'Collect all screwdrivers' accepted, Running accepted “collect all screwdriver”
+[chromium] PASS collect while running → busy shown busy “collect all eraser”
+[chromium] PASS CTL-04 pause by button: Pausing… shown, Paused only after robot confirmation Paused after 2.83 s (mock confirms after 2.5 s); states seen: ['Paused', 'Pausing… | Waiting for the robot to confirm it has stopped.']
+[chromium] PASS button Continue → Running accepted “continue”
+[chromium] PASS stop by button → Stopping → Idle accepted “stop”
+[chromium] PASS button 'Collect all erasers' accepted, Running accepted “collect all eraser”
+[chromium] PASS stop by button → Stopping → Idle accepted “stop”
+[chromium] PASS button 'Collect all glue sticks' accepted, Running accepted “collect all glue stick”
+[chromium] PASS stop by button → Stopping → Idle accepted “stop”
+[chromium] PASS button 'Collect all small blocks' accepted, Running accepted “collect all small block”
+[chromium] PASS stop by button → Stopping → Idle accepted “stop”
+[chromium] PASS TSK-02 task report shown after stop stopped by user collect small block · 0 min 3 s Objects per box	 Box 1 · screwdriver	0 Box 2 · eraser	0 Box 3 · glue stick	0 Box 4 · small block	0 Unresolved	0 
+[chromium] PASS button 'Sort everything' accepted accepted “sort everything”
+[chromium] PASS stop by button → Stopping → Idle accepted “stop”
+[chromium] PASS voice 'collect all eraser' → accepted accepted “collect all eraser” voice · 13:16:10 · ack 517 ms · collect eraser: started task-27
+[chromium] PASS CTL-04 pause by voice: Pausing… shown, Paused only after robot confirmation Paused after 4.36 s (mock confirms after 2.5 s); states seen: ['Paused', 'Pausing… | Waiting for the robot to confirm it has stopped.', 'Running']
+[chromium] PASS voice 'continue' → accepted accepted “continue” voice · 13:16:18 · ack 161 ms · continuing the same phase
+[chromium] PASS voice 'stop' → accepted accepted “stop” voice · 13:16:20 · ack 170 ms · stopping: carry pose, returning home
+[chromium] PASS voice 'sort everything' → accepted accepted “sort everything” voice · 13:16:25 · ack 159 ms · sort everything: started task-28
+[chromium] PASS voice 'stop' → accepted accepted “stop” voice · 13:16:27 · ack 160 ms · stopping: carry pose, returning home
+[chromium] PASS voice 'don't stop' → rejected error “don't stop” voice · 13:16:32 · Unclear command. Use collect all <class>, sort everything, pause, continue/resume, or stop/cancel.
+[chromium] PASS text box 'collect all small block' accepted accepted “collect all small block”
+[chromium] PASS stop by text → Stopping → Idle accepted “cancel”
+[chromium] PASS question rejected with a message (CTL-03) error “is the robot done?” text · 13:16:36 · Questions are not commands. Say one supported command.
+[chromium] recording: reports/assets/50/recording_chromium.mp4 (265 frames)
+[chrome-iphone13] PASS CTL-06 a button for every command ['Collect all screwdrivers', 'Collect all erasers', 'Collect all glue sticks', 'Collect all small blocks', 'Sort everything'] + ['Pause', 'Continue', 'Stop']
+[chrome-iphone13] PASS button 'Collect all erasers' accepted, Running accepted “collect all eraser”
+[chrome-iphone13] PASS collect while running → busy shown busy “collect all screwdriver”
+[chrome-iphone13] PASS CTL-04 pause by button: Pausing… shown, Paused only after robot confirmation Paused after 2.83 s (mock confirms after 2.5 s); states seen: ['Paused', 'Pausing… | Waiting for the robot to confirm it has stopped.']
+[chrome-iphone13] PASS button Continue → Running accepted “continue”
+[chrome-iphone13] PASS stop by button → Stopping → Idle accepted “stop”
+[chrome-iphone13] PASS TSK-02 task report shown after stop stopped by user collect eraser · 0 min 15 s Objects per box	 Box 1 · screwdriver	0 Box 2 · eraser	0 Box 3 · glue stick	0 Box 4 · small block	0 Unresolved	0 Inte
+[chrome-iphone13] PASS button 'Sort everything' accepted accepted “sort everything”
+[chrome-iphone13] PASS stop by button → Stopping → Idle accepted “stop”
+[chrome-iphone13] PASS voice 'collect all screwdriver' → accepted accepted “collect all screwdriver” voice · 13:17:03 · ack 169 ms · collect screwdriver: started task-32
+[chrome-iphone13] PASS voice 'stop' → accepted accepted “stop” voice · 13:17:05 · ack 154 ms · stopping: carry pose, returning home
+[chrome-iphone13] recording: reports/assets/50/recording_chrome-iphone13.mp4 (118 frames)
+
+36/36 checks passed
