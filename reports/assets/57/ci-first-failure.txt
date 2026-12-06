@@ -1,0 +1,120 @@
+ros (colcon build + test)	colcon test	﻿2026-12-04T13:04:55.4623759Z ##[group]Run docker run --rm $WS_MOUNTS numbat-dev:jazzy bash -c "colcon test && colcon test-result --verbose"
+ros (colcon build + test)	colcon test	2026-12-04T13:04:55.4624581Z [36;1mdocker run --rm $WS_MOUNTS numbat-dev:jazzy bash -c "colcon test && colcon test-result --verbose"[0m
+ros (colcon build + test)	colcon test	2026-12-04T13:04:55.4668332Z shell: /usr/bin/bash -e {0}
+ros (colcon build + test)	colcon test	2026-12-04T13:04:55.4668602Z env:
+ros (colcon build + test)	colcon test	2026-12-04T13:04:55.4669530Z   WS_MOUNTS: -v /home/runner/work/Numbat/Numbat/numbat:/group/ws/src/numbat -v /home/runner/work/Numbat/Numbat/ws/build:/group/ws/build -v /home/runner/work/Numbat/Numbat/ws/install:/group/ws/install -v /home/runner/work/Numbat/Numbat/ws/log:/group/ws/log
+ros (colcon build + test)	colcon test	2026-12-04T13:04:55.4670543Z ##[endgroup]
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.5851267Z Starting >>> numbat_interfaces
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6339075Z UpdateCTestConfiguration  from :/group/ws/build/numbat_interfaces/CTestConfiguration.ini
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6342232Z Parse Config file:/group/ws/build/numbat_interfaces/CTestConfiguration.ini
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6344485Z    Site: 377e1809c830
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6345147Z    Build name: (empty)
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6345707Z  Add coverage exclude regular expressions.
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6347582Z Create new tag: 20261204-1304 - Experimental
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6348499Z UpdateCTestConfiguration  from :/group/ws/build/numbat_interfaces/CTestConfiguration.ini
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6353966Z Parse Config file:/group/ws/build/numbat_interfaces/CTestConfiguration.ini
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6355469Z Test project /group/ws/build/numbat_interfaces
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6356525Z Constructing a list of tests
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6364421Z Done constructing a list of tests
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6379438Z Updating test list for fixtures
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6387846Z Added 0 tests to meet fixture requirements
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6390743Z Checking test dependency graph...
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6391609Z Checking test dependency graph end
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6392203Z test 1
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6396094Z     Start 1: test_python_types
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6400583Z
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6409981Z 1: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml" "--package-name" "numbat_interfaces" "--output-file" "/group/ws/build/numbat_interfaces/ament_cmake_pytest/test_python_types.txt" "--env" "NUMBAT_INTERFACES_INCLUDE=/group/ws/install/numbat_interfaces/include/numbat_interfaces/numbat_interfaces" "--command" "/usr/bin/python3" "-u" "-m" "pytest" "/group/ws/src/numbat/ros2_ws/src/numbat_interfaces/test/test_python_types.py" "-o" "cache_dir=/group/ws/build/numbat_interfaces/ament_cmake_pytest/test_python_types/.cache" "--junit-xml=/group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml" "--junit-prefix=numbat_interfaces"
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6420134Z 1: Working Directory: /group/ws/build/numbat_interfaces
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.6420935Z 1: Test timeout computed to be: 60
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.7069148Z 1: -- run_test.py: extra environment variables:
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.7082166Z 1:  - NUMBAT_INTERFACES_INCLUDE=/group/ws/install/numbat_interfaces/include/numbat_interfaces/numbat_interfaces
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.7083734Z 1: -- run_test.py: invoking following command in '/group/ws/build/numbat_interfaces':
+ros (colcon build + test)	colcon test	2026-12-04T13:04:56.7086137Z 1:  - /usr/bin/python3 -u -m pytest /group/ws/src/numbat/ros2_ws/src/numbat_interfaces/test/test_python_types.py -o cache_dir=/group/ws/build/numbat_interfaces/ament_cmake_pytest/test_python_types/.cache --junit-xml=/group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml --junit-prefix=numbat_interfaces
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.0670266Z 1: ============================= test session starts ==============================
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.0678091Z 1: platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.0713590Z 1: cachedir: build/numbat_interfaces/ament_cmake_pytest/test_python_types/.cache
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.0719289Z 1: rootdir: /group/ws
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.0725389Z 1: plugins: ament-lint-0.17.5, ament-copyright-0.17.5, ament-pep257-0.17.5, ament-xmllint-0.17.5, launch-testing-3.4.13, ament-flake8-0.17.5, launch-testing-ros-0.26.13, typeguard-4.1.5, colcon-core-0.21.3
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.1068512Z 1: collected 7 items
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.1077672Z 1:
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.1176192Z 1: ../../src/numbat/ros2_ws/src/numbat_interfaces/test/test_python_types.py . [ 14%]
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.3400723Z 1: ......                                                                   [100%]
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.3413489Z 1:
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.3414613Z 1: - generated xml file: /group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml -
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.3415913Z 1: ============================== 7 passed in 0.27s ===============================
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4136978Z 1: -- run_test.py: return code 0
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4140496Z 1: -- run_test.py: verify result file '/group/ws/build/numbat_interfaces/test_results/numbat_interfaces/test_python_types.xunit.xml'
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4282667Z 1/1 Test #1: test_python_types ................   Passed    0.79 sec
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4284092Z
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4284827Z 100% tests passed, 0 tests failed out of 1
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4285421Z
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4285782Z Label Time Summary:
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4286481Z pytest    =   0.79 sec*proc (1 test)
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4287052Z
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4287415Z Total Test time (real) =   0.79 sec
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4300439Z Finished <<< numbat_interfaces [0.85s]
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4305114Z Starting >>> numbat_arm_driver
+ros (colcon build + test)	colcon test	2026-12-04T13:04:57.4354844Z Starting >>> numbat_mock
+ros (colcon build + test)	colcon test	2026-12-04T13:04:58.8809235Z ============================= test session starts ==============================
+ros (colcon build + test)	colcon test	2026-12-04T13:04:58.8814344Z platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0
+ros (colcon build + test)	colcon test	2026-12-04T13:04:58.8815552Z cachedir: /group/ws/build/numbat_arm_driver/.pytest_cache
+ros (colcon build + test)	colcon test	2026-12-04T13:04:58.8817783Z rootdir: /group/ws/src/numbat/ros2_ws/src/numbat_arm_driver
+ros (colcon build + test)	colcon test	2026-12-04T13:04:58.8820685Z plugins: ament-lint-0.17.5, ament-copyright-0.17.5, ament-pep257-0.17.5, ament-xmllint-0.17.5, launch-testing-3.4.13, ament-flake8-0.17.5, launch-testing-ros-0.26.13, typeguard-4.1.5, colcon-core-0.21.3
+ros (colcon build + test)	colcon test	2026-12-04T13:04:58.8823247Z collected 27 items
+ros (colcon build + test)	colcon test	2026-12-04T13:04:58.8823796Z
+ros (colcon build + test)	colcon test	2026-12-04T13:04:59.1788801Z test/test_core.py .......................                                [ 85%]
+ros (colcon build + test)	colcon test	2026-12-04T13:04:59.7534458Z ============================= test session starts ==============================
+ros (colcon build + test)	colcon test	2026-12-04T13:04:59.7555577Z platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0
+ros (colcon build + test)	colcon test	2026-12-04T13:04:59.7556666Z cachedir: /group/ws/build/numbat_mock/.pytest_cache
+ros (colcon build + test)	colcon test	2026-12-04T13:04:59.7563241Z rootdir: /group/ws/src/numbat/ros2_ws/src/numbat_mock
+ros (colcon build + test)	colcon test	2026-12-04T13:04:59.7594805Z plugins: ament-lint-0.17.5, ament-copyright-0.17.5, ament-pep257-0.17.5, ament-xmllint-0.17.5, launch-testing-3.4.13, ament-flake8-0.17.5, launch-testing-ros-0.26.13, typeguard-4.1.5, colcon-core-0.21.3
+ros (colcon build + test)	colcon test	2026-12-04T13:04:59.7596698Z collected 26 items
+ros (colcon build + test)	colcon test	2026-12-04T13:04:59.7597318Z
+ros (colcon build + test)	colcon test	2026-12-04T13:05:00.8389260Z test/test_node.py ....                                                   [100%]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:00.8397029Z
+ros (colcon build + test)	colcon test	2026-12-04T13:05:00.8414923Z ------- generated xml file: /group/ws/build/numbat_arm_driver/pytest.xml -------
+ros (colcon build + test)	colcon test	2026-12-04T13:05:00.8415792Z ============================== 27 passed in 2.65s ==============================
+ros (colcon build + test)	colcon test	2026-12-04T13:05:01.4795083Z Finished <<< numbat_arm_driver [4.05s]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:01.4802595Z Starting >>> numbat_recording
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.7224895Z ============================= test session starts ==============================
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.7227431Z platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.7229134Z cachedir: /group/ws/build/numbat_recording/.pytest_cache
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.7230738Z rootdir: /group/ws/src/numbat/ros2_ws/src/numbat_recording
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.7232810Z plugins: ament-lint-0.17.5, ament-copyright-0.17.5, ament-pep257-0.17.5, ament-xmllint-0.17.5, launch-testing-3.4.13, ament-flake8-0.17.5, launch-testing-ros-0.26.13, typeguard-4.1.5, colcon-core-0.21.3
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.7235112Z collected 14 items
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.7235613Z
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8429768Z test/test_node.py E.                                                     [ 14%]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8786174Z test/test_session.py ............                                        [100%]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8787377Z
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8788050Z ==================================== ERRORS ====================================
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8789263Z _____ ERROR at setup of test_guarded_gamepad_dispatch_and_episode_controls _____
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8790072Z test/test_node.py:36: in recorder
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8790966Z     node = RecordingArm(parameter_overrides=[Parameter("recording_root", value=str(tmp_path / "raw")),
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8791955Z numbat_recording/node.py:28: in __init__
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8806634Z     super().__init__(**kwargs)
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8807899Z /group/ws/build/numbat_arm_driver/numbat_arm_driver/node.py:64: in __init__
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8808968Z     from numbat_config import load_file
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8809677Z E   ModuleNotFoundError: No module named 'numbat_config'
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8810557Z ------- generated xml file: /group/ws/build/numbat_recording/pytest.xml --------
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8811428Z =========================== short test summary info ============================
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8812497Z ERROR test/test_node.py::test_guarded_gamepad_dispatch_and_episode_controls
+ros (colcon build + test)	colcon test	2026-12-04T13:05:03.8826445Z ========================= 13 passed, 1 error in 0.60s ==========================
+ros (colcon build + test)	colcon test	2026-12-04T13:05:04.0640990Z Finished <<< numbat_recording [2.58s]	[ with test failures ]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:08.3292603Z test/test_mock_launch.py .                                               [  3%]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.2044672Z test/test_nodes.py .................                                     [ 69%]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.2174904Z test/test_scenarios.py ........                                          [100%]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.2183212Z
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.2183764Z ---------- generated xml file: /group/ws/build/numbat_mock/pytest.xml ----------
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.2184745Z ============================= 26 passed in 21.70s ==============================
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.4328595Z Finished <<< numbat_mock [23.0s]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.4405235Z
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.4406145Z Summary: 4 packages finished [24.0s]
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.4407190Z   1 package had test failures: numbat_recording
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.6954356Z build/numbat_recording/pytest.xml: 14 tests, 1 error, 0 failures, 0 skipped
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.6955613Z - numbat_recording.test.test_node test_guarded_gamepad_dispatch_and_episode_controls
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.6956643Z   <<< error message
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.6957361Z     failed on setup with "ModuleNotFoundError: No module named 'numbat_config'"
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.6958133Z   >>>
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.6958428Z
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.6958765Z Summary: 75 tests, 1 error, 0 failures, 0 skipped
+ros (colcon build + test)	colcon test	2026-12-04T13:05:20.8475045Z ##[error]Process completed with exit code 1.
