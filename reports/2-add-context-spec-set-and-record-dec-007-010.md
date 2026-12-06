@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Issue | #2 |
-| PR | TBD |
+| PR | #110 |
 | Author(s) | Maksym |
 | Date | 2026-12-04 |
 | Status | final |
@@ -57,3 +57,9 @@ Added the four-document `context/` specification set (`01-numbat-context.md` v1.
 
 ### Follow-ups
 - Record `DEC-011` in `context/04` once PR `#104` (`#12`) is approved and merged.
+
+## Interim — Sync with `main` (2026-12-06)
+- Rebased `2-context-spec-set` onto `main` (`8dcc02a`) and updated `context/01-numbat-context.md` to `v1.4` and `context/04-decisions-and-reporting.md` to `v1.2`.
+- Recorded **`DEC-011`–`DEC-017`** from merged PRs `#94`, `#104`, `#106`, `#113`–`#127`, including the **`SAF-03` return-home exception (`DEC-013`)**: contact-loss pause (> 3.0 s without `/control_heartbeat`) triggers only while `running`, not during return home after `Stop` (manual `Pause` still works while stopping).
+- Updated [`tools/tests/test_context_specs.py`](../tools/tests/test_context_specs.py) to check `v1.4` / `v1.2`, `DEC-001`–`DEC-017`, and the `SAF-03` refinement.
+- Re-verified in `numbat-dev:jazzy`: `docker compose run --rm pytest` passed **340/340** across 7 packages (`config` 45, `bench` 28, `laptop` 121, `perception` 18, `perception/detection_eval` 17, `vla/policy` 8, `tools` 103; exit 0).

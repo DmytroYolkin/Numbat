@@ -1,6 +1,6 @@
 # 01 — Numbat Project Context
 
-**Version:** `v1.3` · **Status:** active · **Authors:** Dmytro, Nazar, Maksym
+**Version:** `v1.4` · **Status:** active · **Authors:** Dmytro, Nazar, Maksym
 
 ## §1 Overview
 
@@ -155,7 +155,7 @@ All acceptance pass marks are consolidated in `§13`.
 ### §11.2 Safety (`SAF-01`–`SAF-04`)
 - Base speed ≤ `0.3 m/s` (`SAF-01`); Collision Monitor stops before contact (`NAV-10`).
 - Physical robot power switch = hardware E-stop (`SAF-02`).
-- Control-page silence > `3.0 s` pauses robot (`SAF-03`).
+- Control-page silence > `3.0 s` pauses robot while `running` (does not pause during return home after `Stop`; operator `Pause` still works while stopping, `SAF-03`, `DEC-013`).
 - Base locked while arm moves; arm in carry pose while driving (`SAF-04`).
 - VLA joint-limit, workspace-box, and `≤ 500 ms` image-age guards (`VLA-04`–`VLA-06`).
 
@@ -235,13 +235,14 @@ All acceptance pass marks are consolidated in `§13`.
 | **SYS-03** | System | VLA runs in isolated pinned environment separate from ROS 2 workspace |
 | **SAF-01** | Safety | Base linear speed capped at 0.3 m/s (inside 0.4 m/s lab safety layer) |
 | **SAF-02** | Safety | Dedicated E-stop person at physical power switch for every powered run |
-| **SAF-03** | Safety | Loss of `/control_heartbeat` for > 3.0 s pauses robot automatically |
+| **SAF-03** | Safety | Loss of `/control_heartbeat` for > 3.0 s pauses robot automatically while `running` (does not pause during return home after `Stop`; operator `Pause` still works while stopping; `DEC-013`) |
 | **SAF-04** | Safety | Base locked (`/interlock/base_stopped`) while arm moves; arm in carry pose while driving |
 | **TSK-01** | Whole Task | Whole-task success ≥ 7/10 full runs (3/class + optional 2 small blocks, all sorted + home) |
 | **TSK-02** | Whole Task | Control page displays `/task_report` (objects per box, failures, duration) after every run |
 
 ## Changelog
 
+- **v1.4** — Refined `SAF-03` (contact-loss pause applies while `running` only, not during return home after `Stop`; `DEC-013`) and aligned context notes with `DEC-011`–`DEC-017`.
 - **v1.3** — Added master requirements register (`§13`), early checks (`§12.1`), risk register (`§12.2`), and aligned config/interface cross-references (`#2`).
 - **v1.2** — Added 4th optional `small_block` class (`box_4`), lab safety layer values (`0.4 m/s`), and `EC-01..10` table.
 - **v1.1** — Switched robot ROS 2 target to Jazzy container (`DEC-001`) and isolated VLA environment (`SYS-03`).

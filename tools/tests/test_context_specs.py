@@ -8,10 +8,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTEXT_DIR = REPO_ROOT / "context"
 
 CONTEXT_FILES = (
-    ("01-numbat-context.md", "v1.3"),
+    ("01-numbat-context.md", "v1.4"),
     ("02-service-specs.md", "v1.0"),
     ("03-methods.md", "v1.0"),
-    ("04-decisions-and-reporting.md", "v1.1"),
+    ("04-decisions-and-reporting.md", "v1.2"),
 )
 
 REQUIRED_IDS = (
@@ -27,7 +27,7 @@ REQUIRED_IDS = (
     + [f"R-{i:02d}" for i in range(1, 12)]
     + [f"G-{i:02d}" for i in range(1, 16)]
     + [f"DEL-{i:02d}" for i in range(1, 11)]
-    + [f"DEC-{i:03d}" for i in range(1, 11)]
+    + [f"DEC-{i:03d}" for i in range(1, 18)]
 )
 
 
@@ -47,8 +47,16 @@ def test_every_required_id_resolves_to_table_row():
     assert not missing, f"IDs missing from context/ definition tables: {missing}"
 
 
-def test_dec_007_to_010_have_status_and_affected_ids():
+def test_dec_007_to_017_have_status_and_affected_ids():
     dec_text = (CONTEXT_DIR / "04-decisions-and-reporting.md").read_text(encoding="utf-8")
-    for dec_id in ("DEC-007", "DEC-008", "DEC-009", "DEC-010"):
+    for num in range(7, 18):
+        dec_id = f"DEC-{num:03d}"
         match = re.search(rf"^\|\s*\*\*{dec_id}\*\*\s*\|[^|]+\|\s*accepted\s*\|.+\|\s*`[^`]+`", dec_text, flags=re.MULTILINE)
         assert match is not None, f"{dec_id} missing accepted status or affected IDs"
+
+
+def test_saf03_documents_return_home_exception():
+    ctx_text = (CONTEXT_DIR / "01-numbat-context.md").read_text(encoding="utf-8")
+    saf03_line = next((line for line in ctx_text.splitlines() if "**SAF-03**" in line), "")
+    assert "return home" in saf03_line.lower() and "stop" in saf03_line.lower()
+    assert "DEC-013" in saf03_line
