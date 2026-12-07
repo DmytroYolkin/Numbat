@@ -1,15 +1,15 @@
 # Object classes and box mapping — single source of truth (DEC-010).
 # Source: context/01 §2 (objects), §4.1 (scope), §8.3 (instructions).
-# Status: spec v1, frozen by #12 (DEC-012).
+# Status: spec v2, updated from v1 (DEC-012) to purchased specimens by #13 (proposed DEC-019).
 # Units are in the key names. "TBD" = not decided or measured yet; never guess a value.
 # Class names are the strings used in messages, YOLO labels and parser output; colour is never a sorting key.
 schema_version: 1
-spec_version: 1              # frozen as v1 by #12
+spec_version: 2              # updated from v1 (#12) to match purchased specimens (#13, proposed DEC-019)
 
 scene:
   max_objects_per_run: 12      # §4.1 "up to ≈ 12 objects per run"
   max_overlap_pct: 25          # §4.1 objects lying separately, overlap ≤ 25 %
-  min_specimens_per_class: 6   # §2 ≥ 6 specimens per class, different brands and colours
+  min_specimens_per_class: 2   # §2 / #13 actual purchased specimens per required class (2–3); 11 total across 4 classes
 
 classes:
   - id: 0
@@ -19,14 +19,14 @@ classes:
     optional: false
     max_weight_g: 70
     size_mm:
-      length: {min: 70, max: 120}
-      handle_width: {min: 25, max: 35}
-      handle_accessible_length: {min: 30}
+      length: {min: 152, max: 196}                 # small: 77+75=152 mm; big: 97+99=196 mm
+      handle_width: {min: 13, max: 30}             # small: 13–21 mm; big: 18–30 mm
+      handle_accessible_length: {min: 77}
     grasp_part: handle, not the shaft
     pick_instruction: pick up the screwdriver
     place_instruction: put the screwdriver in box 1
     synonyms: [screwdriver, screwdrivers, screw driver, screw drivers]
-    notes: Handle depth gives the map position.
+    notes: Two orange/black/silver screwdrivers (152 mm and 196 mm total); EC-02 checks small handle width (13–21 mm) & EC-05 checks diagonal drop into 195×142 mm box.
 
   - id: 1
     name: eraser
@@ -35,14 +35,14 @@ classes:
     optional: false
     max_weight_g: 70
     size_mm:
-      length: {min: 45, max: 70}
+      length: {min: 90, max: 90}
       width: {min: 25, max: 35}
-      height: {min: 18, max: 25}
-    grasp_part: broad faces, tall enough for the gripper fingers
+      height: {min: 15, max: 15}
+    grasp_part: broad faces, plastic slider casing
     pick_instruction: pick up the eraser
     place_instruction: put the eraser in box 2
     synonyms: [eraser, erasers]
-    notes: Large block eraser; stable broad face.
+    notes: Three retractable slider erasers (green, purple, pink); 90 × 25–35 × 15 mm.
 
   - id: 2
     name: glue_stick
@@ -51,13 +51,13 @@ classes:
     optional: false
     max_weight_g: 70
     size_mm:
-      length: {min: 80, max: 120}
-      diameter: {min: 25, max: 35}
+      length: {min: 107, max: 114}
+      diameter: {min: 25, max: 29}
     grasp_part: barrel, not the loose cap
     pick_instruction: pick up the glue stick
     place_instruction: put the glue stick in box 3
     synonyms: [glue stick, glue sticks, gluestick, gluesticks]
-    notes: Capped glue stick; may roll.
+    notes: Big BISON (114 × 29 mm) and small (107 × 25 mm) capped glue sticks; may roll.
 
   - id: 3
     name: small_block
@@ -67,8 +67,8 @@ classes:
     max_weight_g: 70
     size_mm:
       longest_side: {max: 40, max_exclusive: true}   # box 4 = measured size < 40 mm (PER-06)
-    grasp_part: any parallel opposite faces (width 22–38 mm)
+    grasp_part: any parallel opposite faces (width 30 mm)
     pick_instruction: pick up the small block
     place_instruction: put the small block in box 4
     synonyms: [small block, small blocks, block, blocks]
-    notes: Wooden cubes, Duplo bricks; size from mask + depth.
+    notes: Four 30 × 30 × 30 mm wooden cubes (wood texture, green, cyan, purple).

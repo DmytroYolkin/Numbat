@@ -49,10 +49,13 @@ def test_repo_config_is_valid():
     assert cfg.class_names == ["screwdriver", "eraser", "glue_stick", "small_block"]
 
 
-def test_objects_spec_v1_frozen():
+def test_objects_spec_v2_frozen():
     cfg = load_config(REPO_CONFIG)
-    assert cfg.objects["spec_version"] == 1
+    assert cfg.objects["spec_version"] == 2
     assert not any(p.startswith("objects.yaml:") for p in cfg.tbd_paths())
+    assert len(cfg.specimen_list) == 11
+    assert cfg.specimen("glue_stick_01")["brand"] == "BISON"
+    assert len(cfg.specimens_for_class("eraser")) == 3
 
 
 @pytest.mark.parametrize("name", CONFIG_FILES)
@@ -299,11 +302,11 @@ def test_values_match_context():
     # §2 objects
     assert {c["name"]: c["box"] for c in o["classes"]} == {"screwdriver": 1, "eraser": 2, "glue_stick": 3, "small_block": 4}
     assert all(c["max_weight_g"] == 70 for c in o["classes"])
-    assert cfg.object_class("screwdriver")["size_mm"]["length"] == {"min": 70, "max": 120}
-    assert cfg.object_class("glue_stick")["size_mm"]["diameter"] == {"min": 25, "max": 35}
+    assert cfg.object_class("screwdriver")["size_mm"]["length"] == {"min": 152, "max": 196}
+    assert cfg.object_class("glue_stick")["size_mm"]["diameter"] == {"min": 25, "max": 29}
     assert cfg.object_class("small_block")["size_mm"]["longest_side"] == {"max": 40, "max_exclusive": True}
     assert cfg.object_class("small_block")["optional"] is True
-    assert o["scene"] == {"max_objects_per_run": 12, "max_overlap_pct": 25, "min_specimens_per_class": 6}
+    assert o["scene"] == {"max_objects_per_run": 12, "max_overlap_pct": 25, "min_specimens_per_class": 2}
     # §4.2 arena
     assert a["size_m"] == {"x": 4.0, "y": 4.0}
     assert a["walls"]["min_corridor_width_m"] == 0.80
@@ -332,3 +335,31 @@ def test_detection_range_unknown_class(cfg_dir):
 def test_detection_range_must_be_positive(cfg_dir):
     mutate(cfg_dir, "models", lambda d: d["perception"]["detection_range_m"].update(eraser=-1.0))
     assert errors_for(cfg_dir)
+
+
+# ----------------------------------------------------------------------------- invalid: specimens.yaml (#13)
+
+
+def test_specimen_duplicate_id(cfg_dir):
+    mutate(cfg_dir, "specimens", lambda d: d["specimens"].append({**d["specimens"][0]}))
+    assert_error(cfg_dir, "duplicate id 'screwdriver_01'")
+
+
+def test_specimen_unknown_class(cfg_dir):
+    mutate(cfg_dir, "specimens", lambda d: d["specimens"][0].update(**{"class": "hammer"}))
+    assert_error(cfg_dir, "unknown class 'hammer'")
+
+
+def test_specimen_weight_over_70g_rejected(cfg_dir):
+    mutate(cfg_dir, "specimens", lambda d: d["specimens"][0].update(weight_g=75))
+    assert_error(cfg_dir, "weight_g 75 exceeds 70 g limit")
+
+
+def test_specimen_size_out_of_spec_rejected(cfg_dir):
+    mutate(cfg_dir, "specimens", lambda d: d["specimens"][0]["size_mm"].update(length=250))
+    assert_error(cfg_dir, "exceeds objects.yaml maximum 196")
+
+
+def test_specimen_below_min_specimens_per_class_rejected(cfg_dir):
+    mutate(cfg_dir, "specimens", lambda d: d.update(specimens=[s for s in d["specimens"] if s["id"] != "screwdriver_01"]))
+    assert_error(cfg_dir, "below scene.min_specimens_per_class 2")
