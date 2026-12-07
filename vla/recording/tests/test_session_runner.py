@@ -21,17 +21,27 @@ save_schedule = runner_mod.save_schedule
 
 
 def test_split_rules_and_test_specimens_never_scheduled():
+    registry = runner_mod.load_config()
     train_sched = generate_schedule(SessionConfig(session_id="s-train", split="train", seed=7))
     assert len(train_sched) == 150  # 3 classes * 50
-    assert {ep.specimen_num for ep in train_sched} == {1, 2, 3}
-    assert all(ep.specimen_num not in (5, 6) for ep in train_sched)
 
     val_sched = generate_schedule(SessionConfig(session_id="s-val", split="val", seed=7))
     assert len(val_sched) == 15  # 3 classes * 5
-    assert {ep.specimen_num for ep in val_sched} == {4}
+    for split, schedule in (("train", train_sched), ("val", val_sched)):
+        for cls in {ep.class_id for ep in schedule}:
+            assert {ep.specimen_id for ep in schedule if ep.class_id == cls} == {
+                specimen["id"] for specimen in registry.specimens_for_class(cls)
+                if specimen["split"] == split
+            }
 
     with pytest.raises(ValueError, match="never be scheduled"):
         generate_schedule(SessionConfig(session_id="s-test", split="test"))
+
+
+def test_runner_has_no_legacy_specimen_number_rules():
+    source = Path(runner_mod.__file__).read_text(encoding="utf-8")
+    for legacy in ("TRAIN_SPECIMENS", "VAL_SPECIMENS", "TEST_SPECIMENS", "specimen_num"):
+        assert legacy not in source
 
 
 def test_coverage_histograms_and_ratios():
@@ -189,4 +199,10 @@ def test_full_55_episode_mock_session_run(tmp_path):
     assert len(prompter.offsets) == 3  # 4 blocks (0..3) -> offsets for blocks 1, 2, 3
     assert len(prompter.swaps) >= 1
     assert len(list((tmp_path / "raw").glob("episode-*/episode.json"))) == 55
+    registry = runner_mod.load_config()
+    for path in (tmp_path / "raw").glob("episode-*/episode.json"):
+        metadata = json.loads(path.read_text(encoding="utf-8"))["metadata"]
+        specimen = registry.specimen(metadata["specimen_id"])
+        assert specimen["class"] == metadata["class_id"]
+        assert specimen["split"] == metadata["split"] == "train"
     assert json.loads(log_path.read_text(encoding="utf-8"))["completed"] == 55
