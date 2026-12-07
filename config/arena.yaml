@@ -11,7 +11,7 @@ walls:
   inner_walls_count: {min: 1, max: 2}
   min_corridor_width_m: 0.80
 min_free_floor_in_front_of_station_m: 1.0
-box_height_m: TBD              # planned ≈ 0.10 m, set by EC-05 (#21)
+box_height_m: 0.08             # measured 80 mm (195 × 142 × 80 mm boxes, #13); EC-05 (#21) checks arm drop-in
 
 apriltag:
   family: TBD                  # decided in #11

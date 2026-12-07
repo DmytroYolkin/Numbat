@@ -21,6 +21,10 @@ def main(argv=None):
     extract.add_argument("--lighting", required=True)
     extract.add_argument("--specimen", action="append", default=[])
     extract.add_argument("--depth-is-aligned", action="store_true", required=True)
+    extract.add_argument("--color-topic", default="/camera/color/image_raw")
+    extract.add_argument("--depth-topic", default="/camera/depth/image_raw")
+    extract.add_argument("--max-pair-skew-ms", type=float, default=0.0,
+                         help="Opt into bounded one-to-one pairing (0–20 ms; default exact)")
     args = parser.parse_args(argv)
     if args.command == "export":
         result = export_dataset(args.manifest, args.coco, args.specimens, args.output, args.config_dir,
@@ -28,7 +32,9 @@ def main(argv=None):
     else:
         from .bags import extract_bag
         result = extract_bag(args.bag, args.output, session_id=args.session, specimen_ids=args.specimen,
-                             lighting=args.lighting, depth_is_aligned=args.depth_is_aligned)
+                             lighting=args.lighting, depth_is_aligned=args.depth_is_aligned,
+                             color_topic=args.color_topic, depth_topic=args.depth_topic,
+                             max_pair_skew_ms=args.max_pair_skew_ms)
     print(f"Processed {len(result['frames'])} frames")
     return 0
 
