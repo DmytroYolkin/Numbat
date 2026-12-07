@@ -6,13 +6,14 @@ Printable operator protocol and session checklist for VLA pick and place demonst
 
 ## 1. Specimen Split & Target Counts
 
-Each target class has **6 physical specimens**, labelled `1`–`6` on a non-visible underside/tag:
+Use the physical specimen IDs and split assignments in [`config/specimens.yaml`](../config/specimens.yaml)
+(DEC-019). Mark each ID on a non-visible underside or tag.
 
 | Split | Specimens | Role | Scheduled in collection? |
 |---|---|---|---|
-| **Train** | `1`, `2`, `3` | Training demonstrations (`50` pick + `50` place per core class) | Yes |
-| **Val** | `4` | Held-out validation (`5` pick + `5` place per core class) | Yes (end/designated val block) |
-| **Test** | `5`, `6` | Final live benchmark (`#76` / `G-13`) — **locked away during all collection** | **Never** |
+| **Train** | `split: train` | Training demonstrations (`50` pick + `50` place per core class) | Yes |
+| **Val** | `split: val` | Held-out validation (`5` pick + `5` place per core class) | Yes (end/designated val block) |
+| **Test** | `split: test` | Final live benchmark (`#76` / `G-13`) — **locked away during all collection** | **Never** |
 
 ### Core & Optional Episode Counts
 
@@ -39,7 +40,7 @@ Each target class has **6 physical specimens**, labelled `1`–`6` on a non-visi
 ## 3. Pre-Session Checklist (Print & Tick Before Every Session)
 
 - [ ] **Safety & E-stop:** Hardware E-stop within reach; workspace clear of obstacles; base interlock (`interlock/base_stopped = true`) active.
-- [ ] **Test specimens locked away:** Specimens `5` and `6` of every class are stored out of sight in the test box (never placed in the workspace).
+- [ ] **Test specimens locked away:** Store all specimens assigned `split: test` out of sight in the test box.
 - [ ] **Focus mark & lens check:** Confirm wrist camera focus ring is aligned to its calibrated **focus mark** (record mark ID in session config) and wipe both lenses.
 - [ ] **View-video check:** Open live streams (`camera/color/image_raw` and `wrist_camera/image_raw`). Verify:
   - Target pick zone and sorting boxes (during place) are framed clearly.
@@ -56,7 +57,7 @@ Instead of manual gamepad jogging, the **session runner** (`#142`) executes a se
 
 1. **Launch recorder & runner:** Start `numbat_recording` (`action_source=label`, `image_format=jpeg`, `fps=10`, `max_skew_s=0.05`) and the session runner with the session seed, task type (`pick` or `place`), and session metadata (`session_id`, `light`, `focus_mark`, `calibration_version`, `code_commit`).
 2. **Specimen / Distractor prompts:** When prompted:
-   - Place the requested **specimen (`1`–`4`)** into the robot's gripper cradle (for `pick` self-reset) or onto the **carry/start cradle** (for `place`).
+   - Match the requested **specimen ID** to its tag and place it in the robot's gripper cradle (for `pick` self-reset) or onto the **carry/start cradle** (for `place`).
    - If the schedule marks `distractor: true`, place the prompted distractor class in the prompted zone (`>= 8 cm` from target).
    - Step **completely out of both camera views** and confirm `[Enter]` to close gripper / start episode.
 3. **Automated episode execution (do not touch robot during recording):**

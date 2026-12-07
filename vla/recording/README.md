@@ -23,7 +23,7 @@ In a separate shell/environment (repository root):
 
 ```bash
 uv sync --frozen --extra cpu --project vla/env/train
-uv run --frozen --no-sync --project vla/env/train pytest vla/recording/tests -v
+uv run --frozen --no-sync --with-editable ./config --project vla/env/train pytest vla/recording/tests -v
 ```
 
 This writes **two mock episodes**, exports them using `LeRobotDataset.create`, and

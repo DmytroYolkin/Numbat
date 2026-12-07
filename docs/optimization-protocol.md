@@ -62,7 +62,8 @@ When comparing an optimized variant against the FP16 baseline on the robot:
 
 - **Source:** Held-out validation demonstrations recorded in the target arena under
   deployment lighting (`#60`/`#61`/`#62`, exported via `vla/recording/export.py`).
-  Never use test specimens (`5–6`) or synthetic mock episodes for calibration.
+  Exclude specimens marked `split: test` in [`config/specimens.yaml`](../config/specimens.yaml)
+  and synthetic mock episodes from calibration.
 - **Size:** **100–1,000** observation-action samples (recommended: **256–512** samples
   uniformly strided across held-out validation episodes, covering all required classes,
   boxes, lighting variations, and distractor scenes).

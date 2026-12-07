@@ -30,7 +30,7 @@ Values marked *(proposal)* are not decided yet. "Not defined yet" items are list
 | #134 FK for the arm driver's hardware gate | Open. Blocks any real arm motion through our driver |
 | #21 EC-01/02/03/05 (reach, gripper, view, drop height) | Open. Only a qualitative gripper note; `config/robot.yaml`: `pick_zone_polygon_m`, `carry_pose_deg`, `gripper_max_opening_mm`, `workspace_box_m` = TBD |
 | #20 EC-04 (joint-state rate, replay) · #22 / #14 EC-09 (wrist camera) | Open |
-| #58 Demonstration protocol (PR #129) | Closed (no gamepad). Gamepad-based. Reusable parts: no shortcuts in view, specimen split (train 1–3 / val 4 / test 5–6), counts 165 + 165, 25–30 % distractors, 10–15 % recoveries |
+| #58 Demonstration protocol (PR #129) | Closed (gamepad-based). Reusable parts: no shortcuts in view, disjoint specimen splits, counts 165 + 165, 25–30 % distractors, 10–15 % recoveries |
 | VLA adapter (#55, PR #117) | Merged. Inputs: `wrist_camera/image_raw`, optional `camera/color/image_raw` (`use_base_image: false` by default), `joint_states`, instruction. Outputs timestamped `action_chunks`. Success / failure / uncertain comes from the policy server |
 | Chunk guards (#56, PR #118), coordinator (#67, PR #116) | Merged. The coordinator calls `manipulate(pick)` straight after parking, from carry pose. There is no look-pose step yet |
 | #60 pilot, #61/#62 bulk, #63 training | Open. Blocked by #134, #21, #20, #22 |
@@ -108,7 +108,7 @@ Values marked *(proposal)* are not decided yet. "Not defined yet" items are list
 | Position | Even, stratified sampling over the whole feasible zone + ~20 % extra at the edges *(proposal)*. Positions are continuous, not grid points |
 | Object yaw | Eraser and glue stick: full 0–180°. Screwdriver: full 0–360°. Even spread |
 | Aiming error (map / parking) | J1 in the look pose off by ± atan(60 mm / r), about ±12–17° over the zone; look height ±20 mm *(proposal)*. Must be at least the measured error of NAV-11 (#37) |
-| Specimens and colours | All train specimens 1–3 in random order; val = specimen 4; test = 5–6 (never trained on) |
+| Specimens and colours | Schedule train and validation separately using the IDs and splits in [`config/specimens.yaml`](../config/specimens.yaml). Reserve test specimens for live evaluation. |
 | Distractors | 25–30 % of episodes: the program shows a free zone ≥ 8 cm from the target, the human puts 1–2 objects there |
 | Light | Several sessions at different times / room lights; part in the exam room if possible (R-10) |
 | Order | Random schedule (class, pose, specimen); no long runs of the same thing |

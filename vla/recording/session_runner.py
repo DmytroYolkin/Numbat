@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
 """Scripted demonstration session runner: schedule generator, operator prompts, and metadata (DEC-018, #142).
 
-Pure stdlib + PyYAML (no ML or ROS imports required for schedule generation and mock runs).
+Uses the shared config loader. Schedule generation and mock runs require neither ML nor ROS.
 """
 from dataclasses import asdict, dataclass, field
 import json
 import math
 from pathlib import Path
 import random
+import sys
 from typing import Callable, Iterable, Protocol
 
 import yaml
 
 
-TRAIN_SPECIMENS = (1, 2, 3)
-VAL_SPECIMENS = (4,)
-TEST_SPECIMENS = (5, 6)  # Never scheduled; reserved for live evaluation (G-13).
+try:
+    from numbat_config import load_config
+except ModuleNotFoundError as error:
+    if error.name != "numbat_config":
+        raise
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "config"))
+    from numbat_config import load_config
+
+
 DISTRACTOR_ZONES = ("front-left (>= 8 cm clear)", "front-right (>= 8 cm clear)", "side-left (>= 8 cm clear)", "side-right (>= 8 cm clear)")
 MIN_DISTRACTOR_CLEAR_CM = 8.0
 
@@ -65,7 +72,6 @@ class ScheduledEpisode:
     class_id: str
     box_id: str
     instruction: str
-    specimen_num: int
     specimen_id: str
     split: str
     task_type: str
@@ -129,7 +135,7 @@ def generate_schedule(
     if config.task_type not in ("pick", "place"):
         raise ValueError("task_type must be 'pick' or 'place'")
     if config.split == "test":
-        raise ValueError("Test specimens (5, 6) must never be scheduled")
+        raise ValueError("Test specimens must never be scheduled")
     if config.split not in ("train", "val"):
         raise ValueError("split must be 'train' or 'val'")
     if not 0.0 <= config.edge_fraction <= 0.5:
@@ -137,15 +143,21 @@ def generate_schedule(
     if not 0.25 <= config.distractor_rate <= 0.30:
         raise ValueError("distractor_rate must be in [0.25, 0.30]")
 
-    specimens = TRAIN_SPECIMENS if config.split == "train" else VAL_SPECIMENS
     per_class = episodes_per_class if episodes_per_class is not None else (50 if config.split == "train" else 5)
     if per_class <= 0:
         raise ValueError("episodes_per_class must be positive")
 
-    catalog = objects_catalog or load_objects_catalog()
+    registry = load_config()
+    catalog = objects_catalog or {obj["name"]: obj for obj in registry.classes}
+    specimens_by_class = {}
     for cls in classes:
         if cls not in catalog:
             raise ValueError(f"Unknown class_id: {cls}")
+        specimens = [specimen["id"] for specimen in registry.specimens_for_class(cls)
+                     if specimen["split"] == config.split]
+        if not specimens:
+            raise ValueError(f"No {config.split} specimens configured for {cls!r}")
+        specimens_by_class[cls] = specimens
 
     rng = random.Random(config.seed)
     total = len(classes) * per_class
@@ -172,17 +184,15 @@ def generate_schedule(
 
     raw_items = []
     for cls in classes:
+        specimens = specimens_by_class[cls]
         yaw_span = _yaw_range_deg(cls)
         yaw_bins = min(per_class, 12)
         for k in range(per_class):
-            spec_num = specimens[k % len(specimens)]
-            if spec_num in TEST_SPECIMENS:
-                raise AssertionError("Test specimen leaked into schedule")
             y_bin = k % yaw_bins
             yaw = ((y_bin + rng.random()) / yaw_bins) * yaw_span
             raw_items.append({
                 "class_id": cls,
-                "specimen_num": spec_num,
+                "specimen_id": specimens[k % len(specimens)],
                 "obj_yaw_deg": round(yaw, 2),
             })
 
@@ -246,8 +256,7 @@ def generate_schedule(
             class_id=cls,
             box_id=f"box {obj_info['box']}",
             instruction=instruction,
-            specimen_num=item["specimen_num"],
-            specimen_id=f"{cls}-{item['specimen_num']}",
+            specimen_id=item["specimen_id"],
             split=config.split,
             task_type=config.task_type,
             r_mm=r_mm,
@@ -274,7 +283,6 @@ def build_episode_metadata(config: SessionConfig, ep: ScheduledEpisode, *, succe
         "class_id": ep.class_id,
         "box_id": ep.box_id,
         "specimen_id": ep.specimen_id,
-        "specimen_num": ep.specimen_num,
         "split": ep.split,
         "task_type": ep.task_type,
         "episode_index": ep.episode_index,
