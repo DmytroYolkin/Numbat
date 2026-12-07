@@ -48,11 +48,19 @@ def test_capture_throttles_mock_camera(ros):
     # The first triple may predate discovery of our subscribers (or the first camera_info): skip it.
     missing = [(s, s in depths, s in infos) for s in colors[1:-1] if s not in depths or s not in infos]
     assert not missing, (missing, colors, sorted(depths), sorted(infos))
-    gaps = [b - a for a, b in zip(colors, colors[1:])]
-    assert min(gaps) >= 500_000_000, gaps  # 2 Hz limit, by capture stamp
     stats = cap.stats()
-    assert stats["color_in"] > 5 * stats["pairs_out"]  # the camera really ran faster than the limit
-    assert stats["max_skew_ms"] == 0.0  # the mock stamps colour and depth identically
+    # 2 Hz limit, by capture stamp: CPU load cannot change it. A wall-clock step back (seen ~2x/min on a
+    # loaded Docker Desktop VM, #156) makes the mock's stamps go back; the throttle then restarts the limit
+    # by design. So gaps count only between growing stamps, and every step back must be such a reset.
+    gaps = [b - a for a, b in zip(colors, colors[1:])]
+    assert sum(g < 0 for g in gaps) <= stats["stamp_reset"], (gaps, stats)
+    assert all(g >= 500_000_000 for g in gaps if g >= 0), gaps
+    # The limit really acted: frames arrived before they were due and were dropped. No fixed
+    # input/output ratio: on a loaded CI runner the 30 Hz mock reaches only ~10 Hz (#156).
+    assert stats["not_due"] > 0 and stats["color_in"] > stats["pairs_out"], stats
+    # Received triples share one stamp (checked above). Under load best-effort QoS can drop the exact
+    # depth partner and late timer ticks come a few ms apart, so the contract is the skew limit.
+    assert stats["max_skew_ms"] <= cap.throttle.max_skew_ns / 1e6, stats
     assert cam.published > 0
 
 

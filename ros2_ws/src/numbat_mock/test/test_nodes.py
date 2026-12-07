@@ -194,18 +194,39 @@ def test_synthetic_camera(ros):
     assert age_ms(*color[-1]) < 200
 
 
+def publish_ages(cam):
+    """Age (ms) of every colour stamp at the moment the camera publishes it.
+
+    Measured inside the publisher, so DDS delivery and test-executor delay under CPU load (#156)
+    do not add to it; ages measured at the subscriber are only bounded from below.
+    """
+    ages, publish = [], cam.color_pub.publish
+
+    def wrapped(msg):
+        ages.append((cam.get_clock().now() - Time.from_msg(msg.header.stamp)).nanoseconds / 1e6)
+        publish(msg)
+
+    cam.color_pub.publish = wrapped
+    return ages
+
+
 def test_delayed_images_scenario(ros):
     cam = ros.add(CameraReplay(parameter_overrides=overrides(rate_hz=20.0, delay_ms=600.0)))
+    pub_ages = publish_ages(cam)
     color = collect_images(ros, "camera/color/image_raw")
-    assert wait_for(lambda: len(color) > 5, 5)
-    ages = sorted(age_ms(m, r) for m, r in color[-5:])
-    # Stamp = publish time − 600 ms, so every age is ≥ 600 ms (> 500 ms reject limit, VLA-04);
-    # delivery jitter of the test executor only adds to it, so the median is checked from above.
-    assert ages[0] >= 600 and ages[2] < 750, ages
+    assert wait_for(lambda: len(color) > 5 and len(pub_ages) > 5, 10)
+    # Stamp = publish time − 600 ms: every image is ≥ 600 ms old when published, and so when received
+    # (> 500 ms reject limit, VLA-04); delivery delay only adds to the received age.
+    before = list(pub_ages)
+    assert min(before) >= 600 and min(before) < 650, before    # delay applied once, not twice
+    received = sorted(age_ms(m, r) for m, r in color)
+    # Median, not min: a wall-clock step back during delivery (Docker Desktop VM under load) shortens one age.
+    assert received[len(received) // 2] >= 600, received
     cam.set_parameters(overrides(delay_ms=0.0))         # runtime switch back
-    n = len(color)
-    assert wait_for(lambda: len(color) > n + 3, 5)
-    assert age_ms(*color[-1]) < 200
+    k = len(pub_ages) + 1                               # skip a tick that was stamped during the switch
+    assert wait_for(lambda: len(pub_ages) > k + 3, 10)
+    after = pub_ages[k:]
+    assert max(after) < 600 and min(after) < 50, after
 
 
 def test_folder_replay_keeps_original_stamps(ros, tmp_path):
