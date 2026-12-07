@@ -17,6 +17,7 @@ test = ["pytest>=7"]
 numbat-parse = "numbat_laptop.__main__:main"
 numbat-ptt = "numbat_laptop.ptt_server:main"
 numbat-control = "numbat_laptop.control_server:main"
+numbat-speech-dataset = "numbat_laptop.speech_dataset:main"
 
 [tool.setuptools]
 packages = ["numbat_laptop"]

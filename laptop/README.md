@@ -178,3 +178,21 @@ one on its own. Tab closed, phone offline, tunnel or laptop down → no heartbea
 
 Responsive: two columns on a laptop, one on a phone (≥ 48 px touch targets, safe-area insets, dark mode).
 The browser test (Chrome desktop + iPhone 13 emulation) is in `reports/assets/50/`.
+
+## Speech test-set recording (#52)
+
+`numbat-control --record-dir <dir>` adds a guided `/record` page and `/api/record/*` endpoints for
+recording the 250-clip command test set (`150` valid commands + `100` negatives across `10`
+speakers on laptop and 2 phones at `0.5 m` and `1.0 m`, stored outside git):
+
+```bash
+# Laptop + 2 phones via Cloudflare quick tunnel + QR (robot-free)
+numbat-control --record-dir ~/numbat_speech_dataset_52 --no-rosbridge --tunnel
+# Faster without Whisper preview on each take:
+numbat-control --record-dir ~/numbat_speech_dataset_52 --no-rosbridge --no-whisper --tunnel
+
+# Check progress, validate completeness, and generate the report dataset card:
+numbat-speech-dataset status   --dataset-dir ~/numbat_speech_dataset_52
+numbat-speech-dataset validate --dataset-dir ~/numbat_speech_dataset_52
+numbat-speech-dataset card     --dataset-dir ~/numbat_speech_dataset_52
+```
