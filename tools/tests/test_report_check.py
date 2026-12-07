@@ -95,3 +95,38 @@ def test_main_reads_event_file(repo, tmp_path):
     assert rc.main(["--event", str(event), "--repo-root", str(repo)]) == 0
     event.write_text(json.dumps({"pull_request": {"body": "Closes #6", "labels": []}}))
     assert rc.main(["--event", str(event), "--repo-root", str(repo)]) == 1
+
+
+@pytest.mark.parametrize("body", ["Part of #21", "part of #21\n\nInterim lab report", "Refs #21", "Ref: #21"])
+def test_interim_reference_passes_with_report(repo, body):
+    add_report(repo, "21-arm.md")
+    passed, msgs = rc.check(body, [], repo)
+    assert passed
+    assert "interim report found" in msgs[0] and "stays open" in msgs[0]
+
+
+def test_interim_reference_fails_without_report(repo):
+    passed, msgs = rc.check("Part of #21", [], repo)
+    assert not passed
+    assert "Issue #21 has no report" in msgs[0]
+
+
+def test_interim_reference_to_two_issues_fails(repo):
+    add_report(repo, "21-a.md")
+    add_report(repo, "22-b.md")
+    passed, msgs = rc.check("Part of #21, part of #22", [], repo)
+    assert not passed
+    assert "One PR solves exactly one issue" in msgs[0]
+
+
+def test_closing_keyword_wins_over_interim_reference(repo):
+    add_report(repo, "5-done.md")
+    passed, msgs = rc.check("Closes #5\n\nPart of #21", [], repo)
+    assert passed
+    assert msgs == ["Issue #5: report found (reports/5-done.md)."]
+
+
+def test_interim_inside_html_comment_ignored(repo):
+    add_report(repo, "21-a.md")
+    passed, _ = rc.check("<!-- Part of #21 -->", [], repo)
+    assert not passed
