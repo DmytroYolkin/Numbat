@@ -1,0 +1,5 @@
+# session_runner -> recorder: start an episode with per-episode JSON metadata.
+string metadata_json
+---
+bool success
+string message
