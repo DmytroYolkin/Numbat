@@ -1,4 +1,4 @@
-# Purchased physical specimens and collection boxes — single source of truth (#13, proposed DEC-019).
+# Purchased physical specimens and collection boxes — single source of truth (#13, DEC-019).
 # Source: context/01 §2, §9.1; config/objects.yaml (spec_version: 2).
 # Units are in the key names (_mm, _g). "TBD" = exact scale reading not logged yet; never guess a value.
 schema_version: 1
@@ -12,7 +12,7 @@ boxes:
     - reports/assets/13/box_dark_blue.jpg
 
 specimens:
-  # --- screwdriver (2 purchased) ---
+  # --- screwdriver (4: 2 small, 2 big; split 2 train / 1 val / 1 test) ---
   - id: screwdriver_01
     class: screwdriver
     brand: unbranded_small
@@ -47,7 +47,41 @@ specimens:
     photo: reports/assets/13/screwdriver_02.jpg
     notes: Big screwdriver (97 mm handle + 99 mm shaft); EC-05 checks diagonal drop into 195×142 mm box.
 
-  # --- eraser (3 purchased) ---
+  - id: screwdriver_03
+    class: screwdriver
+    brand: unbranded_small
+    colour: orange_black_silver
+    size_mm:
+      length: 152
+      handle_length: 77
+      handle_width_min: 13
+      handle_width_max: 21
+      shaft_length: 75
+      shaft_width: 3
+    weight_g: TBD
+    weight_below_70g: true
+    split: val
+    photo: reports/assets/13/screwdriver_01.jpg
+    notes: Same model as screwdriver_01 (DEC-019); photo of screwdriver_01 until an own photo is added.
+
+  - id: screwdriver_04
+    class: screwdriver
+    brand: unbranded_big
+    colour: orange_black_silver
+    size_mm:
+      length: 196
+      handle_length: 97
+      handle_width_min: 18
+      handle_width_max: 30
+      shaft_length: 99
+      shaft_width: 4
+    weight_g: TBD
+    weight_below_70g: true
+    split: train
+    photo: reports/assets/13/screwdriver_02.jpg
+    notes: Same model as screwdriver_02 (DEC-019); photo of screwdriver_02 until an own photo is added.
+
+  # --- eraser (4: green ×2, purple, pink; 2 train / 1 val / 1 test) ---
   - id: eraser_01
     class: eraser
     brand: slider_eraser
@@ -90,7 +124,22 @@ specimens:
     split: test
     photo: reports/assets/13/eraser_03.jpg
 
-  # --- glue_stick (2 purchased) ---
+  - id: eraser_04
+    class: eraser
+    brand: slider_eraser
+    colour: green
+    size_mm:
+      length: 90
+      width_min: 25
+      width_max: 35
+      height: 15
+    weight_g: TBD
+    weight_below_70g: true
+    split: train
+    photo: reports/assets/13/eraser_01.jpg
+    notes: Same model as eraser_01 (DEC-019); photo of eraser_01 until an own photo is added.
+
+  # --- glue_stick (4: 2 big BISON, 2 small; 2 train / 1 val / 1 test) ---
   - id: glue_stick_01
     class: glue_stick
     brand: BISON
@@ -117,7 +166,33 @@ specimens:
     photo: reports/assets/13/glue_stick_02.jpg
     notes: Small glue stick.
 
-  # --- small_block (4 purchased, optional class) ---
+  - id: glue_stick_03
+    class: glue_stick
+    brand: BISON
+    colour: white_yellow_blue
+    size_mm:
+      length: 114
+      diameter: 29
+    weight_g: TBD
+    weight_below_70g: true
+    split: val
+    photo: reports/assets/13/glue_stick_01.jpg
+    notes: Same model as glue_stick_01 (DEC-019); photo of glue_stick_01 until an own photo is added.
+
+  - id: glue_stick_04
+    class: glue_stick
+    brand: unbranded_glue_stick
+    colour: white_blue
+    size_mm:
+      length: 107
+      diameter: 25
+    weight_g: TBD
+    weight_below_70g: true
+    split: train
+    photo: reports/assets/13/glue_stick_02.jpg
+    notes: Same model as glue_stick_02 (DEC-019); photo of glue_stick_02 until an own photo is added.
+
+  # --- small_block (6: wood ×3, green, cyan, purple; optional class; 3 train / 1 val / 2 test) ---
   - id: small_block_01
     class: small_block
     brand: wooden_cube
@@ -173,3 +248,33 @@ specimens:
     weight_below_70g: true
     split: test
     photo: reports/assets/13/small_block_04.jpg
+
+  - id: small_block_05
+    class: small_block
+    brand: wooden_cube
+    colour: wood
+    size_mm:
+      length: 30
+      width: 30
+      height: 30
+      longest_side: 30
+    weight_g: TBD
+    weight_below_70g: true
+    split: train
+    photo: reports/assets/13/small_block_01.jpg
+    notes: Same model as small_block_01 (DEC-019); photo of small_block_01 until an own photo is added.
+
+  - id: small_block_06
+    class: small_block
+    brand: wooden_cube
+    colour: wood
+    size_mm:
+      length: 30
+      width: 30
+      height: 30
+      longest_side: 30
+    weight_g: TBD
+    weight_below_70g: true
+    split: test
+    photo: reports/assets/13/small_block_01.jpg
+    notes: Same model as small_block_01 (DEC-019); photo of small_block_01 until an own photo is added.

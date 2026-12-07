@@ -13,13 +13,13 @@ CONTEXT_DIR = REPO_ROOT / "context"
 
 # file -> regex that must match its version header
 CONTEXT_FILES = {
-    "01-numbat-context.md": r"\|\s*Context version\s*\|\s*\*\*1\.7\*\*",
+    "01-numbat-context.md": r"\|\s*Context version\s*\|\s*\*\*1\.8\*\*",
     "02-service-specs.md": r"\*\*Version:\*\*\s*`v1\.1`",
     "03-methods.md": r"\*\*Version:\*\*\s*`v1\.1`",
-    "04-decisions-and-reporting.md": r"\|\s*Doc version\s*\|\s*\*\*1\.4\*\*",
+    "04-decisions-and-reporting.md": r"\|\s*Doc version\s*\|\s*\*\*1\.5\*\*",
 }
 
-LAST_DEC = 18
+LAST_DEC = 19
 REQUIRED_IDS = (
     [f"NAV-{i:02d}" for i in range(1, 13)]
     + [f"PER-{i:02d}" for i in range(1, 9)]

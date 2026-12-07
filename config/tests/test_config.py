@@ -53,9 +53,12 @@ def test_objects_spec_v2_frozen():
     cfg = load_config(REPO_CONFIG)
     assert cfg.objects["spec_version"] == 2
     assert not any(p.startswith("objects.yaml:") for p in cfg.tbd_paths())
-    assert len(cfg.specimen_list) == 11
+    assert len(cfg.specimen_list) == 18  # DEC-019: 4 per core class + 6 small blocks
     assert cfg.specimen("glue_stick_01")["brand"] == "BISON"
-    assert len(cfg.specimens_for_class("eraser")) == 3
+    assert len(cfg.specimens_for_class("eraser")) == 4
+    for cls in ("screwdriver", "eraser", "glue_stick"):  # DEC-019: 2 train / 1 val / 1 test per core class
+        splits = sorted(s["split"] for s in cfg.specimens_for_class(cls))
+        assert splits == ["test", "train", "train", "val"], (cls, splits)
 
 
 @pytest.mark.parametrize("name", CONFIG_FILES)
@@ -306,7 +309,7 @@ def test_values_match_context():
     assert cfg.object_class("glue_stick")["size_mm"]["diameter"] == {"min": 25, "max": 29}
     assert cfg.object_class("small_block")["size_mm"]["longest_side"] == {"max": 40, "max_exclusive": True}
     assert cfg.object_class("small_block")["optional"] is True
-    assert o["scene"] == {"max_objects_per_run": 12, "max_overlap_pct": 25, "min_specimens_per_class": 2}
+    assert o["scene"] == {"max_objects_per_run": 12, "max_overlap_pct": 25, "min_specimens_per_class": 4}
     # §4.2 arena
     assert a["size_m"] == {"x": 4.0, "y": 4.0}
     assert a["walls"]["min_corridor_width_m"] == 0.80
@@ -362,4 +365,4 @@ def test_specimen_size_out_of_spec_rejected(cfg_dir):
 
 def test_specimen_below_min_specimens_per_class_rejected(cfg_dir):
     mutate(cfg_dir, "specimens", lambda d: d.update(specimens=[s for s in d["specimens"] if s["id"] != "screwdriver_01"]))
-    assert_error(cfg_dir, "below scene.min_specimens_per_class 2")
+    assert_error(cfg_dir, "below scene.min_specimens_per_class 4")
