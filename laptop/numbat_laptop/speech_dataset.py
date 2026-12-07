@@ -11,7 +11,9 @@ import json
 import math
 from pathlib import Path
 import re
+import subprocess
 import sys
+import tempfile
 import threading
 from typing import Any
 import wave
@@ -203,18 +205,19 @@ def verify_plan_against_parser(plan: list[dict[str, Any]], parser: CommandParser
     return errors
 
 
-def inspect_pcm16_wav(wav_bytes: bytes) -> tuple[float, float, float]:
-    """Return (duration_s, rms, peak) for 16 kHz mono PCM16 WAV bytes."""
+def _read_pcm16_frames(wav_bytes: bytes) -> tuple[bytes, float, float, float]:
+    """Read 16 kHz mono PCM16 WAV bytes using actual payload length (handles streamed 0xFFFFFFFF headers)."""
     with wave.open(io.BytesIO(wav_bytes), "rb") as w:
         channels = w.getnchannels()
         sampwidth = w.getsampwidth()
         rate = w.getframerate()
-        nframes = w.getnframes()
-        raw = w.readframes(nframes)
+        raw = w.readframes(w.getnframes())
     if channels != 1 or sampwidth != 2 or rate != 16000:
         raise ValueError(f"Expected 16 kHz mono PCM16 WAV, got {rate} Hz, {channels} ch, {sampwidth * 8}-bit")
+    nframes = len(raw) // 2
+    raw = raw[: nframes * 2]
     if nframes == 0:
-        return 0.0, 0.0, 0.0
+        return b"", 0.0, 0.0, 0.0
     samples = array("h")
     samples.frombytes(raw)
     if sys.byteorder != "little":
@@ -228,7 +231,53 @@ def inspect_pcm16_wav(wav_bytes: bytes) -> tuple[float, float, float]:
         sq_sum += float(s) * float(s)
     rms = math.sqrt(sq_sum / len(samples)) / 32768.0
     peak = peak_int / 32768.0
-    return nframes / float(rate), rms, peak
+    return raw, nframes / float(rate), rms, peak
+
+
+def inspect_pcm16_wav(wav_bytes: bytes) -> tuple[float, float, float]:
+    """Return (duration_s, rms, peak) for 16 kHz mono PCM16 WAV bytes."""
+    _, duration_s, rms, peak = _read_pcm16_frames(wav_bytes)
+    return duration_s, rms, peak
+
+
+def canonicalize_pcm16_wav(wav_bytes: bytes) -> tuple[bytes, float, float, float]:
+    """Return (canonical_wav_bytes, duration_s, rms, peak) with exact RIFF header sizes."""
+    raw, duration_s, rms, peak = _read_pcm16_frames(wav_bytes)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(raw)
+    return out.getvalue(), duration_s, rms, peak
+
+
+def _decode_to_canonical_wav(audio_bytes: bytes) -> tuple[bytes, float, float, float]:
+    """Decode browser audio (webm/mp4/ogg/wav) to canonical 16 kHz mono PCM16 WAV."""
+    if audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE":
+        try:
+            return canonicalize_pcm16_wav(audio_bytes)
+        except (ValueError, wave.Error):
+            pass
+
+    with tempfile.NamedTemporaryFile(suffix=".audio", delete=False) as tmp_in:
+        tmp_in.write(audio_bytes)
+        in_path = Path(tmp_in.name)
+    out_path = in_path.with_suffix(".wav")
+    try:
+        proc = subprocess.run(
+            ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(in_path), "-ar", "16000", "-ac", "1", str(out_path)],
+            capture_output=True,
+            timeout=15.0,
+            check=False,
+        )
+        if proc.returncode != 0 or not out_path.is_file():
+            err = proc.stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"ffmpeg decode failed (rc={proc.returncode}): {err}")
+        return canonicalize_pcm16_wav(out_path.read_bytes())
+    finally:
+        in_path.unlink(missing_ok=True)
+        out_path.unlink(missing_ok=True)
 
 
 def _ext_from_mime(mime_type: str) -> str:
@@ -319,10 +368,7 @@ class SpeechDatasetRecorder:
         if distance_m <= 0:
             raise ValueError("distance_m must be > 0")
 
-        from numbat_laptop.ptt_server import decode_audio_to_pcm16_wav
-
-        wav_bytes = decode_audio_to_pcm16_wav(audio_bytes)
-        duration_s, rms, peak = inspect_pcm16_wav(wav_bytes)
+        wav_bytes, duration_s, rms, peak = _decode_to_canonical_wav(audio_bytes)
         if duration_s > max_clip_s + 0.05:
             raise OverflowError(f"clip {duration_s:.1f} s > {max_clip_s:.0f} s")
 

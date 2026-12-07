@@ -159,6 +159,28 @@ def test_validate_four_speakers_with_min_speakers_override(tmp_path: Path):
     assert any("4 distinct speakers" in w for w in relaxed["warnings"])
 
 
+def test_streamed_wav_ffffffff_header_is_canonicalized(tmp_path: Path):
+    rec = SpeechDatasetRecorder(tmp_path / "ds_stream", parser=CommandParser(CONFIG), config_dir=CONFIG)
+    good = bytearray(make_tone_wav(seconds=0.6, amp=3000))
+    # Simulate `ffmpeg -f wav pipe:1` which writes 0xFFFFFFFF in RIFF and data chunk sizes.
+    good[4:8] = b"\xff\xff\xff\xff"
+    data_idx = bytes(good).find(b"data")
+    assert data_idx != -1
+    good[data_idx + 4 : data_idx + 8] = b"\xff\xff\xff\xff"
+
+    entry = rec.save_clip(
+        bytes(good),
+        clip_id="spk01_001",
+        speaker_id="spk01",
+        device="phone_1",
+        distance_m=0.5,
+        consent=True,
+    )
+    assert entry["duration_s"] == pytest.approx(0.6, abs=0.01)
+    with wave.open(str(rec.audio_path_for("spk01_001")), "rb") as w:
+        assert w.getnframes() == int(0.6 * 16000)
+
+
 def _req(url: str, *, method: str = "GET", body: bytes | None = None, headers: dict | None = None):
     req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
     try:

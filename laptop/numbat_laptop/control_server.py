@@ -308,11 +308,16 @@ class ControlServer:
                 max_clip_s=self.max_clip_s,
             )
         except PermissionError as exc:
+            self.log(f"record_clip rejected ({clip_id}): {exc}")
             return HTTPStatus.BAD_REQUEST, {"ok": False, "reason": str(exc)}
         except OverflowError as exc:
+            self.log(f"record_clip rejected ({clip_id}): {exc}")
             return HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"ok": False, "reason": str(exc)}
         except (ValueError, RuntimeError, OSError) as exc:
+            self.log(f"record_clip rejected ({clip_id}): {exc}")
             return HTTPStatus.BAD_REQUEST, {"ok": False, "reason": str(exc)}
+
+        self.log(f"recorded {clip_id} ({speaker_id}, {device}, {distance_m}m, {rec['duration_s']}s)")
 
         if self.transcriber is not None:
             try:
