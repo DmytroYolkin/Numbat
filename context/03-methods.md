@@ -1,6 +1,6 @@
 # 03 — Measurement, Benchmarking, Optimization & ROS 2 Methods
 
-**Version:** `v1.0` · **Status:** active · **Authors:** Dmytro, Nazar, Maksym
+**Version:** `v1.1` · **Status:** active · **Authors:** Dmytro, Nazar, Maksym
 
 ## §1 Memory, Bandwidth & Roofline Planning (`G-06`, `SYS-01`)
 
@@ -26,7 +26,7 @@
 
 ## §5 VLA Fine-Tuning & Paired Live Evaluation (`VLA-01`–`VLA-03`, `G-05`)
 
-- Record 50 + 5 episodes per class/box from taped floor marks (`DEC-009`, `G-13`).
+- Record 50 + 5 episodes per class/box with the scripted expert, robot on taped floor marks (`DEC-009`, `DEC-018`, `G-13`; `docs/vla-scripted-collection.md`).
 - Evaluate pick (`≥ 16/20`, lifted ≥ 5 cm for 3 s) and place (`≥ 16/20` into correct box) on held-out positions.
 - Live A/B model comparisons (`#83`) use ≥ 20 interleaved trials per candidate from identical floor-mark start poses with blind scoring and Wilson 95 % CI.
 
@@ -62,4 +62,5 @@ Implemented in `bench/numbat_bench/`:
 
 ## Changelog
 
+- **v1.1** — 7 Dec 2026: DEC references aligned with the reconciled decision log (`context/04` v1.4): VLA demonstrations by the scripted expert (DEC-018).
 - **v1.0** — Initial methods and formula sheet (`#2`).

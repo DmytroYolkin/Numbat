@@ -63,3 +63,17 @@ Added the four-document `context/` specification set (`01-numbat-context.md` v1.
 - Recorded **`DEC-011`–`DEC-017`** from merged PRs `#94`, `#104`, `#106`, `#113`–`#127`, including the **`SAF-03` return-home exception (`DEC-013`)**: contact-loss pause (> 3.0 s without `/control_heartbeat`) triggers only while `running`, not during return home after `Stop` (manual `Pause` still works while stopping).
 - Updated [`tools/tests/test_context_specs.py`](../tools/tests/test_context_specs.py) to check `v1.4` / `v1.2`, `DEC-001`–`DEC-017`, and the `SAF-03` refinement.
 - Re-verified in `numbat-dev:jazzy`: `docker compose run --rm pytest` passed **340/340** across 7 packages (`config` 45, `bench` 28, `laptop` 121, `perception` 18, `perception/detection_eval` 17, `vla/policy` 8, `tools` 103; exit 0).
+
+## Update 2026-12-07 — decision logs reconciled (Claude Code, for Dmytro)
+
+**Why:** the PR's `context/01` and `context/04` had been rewritten and no longer matched the project docs that issue #2 asks for ("current project versions"). The two decision logs gave DEC-002, 003, 005 and 008 different meanings, and the repo log was missing DEC-018 (#137).
+
+| Change | Detail |
+|---|---|
+| `context/01` | Replaced with the project doc **v1.7** (identical copy). v1.7 adds DEC-012 (spec v1, §2) and DEC-013 (SAF-03 return-home exception, §11.2 + register) to the project doc |
+| `context/04` | Replaced with the project doc **v1.4**: project wording of DEC-001…011 kept, **DEC-012…017 adopted from this PR's log** (same numbers and meaning, so `config/objects.yaml` "DEC-012" stays valid), DEC-018 added |
+| `context/02`, `03` → v1.1 | Kept from this PR; references fixed: old `DEC-005` → `DEC-001`/`DEC-014`; `DEC-002` → `SYS-02`/`DEC-008`; G-13 / demos → scripted expert (`DEC-018`) |
+| `tools/tests/test_context_specs.py` | Reads each doc's own version header; IDs may be bold or plain in tables; DEC-001…018 listed once, in order, with all 7 cells; SAF-03 and DEC-012 checks kept |
+| `context/README.md` | 01 and 04 are mirrors of the project docs: change both sides in the same PR |
+
+**Check:** `pytest tools/tests/test_context_specs.py`: 5 passed. Code references (DEC-001, 004, 006, 007, 009, 010, 012, 018) all keep their meaning.

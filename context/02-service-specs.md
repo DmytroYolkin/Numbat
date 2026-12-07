@@ -1,12 +1,12 @@
 # 02 — Service Specifications, Deliverables & Engineering Specs
 
-**Version:** `v1.0` · **Status:** active · **Authors:** Dmytro, Nazar, Maksym
+**Version:** `v1.1` · **Status:** active · **Authors:** Dmytro, Nazar, Maksym
 
 ## §1 Service & Process Boundaries
 
 1. **Laptop Control & Speech Service (`laptop/`):** Serves control page & dashboard, runs `faster-whisper` (`int8`) + `CommandParser`, exposes HTTPS via Cloudflare quick tunnel (with offline self-signed & dictation fallbacks), and communicates with the robot over `rosbridge` (`/task_command`, `/task_status`, `/task_report`, `/control_heartbeat`, `/metrics`).
 2. **Robot ROS 2 Jazzy Stack (`ros2_ws/src/`):** Runs navigation, perception, coordination, `station_align`, `arm_driver`, and `vla_adapter` in the lab Jazzy container (`/group/ws/src`, no `sudo`).
-3. **Isolated VLA Process (`vla/`):** Runs `SmolVLA` / `X-VLA` inference in its own pinned Python environment (`SYS-03`, `DEC-005`) and exchanges observations and timestamped `ActionChunk` messages with `vla_adapter`.
+3. **Isolated VLA Process (`vla/`):** Runs `SmolVLA` / `X-VLA` inference in its own pinned Python environment (`SYS-03`, `DEC-001`, `DEC-014`) and exchanges observations and timestamped `ActionChunk` messages with `vla_adapter`.
 4. **Configuration Single Source of Truth (`config/`):** `objects.yaml`, `arena.yaml`, `robot.yaml`, `models.yaml` (validated by `numbat_config`, `DEC-010`).
 
 ## §2 Deliverables Register (`DEL-01`–`DEL-10`)
@@ -41,8 +41,8 @@ Specs `G-04`, `G-05`, `G-07`, and `G-09`–`G-15` are formally adopted into Numb
 | **G-09** | Cheapest passing controller | Compare Nav2 controllers (`RPP`, `DWB`, `MPPI`) under identical tolerances and keep the lowest-CPU option passing `NAV-08` (`#35`) |
 | **G-10** | Lab safety layer | Independent lab container safety layer (`§5` below): `0.4 m/s` max linear, `1.5 rad/s` max angular, `0.5 s` `cmd_vel` timeout (`config/robot.yaml`) |
 | **G-11** | Live observability | Publish `tegrastats` + node latency/rate/deadline-miss metrics on `/metrics` and render on live dashboard (`#69`, `#70`) |
-| **G-12** | Speech compute placement | Whisper runs on the laptop (`DEC-002`); Jetson memory/compute increment is accounted for in budget (`#8`) only as a rejected alternative |
-| **G-13** | Repeatable demo placement | All VLA demonstrations are recorded from taped floor marks (`DEC-009`) over the full pick-zone grid without nuisance cues (`#58`) |
+| **G-12** | Speech compute placement | Whisper runs on the laptop (`SYS-02`, justified under `DEC-008`); Jetson memory/compute increment is accounted for in budget (`#8`) only as a rejected alternative |
+| **G-13** | Repeatable demo placement | Robot on taped floor marks (`DEC-009`); demonstrations from the scripted expert with self-reset over the measured grasp-feasibility zone, no nuisance cues (`DEC-018`, `#137`) |
 | **G-14** | Frozen interface contract | Topics, QoS profiles, actions, and services match [`docs/topics.md`](../docs/topics.md) (`#4`, `#68`, `#74`) |
 | **G-15** | Lab isolation & domain ID | Each robot uses its assigned `ROS_DOMAIN_ID` (never shared `0`), `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET`, no `sudo`, `/group/ws/src` (`#10`, `#19`, `#68`) |
 
@@ -57,4 +57,5 @@ The lab robot container enforces an independent velocity-limiter / watchdog laye
 
 ## Changelog
 
+- **v1.1** — 7 Dec 2026: DEC references aligned with the reconciled decision log (`context/04` v1.4): DEC-001/014 instead of the old DEC-005 wording; G-12 under SYS-02/DEC-008; G-13 → scripted expert (DEC-018).
 - **v1.0** — Initial service specs, `DEL-01`–`DEL-10` deliverables, and `G-01`–`G-15` engineering specs (`DEC-008`, `#2`).
