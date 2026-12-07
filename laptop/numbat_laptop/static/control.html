@@ -163,6 +163,11 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const STATE_TEXT = { idle: "Idle", running: "Running", pausing: "Pausing…", paused: "Paused", stopping: "Stopping" };
+const urlCode = new URLSearchParams(location.search).get("code");
+if (urlCode) {
+  localStorage.setItem("numbat_code", urlCode);
+  try { history.replaceState(null, "", location.pathname); } catch (_) {}
+}
 let code = localStorage.getItem("numbat_code") || "";
 let config = { classes: [], max_clip_s: 6, speech: true };
 let last = { status: {}, report: null, connected: false, at: 0 };
