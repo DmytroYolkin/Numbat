@@ -211,6 +211,10 @@ def _check_robot(d: dict) -> list[str]:
     if isinstance(poly, list) and len(poly) >= 3 and _polygon_area(poly) <= 0:
         e.append("robot.yaml: arm.pick_zone_polygon_m has zero area (points on one line)")
 
+    kin = arm.get("kinematics")
+    if kin is not None and len(kin["dh"]) != arm["dof"]:
+        e.append(f"robot.yaml: arm.kinematics.dh has {len(kin['dh'])} rows, dof is {arm['dof']}")
+
     for name in ("depth", "lidar"):
         s = sensors[name]
         if s["min_range_m"] >= s["max_range_m"]:
