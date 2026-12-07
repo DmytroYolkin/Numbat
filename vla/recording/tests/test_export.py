@@ -71,3 +71,22 @@ def test_failed_episode_rejected_before_output_created(tmp_path):
     with pytest.raises(ValueError, match="failed-motion"):
         module.export(tmp_path / "raw", tmp_path / "dataset")
     assert not (tmp_path / "dataset").exists()
+
+
+def test_jpeg_staged_episode_exports_cleanly(tmp_path):
+    meta = dict(instruction="Pick mock screwdriver", class_id="screwdriver", box_id="box-1",
+                specimen_id="MOCK-JPG", position_cell="mock-A1", session_id="mock-only", distractor=False)
+    s = Session(tmp_path / "raw", meta, [f"joint{i}" for i in range(1, 7)],
+                action_source="label", image_format="jpeg")
+    s.start(0)
+    for i in range(6):
+        t = i / 10
+        s.update("base", t, (16, 12, bytes([10, 20, 30]) * 192))
+        s.update("wrist", t, (16, 12, bytes([40, 50, 60]) * 192))
+        s.update("state", t, [0.1] * 6 + [0.4])
+        s.label(t, [0.2] * 6 + [0.5])
+        s.tick(t)
+    ep_dir, _ = s.stop(0.6)
+    assert len(list(ep_dir.glob("*.jpg"))) == 12
+    report = module.export(tmp_path / "raw", tmp_path / "dataset")
+    assert report["episodes"] == 1 and report["frames"] == 6

@@ -67,6 +67,7 @@ Compatibility rules:
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | collision_monitor (single owner of the wheels, §10.4) | base driver | 20 Hz (> 2 Hz lab timeout, G-10) | `RELIABLE` |
 | `/joint_states` | `sensor_msgs/msg/JointState` (6 joints + `gripper` 0..1) | arm_driver | robot_state_publisher, vla_adapter, metrics | ≥ 10 Hz (EC-04) | `RELIABLE` (sub: `SENSOR`) |
 | `/action_chunks` | `numbat_interfaces/msg/ActionChunk` | vla_adapter | arm_driver (chunk guards, #56) | per chunk (≈ 1–5 Hz) | `RELIABLE` |
+| `/recording/action_label` | `sensor_msgs/msg/JointState` (6 joints + `gripper` 0..1) | session_runner (#142) | numbat_recording (`action_source=label`, #143) | ≥ 10 Hz | `RELIABLE` |
 | `/vla/active_goal` | `std_msgs/msg/String` (goal_id; `""` = none) | vla_adapter | arm_driver (chunk guards: only chunks of this goal may move the arm, #56) | on change | `LATCHED` |
 | `/interlock/base_stopped` | `std_msgs/msg/Bool` | coordinator | arm_driver, vla_adapter (arm moves only when true, SAF-04) | on change | `LATCHED` |
 | `/metrics` | `diagnostic_msgs/msg/DiagnosticArray` | metrics | rosbridge (dashboard) | 1–2 Hz | `RELIABLE` |
@@ -97,6 +98,9 @@ Action topics use the ROS 2 defaults (goal/result services reliable, feedback an
 | `target_memory/reset` | `std_srvs/srv/Trigger` | target_memory | coordinator (new task) |
 | `yolo_seg/set_paused` | `std_srvs/srv/SetBool` | yolo_seg | coordinator (pause in phases 4–5, §8.1) |
 | `arm/carry_pose` | `std_srvs/srv/Trigger` | arm_driver | vla_adapter, coordinator |
+| `recording/start` | `numbat_interfaces/srv/StartRecording` | numbat_recording | session_runner (#142, #143) |
+| `recording/stop` | `std_srvs/srv/Trigger` | numbat_recording | session_runner (#142, #143) |
+| `recording/discard` | `std_srvs/srv/Trigger` | numbat_recording | session_runner (#142, #143) |
 
 ## Rules
 
