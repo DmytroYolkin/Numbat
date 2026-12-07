@@ -1,6 +1,7 @@
 """Unit tests for tools/lab_up.sh, tools/bag_presets.sh, and docs/lab-runbook.md (#10)."""
 from __future__ import annotations
 
+import ast
 import os
 from pathlib import Path
 import re
@@ -107,6 +108,42 @@ def test_bag_presets_dry_run_and_topics_documented(script: str, preset: str):
     documented = _documented_topics()
     for topic in topics:
         assert topic in documented, f"Preset {preset} topic {topic!r} not in docs/topics.md"
+
+
+def test_vla_recorder_camera_topics_match_docs_and_bag_preset():
+    recorder = REPO_ROOT / "ros2_ws/src/numbat_recording/numbat_recording/node.py"
+    tree = ast.parse(recorder.read_text(encoding="utf-8"))
+    recording_arm = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "RecordingArm")
+    init = next(node for node in recording_arm.body if isinstance(node, ast.FunctionDef) and node.name == "__init__")
+    defaults = next(
+        node.value for node in init.body if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "defaults" for target in node.targets)
+    )
+    camera_params = {"base_image_topic", "wrist_image_topic"}
+    camera_defaults = {
+        key.value: ast.literal_eval(value)
+        for key, value in zip(defaults.keys, defaults.values)
+        if isinstance(key, ast.Constant) and key.value in camera_params
+    }
+    assert camera_defaults.keys() == camera_params
+
+    readme = (REPO_ROOT / "vla/recording/README.md").read_text(encoding="utf-8")
+    example = dict(re.findall(r"-p ((?:base|wrist)_image_topic):=([\w/]+)", readme))
+    assert example == camera_defaults
+
+    expected = {"/" + name.lstrip("/") for name in camera_defaults.values()}
+    table = (DOCS_DIR / "topics.md").read_text(encoding="utf-8")
+    recorder_topics = {
+        match.group(1)
+        for row in table.splitlines()
+        if "numbat_recording" in row
+        and (match := re.match(r"\| `(/[^ `]+/image_raw)` \|", row))
+    }
+    assert recorder_topics == expected
+
+    result = _run(["bash", str(TOOLS_DIR / "record_vla.sh"), "--list-topics"])
+    assert result.returncode == 0, result.stderr
+    assert {topic for topic in result.stdout.splitlines() if topic.endswith("/image_raw")} == expected
 
 
 def test_no_sudo_in_lab_scripts():
