@@ -71,6 +71,11 @@ def test_lab_up_help_and_dry_run():
     assert "colcon build" not in res_scen.stdout
     assert "scenario:=failed_pick" in res_scen.stdout
 
+    res_nav = _run(["bash", str(TOOLS_DIR / "lab_up.sh"), "--dry-run", "--no-pull", "nav", "--", "controller:=mppi"])
+    assert res_nav.returncode == 0, res_nav.stderr
+    assert "colcon build --symlink-install --packages-up-to numbat_nav" in res_nav.stdout
+    assert "ros2 launch numbat_nav nav2.launch.py controller:=mppi" in res_nav.stdout
+
 
 def test_lab_up_unknown_layer_fails_cleanly():
     res = _run(["bash", str(TOOLS_DIR / "lab_up.sh"), "nonexistent_layer"])
