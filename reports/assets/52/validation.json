@@ -1,0 +1,90 @@
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [
+    "spk03_001: clipping",
+    "spk02_001: clipping",
+    "spk02_002: clipping",
+    "spk02_003: clipping",
+    "spk02_008: clipping",
+    "spk02_013: clipping",
+    "spk02_015: clipping",
+    "spk02_019: clipping",
+    "spk02_021: clipping",
+    "spk01_017: clipping",
+    "spk01_020: clipping",
+    "spk01_022: clipping",
+    "spk03_003: clipping",
+    "spk03_005: clipping",
+    "spk04_001: clipping",
+    "spk03_013: clipping",
+    "spk04_011: clipping",
+    "spk04_012: clipping",
+    "spk04_013: clipping",
+    "spk04_016: clipping",
+    "spk04_017: clipping",
+    "spk04_019: clipping",
+    "spk04_022: clipping",
+    "spk04_008: clipping",
+    "spk04_009: clipping",
+    "spk05_001: clipping",
+    "spk05_002: clipping",
+    "spk05_004: clipping",
+    "spk05_022: clipping",
+    "spk05_023: clipping",
+    "spk06_002: clipping",
+    "spk06_017: clipping",
+    "spk06_018: clipping",
+    "spk06_022: clipping",
+    "spk06_023: clipping",
+    "spk09_008: clipping",
+    "spk09_017: clipping",
+    "spk10_003: clipping",
+    "spk10_020: clipping",
+    "spk10_025: clipping"
+  ],
+  "summary": {
+    "total_planned": 250,
+    "recorded_total": 250,
+    "commands": 150,
+    "negatives": 100,
+    "speakers": {
+      "spk01": 25,
+      "spk02": 25,
+      "spk03": 25,
+      "spk04": 25,
+      "spk05": 25,
+      "spk06": 25,
+      "spk07": 25,
+      "spk08": 25,
+      "spk09": 25,
+      "spk10": 25
+    },
+    "devices": {
+      "laptop": 76,
+      "phone_1": 124,
+      "phone_2": 50
+    },
+    "distances_m": {
+      "0.5": 127,
+      "1.0": 123
+    },
+    "actions": {
+      "collect": 60,
+      "continue": 20,
+      "pause": 20,
+      "sort": 30,
+      "stop": 20
+    },
+    "negative_categories": {
+      "negation": 30,
+      "question": 30,
+      "unknown_object": 20,
+      "unrelated": 20
+    },
+    "duration_min_s": 0.583,
+    "duration_median_s": 2.078,
+    "duration_max_s": 5.895,
+    "duration_total_s": 555.23
+  }
+}

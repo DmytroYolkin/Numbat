@@ -9,3 +9,4 @@ Engineering docs: topic/QoS table, setup guides, lab runbook, and architecture e
 - [`topics.md`](topics.md): ROS 2 topic, action, service, and QoS contract.
 - [`budget.md`](budget.md): Jetson 8 GB memory, GPU-time, and roofline planning budget.
 - [`vla-scripted-collection.md`](vla-scripted-collection.md): VLA demonstrations by a scripted expert with self-reset: loop, expert, robustness, recording, gates G0–G4 (DEC-018, `#137`).
+- [`demonstration-protocol.md`](demonstration-protocol.md): Printable operator protocol and pre/post-session checklist for scripted VLA sessions (`#145`).

@@ -5,10 +5,12 @@ import time
 import rclpy
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import Image, Joy
+from sensor_msgs.msg import Image, JointState, Joy
+from std_srvs.srv import Trigger
 
 from numbat_arm_driver.core import Point, jog_points
 from numbat_arm_driver.node import ArmNode
+from numbat_interfaces.srv import StartRecording
 from .session import Session
 
 
@@ -27,14 +29,16 @@ class RecordingArm(ArmNode):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         defaults = {"recording_root": "", "episode_config": "", "recording_fps": 10,
-                    "max_age_s": 0.15, "max_skew_s": 0.10,
-                    "base_image_topic": "camera/base/image_raw", "wrist_image_topic": "camera/wrist/image_raw",
+                    "max_age_s": 0.15, "max_skew_s": 0.05,
+                    "action_source": "dispatched", "image_format": "jpeg", "jpeg_quality": 95,
+                    "base_image_topic": "camera/color/image_raw", "wrist_image_topic": "wrist_camera/image_raw",
+                    "action_label_topic": "recording/action_label",
                     "record_start_button": 1, "record_stop_button": 2, "record_discard_button": 3,
                     "gripper_open_button": 4, "gripper_close_button": 5, "gripper_step": 0.02}
         for key, value in defaults.items():
             self.declare_parameter(key, value)
-        if not self.value("recording_root") or not self.value("episode_config"):
-            raise ValueError("recording_root and episode_config required")
+        if not self.value("recording_root"):
+            raise ValueError("recording_root required")
         buttons = [self.value(k) for k in ("deadman_button", "record_start_button", "record_stop_button",
                                           "record_discard_button", "gripper_open_button", "gripper_close_button")]
         if min(buttons) < 0 or len(set(buttons)) != 6:
@@ -43,10 +47,30 @@ class RecordingArm(ArmNode):
             raise ValueError("gripper_step must be in (0,0.1]")
         if self.value("base_image_topic") == self.value("wrist_image_topic"):
             raise ValueError("Two distinct camera topics required")
-        with open(self.value("episode_config"), encoding="utf-8") as source:
-            metadata = json.load(source)
-        self.session = Session(self.value("recording_root"), metadata, self.driver.names,
-            fps=self.value("recording_fps"), max_age_s=self.value("max_age_s"), max_skew_s=self.value("max_skew_s"))
+        metadata = None
+        if self.value("episode_config"):
+            with open(self.value("episode_config"), encoding="utf-8") as source:
+                metadata = json.load(source)
+        self.session = Session(
+            self.value("recording_root"),
+            metadata,
+            self.driver.names,
+            fps=self.value("recording_fps"),
+            max_age_s=self.value("max_age_s"),
+            max_skew_s=self.value("max_skew_s"),
+            action_source=self.value("action_source"),
+            image_format=self.value("image_format"),
+            jpeg_quality=self.value("jpeg_quality"),
+        )
+        # Share ArmNode's single serial read per publish tick; never double-poll the backend.
+        publish_state = self.states.publish
+
+        def capture_state(message):
+            publish_state(message)
+            if hasattr(self, "session"):
+                self.session.update("state", time.monotonic(), list(message.position))
+
+        self.states.publish = capture_state
         # Observe the actual guarded serial dispatch, not the incoming Joy request.
         # #17 remains the sole owner of guards, cancellation and serial IO.
         command = self.driver.backend.command
@@ -59,18 +83,78 @@ class RecordingArm(ArmNode):
         self.images = [self.create_subscription(Image, self.value(f"{camera}_image_topic"),
             lambda msg, camera=camera: self._image(camera, msg), qos_profile_sensor_data)
             for camera in ("base", "wrist")]
+        self.label_sub = self.create_subscription(
+            JointState, self.value("action_label_topic"), self._label, 10, callback_group=self.callbacks
+        )
+        self.start_srv = self.create_service(
+            StartRecording, "recording/start", self._srv_start, callback_group=self.callbacks
+        )
+        self.stop_srv = self.create_service(
+            Trigger, "recording/stop", self._srv_stop, callback_group=self.callbacks
+        )
+        self.discard_srv = self.create_service(
+            Trigger, "recording/discard", self._srv_discard, callback_group=self.callbacks
+        )
         self.record_timer = self.create_timer(1 / self.session.fps, self._record)
         # ArmNode subscribes to arm/joy with this overridden callback.
-        self.get_logger().info("Episode controls active; action labels follow guarded backend dispatch")
+        self.get_logger().info(f"Episode controls active (action_source={self.session.action_source})")
 
     def _publish(self):
         super()._publish()
-        if hasattr(self, "session"):
-            try:
-                angles, gripper = self.driver.read_state()
-                self.session.update("state", time.monotonic(), [*angles, gripper])
-            except Exception as error:
-                self.session.invalidate(error)
+        if hasattr(self, "session") and self.driver.fault:
+            self.session.invalidate(self.driver.fault)
+
+    def _label(self, msg):
+        try:
+            if len(msg.position) != 7:
+                raise ValueError("action_label must provide 6 joint positions + gripper")
+            self.session.label(time.monotonic(), msg.position)
+        except Exception as error:
+            self.session.invalidate(error)
+
+    def _srv_start(self, request, response):
+        try:
+            metadata = json.loads(request.metadata_json) if request.metadata_json.strip() else None
+            self.session.start(time.monotonic(), metadata=metadata)
+            response.success = True
+            response.message = str(self.session.pending)
+        except Exception as error:
+            response.success = False
+            response.message = str(error)
+        return response
+
+    def _srv_stop(self, request, response):
+        try:
+            with self._submission_lock:
+                if self._future is not None:
+                    if not self._future.done():
+                        raise ValueError("Wait for the current motion to finish before stopping the episode")
+                    if self._future.cancelled() or self._future.result().outcome != "success":
+                        self.session.invalidate("Last motion failed or was cancelled")
+                committed, report = self.session.stop(time.monotonic())
+            self.driver.cancel()
+            response.success = True
+            response.message = json.dumps({
+                "path": str(committed),
+                "frames_recorded": report["frames_recorded"],
+                "dropped_frames": report["dropped_frames"],
+                "exportable": report["exportable"],
+            })
+        except Exception as error:
+            response.success = False
+            response.message = str(error)
+        return response
+
+    def _srv_discard(self, request, response):
+        try:
+            self.session.discard()
+            self.driver.cancel()
+            response.success = True
+            response.message = "Discarded"
+        except Exception as error:
+            response.success = False
+            response.message = str(error)
+        return response
 
     def _image(self, camera, msg):
         try:

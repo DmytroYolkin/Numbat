@@ -33,7 +33,7 @@ def test_complete_episode_metadata_clocks_and_distinct_action(tmp_path):
     assert report["metadata"] == META
     assert report["frames"][0]["action"] != report["frames"][0]["observation.state"]
     assert report["frames"][0]["source_stamp_s"]["base"] != report["frames"][0]["source_stamp_s"]["wrist"]
-    assert len(list(path.glob("*.ppm"))) == 40
+    assert len(list(path.glob("*.png"))) == 40
     assert json.loads((path / "episode.json").read_text())["exportable"]
 
 
@@ -112,3 +112,60 @@ def test_failure_between_episodes_clears_previous_target(tmp_path):
     _, report = s.stop(1.1)
     assert report["drop_reasons"] == {"scheduler": 0, "no_dispatched_action": 1}
     assert not report["exportable"]
+
+
+def test_per_episode_metadata_and_action_source_label(tmp_path):
+    s = Session(tmp_path, joint_names=NAMES, action_source="label")
+    with pytest.raises(ValueError):
+        s.start(0.0)
+    ep1_meta = {**META, "specimen_id": "SPEC-1", "position_cell": "r180_t10"}
+    ep2_meta = {**META, "specimen_id": "SPEC-2", "position_cell": "r220_t-15", "distractor": True}
+    s.start(0.0, metadata=ep1_meta)
+    for i in range(5):
+        t = i / 10
+        s.update("base", t, (4, 3, bytes([10, 20, 30]) * 12))
+        s.update("wrist", t, (4, 3, bytes([40, 50, 60]) * 12))
+        s.update("state", t, [0.0] * 6 + [0.4])
+        s.dispatched(t, [0.99] * 6 + [0.1])  # must be ignored in label mode
+        s.label(t, [0.25] * 6 + [0.8])
+        s.tick(t)
+    _, rep1 = s.stop(0.5)
+    assert rep1["exportable"] and rep1["action_source"] == "label"
+    assert rep1["metadata"] == ep1_meta
+    assert rep1["frames"][0]["action"] == [0.25] * 6 + [0.8]
+
+    s.start(2.0, metadata=ep2_meta)
+    for i in range(3):
+        t = 2.0 + i / 10
+        s.update("base", t, (4, 3, bytes([10, 20, 30]) * 12))
+        s.update("wrist", t, (4, 3, bytes([40, 50, 60]) * 12))
+        s.update("state", t, [0.1] * 6 + [0.3])
+        s.label(t, [0.35] * 6 + [0.6])
+        s.tick(t)
+    _, rep2 = s.stop(2.3)
+    assert rep2["exportable"] and rep2["metadata"] == ep2_meta
+
+
+def test_50ms_skew_threshold_drops_60ms_skew(tmp_path):
+    s = make_session(tmp_path)
+    assert s.max_skew == 0.05
+    s.start(10.0)
+    s.update("base", 9.94, (4, 3, bytes(36)))
+    s.update("wrist", 10.0, (4, 3, bytes(36)))
+    s.update("state", 10.0, [0.0] * 6 + [0.4])
+    s.dispatched(10.0, [0.01] * 6 + [0.5])
+    s.tick(10.0)
+    _, report = s.stop(10.1)
+    assert not report["exportable"]
+    assert report["drop_reasons"]["receive_skew"] == 1
+
+
+@pytest.mark.parametrize("fmt,ext", [("jpeg", "jpg"), ("ppm", "ppm")])
+def test_image_formats(tmp_path, fmt, ext):
+    s = Session(tmp_path, META, NAMES, image_format=fmt)
+    s.start(0.0)
+    inputs(s, 0.0)
+    s.tick(0.0)
+    path, report = s.stop(0.1)
+    assert report["exportable"] and report["image_format"] == fmt
+    assert len(list(path.glob(f"*.{ext}"))) == 2
