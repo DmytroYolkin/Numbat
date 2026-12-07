@@ -2,6 +2,7 @@
 import math
 from pathlib import Path
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -95,28 +96,31 @@ def test_pause_and_resume_stops_output_and_unloads_backend(ros):
 
 
 def test_rate_limit_caps_output_frequency(ros, monkeypatch):
-    rate_hz = 4.0
-    gate_s = []  # node monotonic time of every inference the rate gate let through
-    ensure_backend = YoloSegNode._ensure_backend
+    from numbat_yolo_seg import node as yolo_module
 
-    def recording(self):
-        gate_s.append(self._last_infer_mono)  # set by the gate in _on_image right before this call
-        return ensure_backend(self)
+    seen = []
+    ros.node.create_subscription(DetectionArray, "detections", seen.append, SENSOR)
+    node = ros.add(YoloSegNode(parameter_overrides=[
+        Parameter("config_dir", value=str(ROOT / "config")),
+        Parameter("backend", value="mock"),
+        Parameter("rate_hz", value=4.0),
+    ]))
+    assert wait_for(lambda: node.pub.get_subscription_count() > 0, timeout=10.0)
 
-    monkeypatch.setattr(YoloSegNode, "_ensure_backend", recording)
-    t0 = time.monotonic()
-    _, _, seen, cam_stamps, _ = _setup_node(ros, rate_hz=rate_hz, replay_rate_hz=30.0)
-    # Liveness, with a timeout that a loaded CI runner cannot hit (#156): the replay may run far below 30 Hz.
-    assert wait_for(lambda: len(cam_stamps) >= 15 and len(seen) >= 3, timeout=15.0)
-    time.sleep(0.6)
-    n_seen, n_cam, gates = len(seen), len(cam_stamps), list(gate_s)
-    elapsed_s = time.monotonic() - t0
-    # The cap itself, on the gate's own clock: CPU load can only make inferences sparser, never denser.
-    gaps = [b - a for a, b in zip(gates, gates[1:])]
-    assert len(gaps) >= 2 and min(gaps) >= 1.0 / rate_hz, gaps
-    # End to end: no more detections than the cap allows in the whole test, and frames were dropped.
-    assert 1 <= n_seen <= len(gates) <= int(elapsed_s * rate_hz) + 1, (n_seen, len(gates), elapsed_s)
-    assert n_seen < n_cam
+    ticks = iter((0.0, 0.125, 0.25, 0.375, 0.5))
+    monkeypatch.setattr(yolo_module, "time", SimpleNamespace(
+        monotonic=lambda: next(ticks), perf_counter=time.perf_counter,
+    ))
+    pixels = np.full((16, 16, 3), 170, dtype=np.uint8)
+    for index in range(5):
+        msg = make_image(pixels, "rgb8", "camera_color_optical_frame")
+        msg.header.stamp.sec = index + 1
+        node._on_image(msg)
+
+    expected = [1, 3, 5]  # 8 Hz input, 4 Hz limit, including the exact boundary.
+    assert len(node.latencies_ms) == len(expected)
+    assert wait_for(lambda: len(seen) >= len(expected), timeout=10.0)
+    assert [msg.header.stamp.sec for msg in seen] == expected
 
 
 def test_bgr8_encoding_supported(ros):

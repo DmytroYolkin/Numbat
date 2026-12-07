@@ -23,7 +23,7 @@ In a separate shell/environment (repository root):
 
 ```bash
 uv sync --frozen --extra cpu --project vla/env/train
-uv run --frozen --no-sync --project vla/env/train pytest vla/recording/tests -v
+uv run --frozen --no-sync --with-editable ./config --project vla/env/train pytest vla/recording/tests -v
 ```
 
 This writes **two mock episodes**, exports them using `LeRobotDataset.create`, and
@@ -40,9 +40,13 @@ Example ROS command, **mock by default** (absolute paths required for outputs/co
 ros2 run numbat_recording recording_arm --ros-args \
   -p recording_root:=/group/data/demos-raw \
   -p episode_config:=/group/ws/src/numbat/vla/recording/episode.example.json \
-  -p base_image_topic:=/camera/base/image_raw \
-  -p wrist_image_topic:=/camera/wrist/image_raw
+  -p base_image_topic:=camera/color/image_raw \
+  -p wrist_image_topic:=wrist_camera/image_raw
 ```
+
+These defaults match the [topic table](../../docs/topics.md) and
+`tools/record_vla.sh` in the root namespace. If the lab camera wrapper publishes
+under its own namespace, pass the actual image topic names as overrides.
 
 Provide RGB8 or BGR8 images and a gamepad publisher on `arm/joy` in the same namespace.
 The #17 `interlock/base_stopped` confirmation is required for every jog. This recorder

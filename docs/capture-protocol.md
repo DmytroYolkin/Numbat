@@ -1,16 +1,13 @@
 # Numbat capture protocol v0.2 (#39)
 
-No physical collection is claimed. This robot-free protocol supports PER-01 / DEL-06;
-object/box specifications are frozen in #12 (#104), and real specimens will be
-identified through #13.
+This protocol supports PER-01 / DEL-06. Object and box specifications are tracked in
+`config/objects.yaml` and physical specimens are registered in #13.
 
 ## Before the session
 
-- Use canonical classes and YOLO indices from `config/objects.yaml`. Record six
-  distinct brands/colours/specimens for each required class; optional blocks are a
-  separate extension and must not reduce the required-class coverage.
-- Reserve three specimens/class for training, one for validation and two for test.
-  Thus nine/three/six physical specimens are disjoint across the three splits.
+- Use canonical classes and YOLO indices from `config/objects.yaml`. Optional blocks
+  are a separate extension and must not reduce the required-class coverage.
+- Use the IDs and split assignments in [`config/specimens.yaml`](../config/specimens.yaml) (DEC-019).
   Keep the final test specimen set hidden from model/threshold tuning.
 - Assign unique session IDs; never put specimens reserved for different splits in
   the same session, even in different frames. Shared sessions/specimens connect all
@@ -24,7 +21,7 @@ identified through #13.
 
 | Component | Allocation | Total frames | Train / val / test target |
 |---|---|---:|---|
-| Core required objects | 18 specimens × 3 lighting levels × 2 floors × 4 rotations; 5 retained frames/condition for train, 3 for val/test | 1728 | 1080 / 216 / 432 |
+| Core required objects | Registered core specimens across 3 lighting levels × 2 floors × 4 rotations. Allocate each split's frame target evenly across its specimens and conditions. | 1728 | 1080 / 216 / 432 |
 | Empty floor and confusers/clutter | Independent sessions covering markers, caps, bottles, shadows and allowed overlap | 432 | 270 / 54 / 108 |
 | Held-out demo-room conditions | Independent demo-room sessions with each split's reserved specimens | 240 | 150 / 30 / 60 |
 | **Total** | Planning target; reject unusable frames and recapture to replace them | **2400** | **1500 / 300 / 600** |
@@ -32,9 +29,9 @@ identified through #13.
 Demo-room images are 10% of the total. These are capture targets, not claims about
 data already recorded. Fixed specimen/session reservations take priority over exact
 ratios; the exporter targets 62.5/12.5/25, matching #44, while fixed split
-reservations and leakage prevention take priority. Core arithmetic is
-9 train specimens × 24 conditions × 5 frames = 1080,
-3 val specimens × 24 × 3 = 216, and 6 test specimens × 24 × 3 = 432. Never duplicate frames to reach a target count.
+reservations and leakage prevention take priority. Divide each split's core frame
+budget across its registered core specimens and the 24 conditions, and distribute the
+remainder evenly. Never duplicate frames to reach a target count.
 
 Lighting: diffuse bright, dim, and strong directional/backlit. Record actual measured
 lux if available; otherwise use the descriptive level without inventing lux values.
