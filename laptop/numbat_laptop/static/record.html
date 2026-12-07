@@ -126,8 +126,9 @@
       <div class="hint" id="expectText"></div>
     </div>
 
-    <button class="ptt" id="pttBtn" type="button">Tap or Hold to Talk</button>
-    <div class="hint" id="pttHint">Tap once to start and tap again to save, or hold while speaking.</div>
+    <div class="err" id="errBox"></div>
+    <button class="ptt" id="pttBtn" type="button">Tap to Start Recording</button>
+    <div class="hint" id="pttHint">Tap once to start recording, then tap again to stop and save.</div>
 
     <div class="actions">
       <button id="prevBtn" type="button">Prev</button>
@@ -138,7 +139,6 @@
     <div id="takeBox" style="margin-top:10px">
       <div class="hint" id="takeStatus">Not recorded yet.</div>
       <div class="meter"><div id="loudBar"></div></div>
-      <div class="err" id="errBox"></div>
       <audio id="player" controls style="display:none"></audio>
     </div>
   </div>
@@ -288,36 +288,54 @@ $("nextUnrecBtn").onclick = () => {
   if (anyIdx >= 0) { activeIdx = anyIdx; renderList(); }
 };
 
-let rec = null, chunks = [], stream = null, pressedAt = 0, autoStop = null, timer = null, recStart = 0;
+let rec = null, chunks = [], stream = null, starting = false, autoStop = null, timer = null, recStart = 0;
 const ptt = $("pttBtn");
 function pickMime() {
+  if (typeof MediaRecorder === "undefined") return "";
   for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"])
     if (MediaRecorder.isTypeSupported(m)) return m;
   return "";
 }
 
 async function startRec() {
-  if (rec) return;
+  if (rec || starting) return;
   const p = visiblePrompts()[activeIdx];
   if (!p) return;
   if (!$("consentChk").checked) {
-    $("errBox").textContent = "Please check speaker consent first.";
+    $("errBox").textContent = "Please check the Speaker consent box above first.";
     return;
   }
   $("errBox").textContent = "";
+  starting = true;
+  ptt.disabled = true;
+  ptt.textContent = "Opening mic…";
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-  } catch (e) { $("errBox").textContent = "Microphone blocked: " + e.message; return; }
-  const mime = pickMime();
-  rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-  chunks = [];
-  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-  rec.onstop = () => upload(p, mime || rec?.mimeType || "");
-  rec.start();
-  recStart = performance.now();
-  ptt.classList.add("rec");
-  timer = setInterval(() => { ptt.textContent = `Recording… ${((performance.now() - recStart) / 1000).toFixed(1)} s (tap or release to stop)`; }, 100);
-  autoStop = setTimeout(stopRec, maxClipS * 1000 - 100);
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = pickMime();
+    rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => upload(p, mime || rec?.mimeType || "");
+    rec.start();
+    recStart = performance.now();
+    ptt.classList.add("rec");
+    ptt.disabled = false;
+    ptt.textContent = "Tap to Stop & Save (0.0 s)";
+    timer = setInterval(() => {
+      ptt.textContent = `Tap to Stop & Save (${((performance.now() - recStart) / 1000).toFixed(1)} s)`;
+    }, 100);
+    autoStop = setTimeout(stopRec, maxClipS * 1000 - 100);
+  } catch (e) {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    rec = null;
+    stream = null;
+    ptt.classList.remove("rec");
+    ptt.disabled = false;
+    ptt.textContent = "Tap to Start Recording";
+    $("errBox").textContent = "Microphone error: " + (e && e.message ? e.message : String(e));
+  } finally {
+    starting = false;
+  }
 }
 
 function stopRec() {
@@ -359,20 +377,16 @@ async function upload(promptItem, mime) {
   } catch (e) {
     $("errBox").textContent = String(e);
   }
-  ptt.classList.remove("busy"); ptt.textContent = "Tap or Hold to Talk";
+  ptt.classList.remove("busy"); ptt.disabled = false; ptt.textContent = "Tap to Start Recording";
 }
 
-ptt.addEventListener("contextmenu", (e) => e.preventDefault());
-ptt.addEventListener("selectstart", (e) => e.preventDefault());
-ptt.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  try { ptt.setPointerCapture(e.pointerId); } catch (_) {}
-  if (rec) { stopRec(); return; }
-  pressedAt = performance.now();
-  startRec();
+ptt.addEventListener("click", () => {
+  if (rec) {
+    stopRec();
+  } else {
+    startRec();
+  }
 });
-ptt.addEventListener("pointerup", () => { if (rec && performance.now() - pressedAt > 350) stopRec(); });
-ptt.addEventListener("pointercancel", () => { if (rec && performance.now() - pressedAt > 350) stopRec(); });
 
 checkMic();
 loadPlan();
