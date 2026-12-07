@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Numbat — Speech Test Set Recorder (#52)</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #14181f; --muted: #5a6577; --border: #dce1e8;
+    --accent: #1d4ed8; --danger: #b91c1c; --ok: #15803d; --warn: #b45309; --soft: #eef2ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f131a; --card: #171d26; --text: #eef2f7; --muted: #98a4b8; --border: #2a3444;
+      --accent: #3b82f6; --danger: #ef4444; --ok: #22c55e; --warn: #f59e0b; --soft: #1e293b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 16px/1.45 system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text);
+    padding: 12px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 12px; }
+  @media (min-width: 820px) { .wrap { grid-template-columns: 1.2fr 1fr; align-items: start; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .full { grid-column: 1 / -1; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+  .title { font-weight: 700; font-size: 18px; }
+  .pill { font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-weight: 600; }
+  .pill.ok { color: var(--ok); border-color: var(--ok); }
+  .pill.warn { color: var(--warn); border-color: var(--warn); }
+  .pill.bad { color: var(--danger); border-color: var(--danger); }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  select, input[type=text], input[type=password] {
+    font: inherit; min-height: 44px; padding: 8px 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  .consent { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; cursor: pointer; }
+  .consent input { width: 22px; height: 22px; accent-color: var(--accent); }
+  .promptBox {
+    margin-top: 12px; padding: 16px; border-radius: 12px;
+    background: var(--soft); border: 1px solid var(--border);
+  }
+  .promptMeta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .phrase { font-size: 24px; font-weight: 700; line-height: 1.25; margin: 6px 0; }
+  button {
+    font: inherit; font-weight: 600; min-height: 48px; padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    cursor: pointer; touch-action: manipulation;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .ptt {
+    width: 100%; margin-top: 12px; min-height: 76px; border: none; border-radius: 14px;
+    background: var(--accent); color: #fff; font-size: 19px; font-weight: 700; user-select: none;
+  }
+  .ptt.rec { background: var(--danger); }
+  .ptt.busy { opacity: 0.7; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .meter { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; margin-top: 8px; }
+  .meter > div { height: 100%; width: 0%; background: var(--ok); transition: width 0.2s; }
+  .list { display: grid; gap: 6px; max-height: 420px; overflow-y: auto; margin-top: 10px; }
+  .item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    width: 100%; text-align: left; min-height: 44px; padding: 8px 10px; font-size: 14px;
+  }
+  .item.active { border-color: var(--accent); background: var(--soft); }
+  .item.done { border-left: 4px solid var(--ok); }
+  audio { width: 100%; margin-top: 10px; }
+  .err { color: var(--danger); font-weight: 600; font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card full head">
+    <div>
+      <div class="title">Numbat Speech Test Set (#52)</div>
+      <div class="hint" id="progressText">Loading plan…</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="pill" id="countBadge">0 / 250</span>
+      <span class="pill warn" id="micBadge">Checking mic…</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label>Speaker
+        <select id="speakerSel"></select>
+      </label>
+      <label>Device
+        <select id="deviceSel">
+          <option value="laptop">laptop</option>
+          <option value="phone_1">phone_1</option>
+          <option value="phone_2">phone_2</option>
+        </select>
+      </label>
+      <label>Distance (m)
+        <select id="distanceSel">
+          <option value="0.5">0.5 m</option>
+          <option value="1.0">1.0 m</option>
+        </select>
+      </label>
+      <label>Room
+        <input id="roomIn" type="text" value="quiet">
+      </label>
+    </div>
+
+    <label class="consent">
+      <input id="consentChk" type="checkbox">
+      <span>Speaker gave consent to record &amp; store this test clip for Numbat (#52).</span>
+    </label>
+
+    <div class="promptBox">
+      <div class="promptMeta">
+        <span class="pill" id="clipIdPill">—</span>
+        <span class="pill" id="splitPill">—</span>
+        <span class="pill" id="catPill">—</span>
+        <span class="pill" id="targetPill">—</span>
+      </div>
+      <div class="phrase" id="phraseText">Select a speaker to begin</div>
+      <div class="hint" id="expectText"></div>
+    </div>
+
+    <button class="ptt" id="pttBtn" type="button">Hold to talk</button>
+    <div class="hint" id="pttHint">Hold button while speaking, or tap once to start and tap again to save.</div>
+
+    <div class="actions">
+      <button id="prevBtn" type="button">Prev</button>
+      <button id="nextUnrecBtn" type="button">Next unrecorded</button>
+      <button id="nextBtn" type="button">Next</button>
+    </div>
+
+    <div id="takeBox" style="margin-top:10px">
+      <div class="hint" id="takeStatus">Not recorded yet.</div>
+      <div class="meter"><div id="loudBar"></div></div>
+      <div class="err" id="errBox"></div>
+      <audio id="player" controls style="display:none"></audio>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head">
+      <strong>Speaker prompts</strong>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+        <input id="unrecOnlyChk" type="checkbox"> Unrecorded only
+      </label>
+    </div>
+    <div class="list" id="promptList"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let code = new URLSearchParams(location.search).get("code") || localStorage.getItem("numbat_code") || "";
+if (code) localStorage.setItem("numbat_code", code);
+
+let plan = [];
+let recorded = {};
+let summary = {};
+let maxClipS = 6.0;
+let activeIdx = 0;
+
+function askCode() {
+  const c = prompt("Enter the access code shown in numbat-control:", code);
+  if (c !== null) { code = c.trim(); localStorage.setItem("numbat_code", code); }
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {});
+  if (code) headers["X-Access-Code"] = code;
+  const res = await fetch(path, Object.assign({}, opts, { headers }));
+  if (res.status === 401) {
+    askCode();
+    if (code) headers["X-Access-Code"] = code;
+    const retry = await fetch(path, Object.assign({}, opts, { headers }));
+    return { status: retry.status, body: await retry.json() };
+  }
+  return { status: res.status, body: await res.json() };
+}
+
+function checkMic() {
+  const ok = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined";
+  $("micBadge").textContent = ok ? "Mic ready" : "Mic needs HTTPS / localhost";
+  $("micBadge").className = "pill " + (ok ? "ok" : "bad");
+  $("pttBtn").disabled = !ok;
+  return ok;
+}
+
+function visiblePrompts() {
+  const spk = $("speakerSel").value;
+  const unrecOnly = $("unrecOnlyChk").checked;
+  return plan.filter((p) => (!spk || p.speaker_id === spk) && (!unrecOnly || !recorded[p.clip_id]));
+}
+
+function renderList() {
+  const items = visiblePrompts();
+  const list = $("promptList");
+  list.innerHTML = "";
+  if (activeIdx >= items.length) activeIdx = Math.max(0, items.length - 1);
+  items.forEach((p, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const rec = recorded[p.clip_id];
+    btn.className = "item" + (idx === activeIdx ? " active" : "") + (rec ? " done" : "");
+    btn.innerHTML = `<span><strong>${p.clip_id}</strong> · ${p.reference_transcript}</span>` +
+      `<span class="pill">${rec ? rec.duration_s + "s" : p.target_distance_m + "m"}</span>`;
+    btn.onclick = () => { activeIdx = idx; renderActive(); renderList(); };
+    list.appendChild(btn);
+  });
+  renderActive();
+}
+
+function renderActive() {
+  const items = visiblePrompts();
+  const p = items[activeIdx];
+  $("countBadge").textContent = `${summary.recorded_total || 0} / ${summary.total_planned || 250}`;
+  $("progressText").textContent = `Commands: ${summary.commands || 0}/150 · Negatives: ${summary.negatives || 0}/100`;
+  if (!p) {
+    $("clipIdPill").textContent = "Done";
+    $("phraseText").textContent = "All prompts in this filter are recorded!";
+    $("expectText").textContent = "";
+    $("player").style.display = "none";
+    return;
+  }
+  $("clipIdPill").textContent = p.clip_id;
+  $("splitPill").textContent = p.split_type;
+  $("splitPill").className = "pill " + (p.split_type === "command" ? "ok" : "warn");
+  $("catPill").textContent = p.category;
+  $("targetPill").textContent = `target: ${p.target_device} @ ${p.target_distance_m} m`;
+  $("phraseText").textContent = p.reference_transcript;
+  $("expectText").textContent = p.expected_rejection
+    ? "Expected parser output: REJECT (negative sample)"
+    : `Expected parser output: ${p.expected_action}` + (p.expected_object_class ? ` (${p.expected_object_class})` : "");
+  $("distanceSel").value = String(p.target_distance_m);
+
+  const rec = recorded[p.clip_id];
+  $("errBox").textContent = "";
+  if (rec) {
+    const warns = (rec.warnings && rec.warnings.length) ? ` · WARNING: ${rec.warnings.join(", ")}` : "";
+    const preview = rec.whisper_preview !== undefined ? ` · Whisper preview: "${rec.whisper_preview}"` : "";
+    $("takeStatus").textContent = `Saved (${rec.device} @ ${rec.distance_m} m, ${rec.duration_s} s, rms=${rec.rms})${warns}${preview}`;
+    $("loudBar").style.width = `${Math.min(100, Math.round(rec.rms * 600))}%`;
+    $("player").src = `/api/record/audio/${encodeURIComponent(p.clip_id)}?t=${Date.now()}&code=${encodeURIComponent(code)}`;
+    $("player").style.display = "block";
+  } else {
+    $("takeStatus").textContent = "Not recorded yet.";
+    $("loudBar").style.width = "0%";
+    $("player").style.display = "none";
+  }
+}
+
+async function loadPlan() {
+  const res = await api("/api/record/plan");
+  if (!res.body.ok) { $("errBox").textContent = res.body.reason || "Failed to load plan"; return; }
+  plan = res.body.plan;
+  recorded = res.body.recorded || {};
+  summary = res.body.summary || {};
+  maxClipS = res.body.max_clip_s || 6.0;
+
+  const sel = $("speakerSel");
+  const prev = sel.value;
+  const speakers = [...new Set(plan.map((p) => p.speaker_id))];
+  sel.innerHTML = speakers.map((s) => `<option value="${s}">${s}</option>`).join("");
+  if (prev && speakers.includes(prev)) sel.value = prev;
+  const current = plan.find((p) => p.speaker_id === sel.value);
+  if (current && !prev) $("deviceSel").value = current.target_device;
+  renderList();
+}
+
+$("speakerSel").onchange = () => {
+  const first = plan.find((p) => p.speaker_id === $("speakerSel").value);
+  if (first) $("deviceSel").value = first.target_device;
+  activeIdx = 0;
+  renderList();
+};
+$("unrecOnlyChk").onchange = () => { activeIdx = 0; renderList(); };
+$("prevBtn").onclick = () => { if (activeIdx > 0) { activeIdx--; renderList(); } };
+$("nextBtn").onclick = () => { const n = visiblePrompts().length; if (activeIdx + 1 < n) { activeIdx++; renderList(); } };
+$("nextUnrecBtn").onclick = () => {
+  const items = visiblePrompts();
+  const next = items.findIndex((p, i) => i > activeIdx && !recorded[p.clip_id]);
+  const anyIdx = next >= 0 ? next : items.findIndex((p) => !recorded[p.clip_id]);
+  if (anyIdx >= 0) { activeIdx = anyIdx; renderList(); }
+};
+
+let rec = null, chunks = [], stream = null, pressedAt = 0, autoStop = null, timer = null, recStart = 0;
+const ptt = $("pttBtn");
+function pickMime() {
+  for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"])
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+
+async function startRec() {
+  if (rec) return;
+  const p = visiblePrompts()[activeIdx];
+  if (!p) return;
+  if (!$("consentChk").checked) {
+    $("errBox").textContent = "Please check speaker consent first.";
+    return;
+  }
+  $("errBox").textContent = "";
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  } catch (e) { $("errBox").textContent = "Microphone blocked: " + e.message; return; }
+  const mime = pickMime();
+  rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  chunks = [];
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = () => upload(p, mime || rec?.mimeType || "");
+  rec.start();
+  recStart = performance.now();
+  ptt.classList.add("rec");
+  timer = setInterval(() => { ptt.textContent = `Recording… ${((performance.now() - recStart) / 1000).toFixed(1)} s`; }, 100);
+  autoStop = setTimeout(stopRec, maxClipS * 1000 - 100);
+}
+
+function stopRec() {
+  if (!rec || rec.state === "inactive") return;
+  clearInterval(timer); clearTimeout(autoStop);
+  rec.speechEndMs = Date.now();
+  rec.stop();
+  stream.getTracks().forEach((t) => t.stop());
+}
+
+async function upload(promptItem, mime) {
+  const speechEndMs = rec ? rec.speechEndMs : Date.now();
+  rec = null;
+  ptt.classList.remove("rec"); ptt.classList.add("busy"); ptt.textContent = "Saving…";
+  const blob = new Blob(chunks, { type: mime || "application/octet-stream" });
+  try {
+    const res = await api("/api/record/clip", {
+      method: "POST",
+      body: blob,
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "X-Clip-Id": promptItem.clip_id,
+        "X-Speaker-Id": $("speakerSel").value,
+        "X-Device": $("deviceSel").value,
+        "X-Distance-M": $("distanceSel").value,
+        "X-Consent": $("consentChk").checked ? "true" : "false",
+        "X-Room": $("roomIn").value || "quiet",
+        "X-Mime-Type": mime,
+        "X-Speech-End-Ms": String(speechEndMs),
+      },
+    });
+    if (!res.body.ok) {
+      $("errBox").textContent = res.body.reason || "Save failed";
+    } else {
+      recorded[promptItem.clip_id] = res.body.record;
+      summary = res.body.summary;
+      renderList();
+    }
+  } catch (e) {
+    $("errBox").textContent = String(e);
+  }
+  ptt.classList.remove("busy"); ptt.textContent = "Hold to talk";
+}
+
+ptt.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  if (rec) { stopRec(); return; }
+  pressedAt = performance.now();
+  startRec();
+});
+ptt.addEventListener("pointerup", () => { if (rec && performance.now() - pressedAt > 350) stopRec(); });
+ptt.addEventListener("pointercancel", stopRec);
+
+checkMic();
+loadPlan();
+</script>
+</body>
+</html>
