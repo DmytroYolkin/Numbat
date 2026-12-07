@@ -23,7 +23,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
 TBD = "TBD"
-CONFIG_FILES: tuple[str, ...] = ("objects", "arena", "robot", "models")
+CONFIG_FILES: tuple[str, ...] = ("objects", "arena", "robot", "models", "specimens")
 ENV_CONFIG_DIR = "NUMBAT_CONFIG_DIR"
 _SCHEMA_DIR = Path(__file__).resolve().parent / "schemas"
 
@@ -246,12 +246,37 @@ def _check_models(d: dict) -> list[str]:
     return e
 
 
+def _check_specimens(d: dict) -> list[str]:
+    e: list[str] = []
+    for dup in _duplicates([s["id"] for s in d["specimens"]]):
+        e.append(f"specimens.yaml: specimens: duplicate id {dup!r}")
+    for i, s in enumerate(d["specimens"]):
+        where = f"specimens.yaml: specimens[{i}] ({s['id']})"
+        if not s["weight_below_70g"]:
+            e.append(f"{where}.weight_below_70g must be true (all specimens ≤ 70 g)")
+        if _num(s["weight_g"]) and s["weight_g"] > 70:
+            e.append(f"{where}.weight_g {s['weight_g']} exceeds 70 g limit")
+    return e
+
+
 FILE_CHECKS: dict[str, Callable[[dict], list[str]]] = {
     "objects": _check_objects,
     "arena": _check_arena,
     "robot": _check_robot,
     "models": _check_models,
+    "specimens": _check_specimens,
 }
+
+
+def _check_dim_in_range(e: list[str], where: str, val: float, rng: dict) -> None:
+    if _num(rng.get("min")) and val < rng["min"]:
+        e.append(f"{where} {val} is below objects.yaml minimum {rng['min']}")
+    if _num(rng.get("max")):
+        if rng.get("max_exclusive"):
+            if val >= rng["max"]:
+                e.append(f"{where} {val} must be strictly below objects.yaml maximum {rng['max']}")
+        elif val > rng["max"]:
+            e.append(f"{where} {val} exceeds objects.yaml maximum {rng['max']}")
 
 
 def _cross_checks(data: dict[str, dict]) -> list[str]:
@@ -273,6 +298,43 @@ def _cross_checks(data: dict[str, dict]) -> list[str]:
         if c["max_weight_g"] > limit:
             e.append(f"objects.yaml + robot.yaml: class {c['name']!r} max_weight_g {c['max_weight_g']} "
                      f"is above arm.max_object_weight_g {limit}")
+
+    obj_ver = data["objects"]["spec_version"]
+    spec_ver = data["specimens"]["spec_version"]
+    if obj_ver != spec_ver:
+        e.append(f"specimens.yaml + objects.yaml: spec_version {spec_ver} != objects.yaml spec_version {obj_ver}")
+
+    by_class = {c["name"]: c for c in data["objects"]["classes"]}
+    counts: dict[str, int] = {name: 0 for name in by_class}
+    for i, s in enumerate(data["specimens"]["specimens"]):
+        where = f"specimens.yaml: specimens[{i}] ({s['id']})"
+        cls = s["class"]
+        if cls not in by_class:
+            e.append(f"{where}: unknown class {cls!r}")
+            continue
+        counts[cls] += 1
+        cls_def = by_class[cls]
+        if _num(s["weight_g"]):
+            if s["weight_g"] > cls_def["max_weight_g"]:
+                e.append(f"{where}: weight_g {s['weight_g']} exceeds class {cls!r} max_weight_g {cls_def['max_weight_g']}")
+            if s["weight_g"] > limit:
+                e.append(f"{where}: weight_g {s['weight_g']} exceeds arm.max_object_weight_g {limit}")
+        size = s["size_mm"]
+        spec_ranges = cls_def["size_mm"]
+        for dim in ("length", "diameter", "height", "longest_side"):
+            if dim in size and dim in spec_ranges:
+                _check_dim_in_range(e, f"{where}.size_mm.{dim}", size[dim], spec_ranges[dim])
+        for prefix in ("handle_width", "width"):
+            if prefix in spec_ranges:
+                for suffix in ("min", "max"):
+                    key = f"{prefix}_{suffix}"
+                    if key in size:
+                        _check_dim_in_range(e, f"{where}.size_mm.{key}", size[key], spec_ranges[prefix])
+    min_req = data["objects"]["scene"]["min_specimens_per_class"]
+    for c in data["objects"]["classes"]:
+        if not c["optional"] and counts[c["name"]] < min_req:
+            e.append(f"specimens.yaml + objects.yaml: class {c['name']!r} has {counts[c['name']]} specimens, "
+                     f"below scene.min_specimens_per_class {min_req}")
     return e
 
 
@@ -319,6 +381,7 @@ class NumbatConfig:
     arena: dict
     robot: dict
     models: dict
+    specimens: dict
     _by_file: dict = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -356,6 +419,20 @@ class NumbatConfig:
 
     def box_station(self, class_name: str) -> dict:
         return self.station(f"box_{self.object_class(class_name)['box']}")
+
+    # specimens
+    @property
+    def specimen_list(self) -> list[dict]:
+        return self.specimens["specimens"]
+
+    def specimen(self, specimen_id: str) -> dict:
+        for s in self.specimen_list:
+            if s["id"] == specimen_id:
+                return s
+        raise KeyError(f"Unknown specimen {specimen_id!r}")
+
+    def specimens_for_class(self, class_name: str) -> list[dict]:
+        return [s for s in self.specimen_list if s["class"] == class_name]
 
     # TBD handling
     def tbd_paths(self) -> list[str]:

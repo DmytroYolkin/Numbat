@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import hmac
 import json
+import secrets
 import sys
 import threading
 import time
@@ -55,6 +56,7 @@ MAX_PAGE_ID = 64
 REPORT_KEYS = ("task_id", "action", "object_class", "completed", "stopped_by_user", "duration_s", "objects_per_box",
                "objects_unresolved", "interventions", "failure_causes", "failure_counts")
 PAGE = Path(__file__).with_name("static") / "control.html"
+RECORD_PAGE = Path(__file__).with_name("static") / "record.html"
 STATUS_KEYS = ("task_id", "state", "paused", "phase", "action", "object_class", "objects_per_box", "objects_found",
                "objects_unresolved", "retries", "battery_voltage", "battery_percentage", "last_error",
                "last_command_id", "last_command_reply", "last_command_message")
@@ -72,6 +74,27 @@ def speech_model_from_config(config_dir: str | None = None) -> tuple[str, str, f
     return model, speech["compute_type"], float(speech["input"]["max_clip_s"]), int(speech["input"]["sample_rate_hz"])
 
 
+class NoopBridge:
+    """No-op bridge for robot-free speech dataset recording (--no-rosbridge)."""
+
+    connected = False
+
+    def advertise(self, topic: str, msg_type: str) -> None:
+        pass
+
+    def subscribe(self, topic: str, msg_type: str, cb: Callable[[dict], None]) -> None:
+        pass
+
+    def publish(self, topic: str, msg: dict) -> None:
+        raise BridgeError("rosbridge disabled (--no-rosbridge)")
+
+    def start(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
 @dataclass
 class ControlServer:
     bridge: Any                                      # RosbridgeClient or a test double (publish/subscribe/connected)
@@ -84,6 +107,7 @@ class ControlServer:
     heartbeat_min_interval_s: float = 0.25           # relay at most 4 Hz however many pages are open
     page_alive_s: float = 1.5                        # a page counts as open this long after its last ping
     timing_log: Path | None = None
+    recorder: Any = None                             # optional SpeechDatasetRecorder (#52)
     log: Callable[[str], None] = lambda m: print(m, file=sys.stderr, flush=True)
     status: dict = field(default_factory=dict)
     report: dict | None = None
@@ -252,6 +276,61 @@ class ControlServer:
         body["clip_s"] = round(duration_s, 2)
         return status, body
 
+    def record_clip(
+        self,
+        audio: bytes,
+        *,
+        clip_id: str,
+        speaker_id: str,
+        device: str,
+        distance_m: float,
+        consent: bool,
+        room: str = "quiet",
+        mime_type: str = "",
+        user_agent: str = "",
+        speech_end_ms: float | None = None,
+    ) -> tuple[int, dict]:
+        """Save a #52 dataset clip (and optionally preview Whisper transcription)."""
+        if self.recorder is None:
+            return HTTPStatus.NOT_FOUND, {"ok": False, "reason": "dataset recording not enabled"}
+        try:
+            rec = self.recorder.save_clip(
+                audio,
+                clip_id=clip_id,
+                speaker_id=speaker_id,
+                device=device,
+                distance_m=distance_m,
+                consent=consent,
+                room=room,
+                mime_type=mime_type,
+                user_agent=user_agent,
+                speech_end_ms=speech_end_ms,
+                max_clip_s=self.max_clip_s,
+            )
+        except PermissionError as exc:
+            self.log(f"record_clip rejected ({clip_id}): {exc}")
+            return HTTPStatus.BAD_REQUEST, {"ok": False, "reason": str(exc)}
+        except OverflowError as exc:
+            self.log(f"record_clip rejected ({clip_id}): {exc}")
+            return HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"ok": False, "reason": str(exc)}
+        except (ValueError, RuntimeError, OSError) as exc:
+            self.log(f"record_clip rejected ({clip_id}): {exc}")
+            return HTTPStatus.BAD_REQUEST, {"ok": False, "reason": str(exc)}
+
+        self.log(f"recorded {clip_id} ({speaker_id}, {device}, {distance_m}m, {rec['duration_s']}s)")
+
+        if self.transcriber is not None:
+            try:
+                from numbat_laptop.whisper_bench import pcm16_wav_to_float32
+
+                audio_f32, _ = pcm16_wav_to_float32(self.recorder.audio_path_for(clip_id).read_bytes())
+                with self._whisper_lock:
+                    rec["whisper_preview"] = self.transcriber(audio_f32).strip()
+            except Exception:  # noqa: BLE001  optional preview must never fail saving
+                pass
+
+        return HTTPStatus.OK, {"ok": True, "record": rec, "summary": self.recorder.status_summary()}
+
     def _timing(self, record: dict, t0_ns: int, marks: dict) -> dict:
         record = dict(record)
         record["t0_unix_ms"] = t0_ns / 1e6
@@ -304,7 +383,11 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
         def do_GET(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
             if path in ("/", "/index.html"):
-                return self._page()
+                return self._page(PAGE)
+            if path == "/record":
+                if server.recorder is None:
+                    return self._json(HTTPStatus.NOT_FOUND, {"ok": False})
+                return self._page(RECORD_PAGE)
             if path == "/api":
                 return self._json(HTTPStatus.OK, {"service": "numbat control server (#49, #50)",
                                                   "api": ["/api/clip", "/api/command", "/api/status", "/api/events",
@@ -319,11 +402,37 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
                 return self._json(HTTPStatus.OK, {"timings": list(server.timings)[-50:]})
             if path == "/api/events":
                 return self._events()
+            if path == "/api/record/plan":
+                if server.recorder is None:
+                    return self._json(HTTPStatus.NOT_FOUND, {"ok": False})
+                return self._json(HTTPStatus.OK, {
+                    "ok": True,
+                    "plan": server.recorder.plan,
+                    "recorded": server.recorder.latest_entries(),
+                    "summary": server.recorder.status_summary(),
+                    "max_clip_s": server.max_clip_s,
+                    "speech_preview": server.transcriber is not None,
+                })
+            if path.startswith("/api/record/audio/"):
+                if server.recorder is None:
+                    return self._json(HTTPStatus.NOT_FOUND, {"ok": False})
+                clip_id = path.removeprefix("/api/record/audio/")
+                try:
+                    wav_bytes = server.recorder.audio_path_for(clip_id).read_bytes()
+                except (KeyError, FileNotFoundError):
+                    return self._json(HTTPStatus.NOT_FOUND, {"ok": False, "reason": "clip not found"})
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(wav_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(wav_bytes)
+                return None
             return self._json(HTTPStatus.NOT_FOUND, {"ok": False})
 
-        def _page(self) -> None:
+        def _page(self, page_path: Path = PAGE) -> None:
             # The page itself holds no secrets; every /api/* call it makes needs the access code.
-            body = PAGE.read_bytes()
+            body = page_path.read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -374,6 +483,31 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
                 except ValueError:
                     return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "reason": "X-Speech-End-Ms must be Unix ms"})
                 return self._json(*server.submit_clip(body, speech_end_ms=end_ms, task_id=task_id))
+            if path == "/api/record/clip":
+                if server.recorder is None:
+                    return self._json(HTTPStatus.NOT_FOUND, {"ok": False})
+                end = self.headers.get("X-Speech-End-Ms")
+                try:
+                    end_ms = float(end) if end else None
+                except ValueError:
+                    return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "reason": "X-Speech-End-Ms must be Unix ms"})
+                try:
+                    distance_m = float(self.headers.get("X-Distance-M") or "0")
+                except ValueError:
+                    return self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "reason": "X-Distance-M must be a number"})
+                consent = (self.headers.get("X-Consent") or "").strip().lower() == "true"
+                return self._json(*server.record_clip(
+                    body,
+                    clip_id=(self.headers.get("X-Clip-Id") or "").strip(),
+                    speaker_id=(self.headers.get("X-Speaker-Id") or "").strip(),
+                    device=(self.headers.get("X-Device") or "").strip(),
+                    distance_m=distance_m,
+                    consent=consent,
+                    room=(self.headers.get("X-Room") or "quiet").strip(),
+                    mime_type=(self.headers.get("X-Mime-Type") or "").strip(),
+                    user_agent=self.headers.get("User-Agent") or "",
+                    speech_end_ms=end_ms,
+                ))
             if path == "/api/command":
                 try:
                     req = json.loads(body)
@@ -409,7 +543,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-whisper", action="store_true", help="buttons/text only (no speech model loaded)")
     ap.add_argument("--ack-timeout-s", type=float, default=3.0)
     ap.add_argument("--timing-log", type=Path, default=None)
+    ap.add_argument("--tunnel", action="store_true", help="start Cloudflare quick tunnel + QR (falls back to --tls if offline)")
+    ap.add_argument("--tls", action="store_true", help="serve HTTPS with a cached self-signed cert (offline fallback)")
+    ap.add_argument("--no-tunnel-fallback", action="store_true", help="fail instead of falling back to --tls if --tunnel fails")
+    ap.add_argument("--tunnel-timeout-s", type=float, default=15.0)
+    ap.add_argument("--cert-dir", type=Path, default=Path.home() / ".cache" / "numbat" / "tls")
+    ap.add_argument("--no-qr", action="store_true", help="do not print terminal QR code")
+    ap.add_argument("--record-dir", type=Path, default=None, help="enable /record dataset capture into this directory (#52)")
+    ap.add_argument("--no-rosbridge", action="store_true", help="do not connect to rosbridge (for offline/dataset recording)")
     a = ap.parse_args(argv)
+
+    from numbat_laptop.tunnel import (
+        QuickTunnel, TunnelError, detect_lan_ip, ensure_self_signed_cert, render_qr_terminal, wrap_server_tls,
+    )
+
+    access_code = a.access_code
+    if (a.tunnel or a.tls) and not access_code:
+        access_code = secrets.token_hex(4)
 
     model, compute_type, max_clip_s, _rate = speech_model_from_config(a.config_dir)
     model = a.model or model
@@ -418,19 +568,65 @@ def main(argv: list[str] | None = None) -> int:
         from numbat_laptop.ptt_server import make_faster_whisper_transcriber
         transcriber = make_faster_whisper_transcriber(model, compute_type)
     log = lambda m: print(f"[control] {m}", file=sys.stderr, flush=True)  # noqa: E731
-    bridge = RosbridgeClient(a.rosbridge, log=log)
-    server = ControlServer(bridge, CommandParser(a.config_dir), transcriber, access_code=a.access_code,
-                           max_clip_s=max_clip_s, ack_timeout_s=a.ack_timeout_s, timing_log=a.timing_log, log=log)
+    parser = CommandParser(a.config_dir)
+    recorder = None
+    if a.record_dir is not None:
+        from numbat_laptop.speech_dataset import SpeechDatasetRecorder
+
+        recorder = SpeechDatasetRecorder(a.record_dir, parser=parser, config_dir=a.config_dir)
+    bridge = NoopBridge() if (a.no_rosbridge or a.record_dir is not None) else RosbridgeClient(a.rosbridge, log=log)
+    server = ControlServer(bridge, parser, transcriber, access_code=access_code,
+                           max_clip_s=max_clip_s, ack_timeout_s=a.ack_timeout_s, timing_log=a.timing_log,
+                           recorder=recorder, log=log)
     bridge.start()
-    if not a.access_code:
+    if not access_code:
         log("WARNING: no --access-code; anyone who reaches this port can command the robot")
-    httpd = create_http_server(server, a.host, a.port)
-    log(f"listening on http://{a.host}:{a.port} (speech: {'off' if transcriber is None else model}); rosbridge {a.rosbridge}")
+
+    use_tls = a.tls
+    bind_host = "0.0.0.0" if (use_tls and a.host == "127.0.0.1") else a.host
+    httpd = create_http_server(server, bind_host, a.port)
+    tunnel: QuickTunnel | None = None
+    public_url = f"http://{bind_host}:{httpd.server_port}"
+
+    if a.tunnel:
+        tunnel = QuickTunnel(f"http://127.0.0.1:{httpd.server_port}", log=log)
+        try:
+            public_url = tunnel.start(timeout_s=a.tunnel_timeout_s)
+        except TunnelError as exc:
+            tunnel = None
+            if a.no_tunnel_fallback:
+                httpd.server_close()
+                bridge.close()
+                log(f"tunnel failed: {exc}")
+                return 1
+            log(f"tunnel unavailable ({exc}); falling back to offline self-signed HTTPS (--tls)")
+            use_tls = True
+
+    if use_tls:
+        if bind_host == "127.0.0.1":
+            httpd.server_close()
+            bind_host = "0.0.0.0"
+            httpd = create_http_server(server, bind_host, a.port)
+        lan_ip = detect_lan_ip()
+        cert_path, key_path = ensure_self_signed_cert(a.cert_dir, extra_ips=[lan_ip])
+        wrap_server_tls(httpd, cert_path, key_path)
+        public_url = f"https://{lan_ip}:{httpd.server_port}"
+
+    suffix = "/record" if a.record_dir is not None else "/"
+    full_url = f"{public_url}{suffix}?code={access_code}" if access_code and (a.tunnel or use_tls) else f"{public_url}{suffix if a.record_dir is not None else ''}"
+    log(f"listening on {public_url} (speech: {'off' if transcriber is None else model}); rosbridge {a.rosbridge}")
+    if access_code and (a.tunnel or use_tls):
+        log(f"access code: {access_code}")
+        log(f"phone URL:   {full_url}")
+        if not a.no_qr:
+            print("\n" + render_qr_terminal(full_url) + "\n", file=sys.stderr, flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if tunnel is not None:
+            tunnel.stop()
         httpd.server_close()
         bridge.close()
     return 0

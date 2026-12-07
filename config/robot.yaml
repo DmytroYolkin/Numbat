@@ -78,7 +78,7 @@ sensors:
     min_range_m: 0.02
     max_range_m: 12.0
     rate_hz: {min: 6, max: 12}
-  min_obstacle_height_mm: 18   # NAV-09: objects below the LiDAR plane marked from depth
+  min_obstacle_height_mm: 15   # NAV-09: objects below the LiDAR plane marked from depth (eraser height 15 mm, #13)
 
 navigation:
   docking_tolerance: {position_m: 0.02, yaw_deg: 3}    # NAV-12
