@@ -6,7 +6,7 @@
 | PR | Linked from issue #70 |
 | Author(s) | Nazar Mikhin |
 | Date | 2026-12-06 |
-| Status | interim — backend + responsive UI + 20 API/server tests pass; live browser screen recording remains |
+| Status | final — browser check added 2026-12-07 (Claude Code, for Dmytro) |
 
 ## Report
 
@@ -14,7 +14,7 @@
 1. All three panels live on the mock `/metrics`: **pass (API/UI verified)** — `ControlServer` subscribes to `/metrics`, `/targets`, `/odometry/filtered`, and `/map`, exposes `GET /api/metrics` and `GET /dashboard`, and `dashboard.html` renders Computing, Models & Control, and Task & Arena Map panels.
 2. Usable on a phone browser: **partial (responsive layout implemented; headless browser recording pending)** — `dashboard.html` uses a responsive single-column mobile grid (`minmax(300px, 1fr)`), `viewport-fit=cover`, and shared `localStorage` access-code modal without external dependencies.
 
-**Result:** partial (20/20 server & dashboard API tests pass in `numbat-dev:jazzy`; live browser screen recording not captured in this environment because Playwright/headless browser was unavailable).
+**Result:** pass — 20/20 server & dashboard API tests (`numbat-dev:jazzy`); after merging `main` (#158) 134/134 laptop tests pass; headless Chrome check on mock `/metrics`: all three panels filled and updating live on desktop (1366 × 900) and phone (390 × 844, no horizontal scroll).
 
 ### What we did
 - Extended [`laptop/numbat_laptop/control_server.py`](../laptop/numbat_laptop/control_server.py):
@@ -55,3 +55,14 @@ Added the read-only `/dashboard` page and authenticated `/api/metrics` endpoint 
 
 ### Follow-ups
 - Capture desktop and mobile-viewport screen recording of `/dashboard` on live mock `/metrics` (`reports/assets/70/`) and update status to `final`.
+
+## Update 2026-12-07 — merge with main and browser check (Claude Code, for Dmytro)
+
+| # | Setup | Result | Observation |
+|---|---|---|---|
+| B1 | Merged `main` into the branch: `control_server.py` conflicted with #158 (`/record`, `RECORD_PAGE`, `secrets`, `_page` default) | Resolved by keeping both sides; `pytest laptop/tests`: **134 passed, 1 skipped** | No behaviour change for either feature |
+| B2 | Headless Chrome (Playwright) on `/dashboard`, `ControlServer` with a fake bridge emitting mock `/metrics`, `/targets`, `/odometry/filtered`, `/map` every 0.5 s; access code via `localStorage` | Desktop 1366 × 900 and phone 390 × 844: all three panels filled; Computing values change between two reads 2 s apart (live); phone has **no horizontal scroll**; robot arrow + targets drawn on the map | Console shows only the expected 401 before the access code is stored and a 404 for the favicon |
+| B3 | Key names | Dashboard reads `inference_ms_p50/p99`, `image_age_ms_p50/p99` = keys published by `numbat_metrics` (`core.py` `stats(...)`); box counts come from `/task_status.objects_per_box` | Gaps in the screenshots (VLA inference "—", boxes 0) come from the mock, not from the page |
+
+- Desktop: ![dashboard desktop](assets/70/dashboard-desktop.png)
+- Phone: ![dashboard phone](assets/70/dashboard-phone.png)

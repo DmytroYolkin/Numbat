@@ -7,6 +7,23 @@ import shutil
 import threading
 import uuid
 
+from PIL import Image as PILImage
+
+
+ACTION_SOURCES = ("dispatched", "label")
+IMAGE_FORMATS = ("png", "jpeg", "ppm")
+
+
+def _validate_metadata(metadata):
+    if not isinstance(metadata, dict):
+        raise ValueError("Episode metadata must be a mapping")
+    required = ("instruction", "class_id", "box_id", "specimen_id", "position_cell", "session_id")
+    if any(not isinstance(metadata.get(k), str) or not metadata[k].strip() for k in required):
+        raise ValueError("Instruction and complete specimen/session metadata required")
+    if type(metadata.get("distractor")) is not bool:
+        raise ValueError("distractor must be boolean")
+    return dict(metadata)
+
 
 def vector(values):
     values = list(values)
@@ -18,23 +35,29 @@ def vector(values):
 class Session:
     """Single writer, bounded input caches, atomic commit; unfinished episodes never export."""
 
-    def __init__(self, root, metadata, joint_names, *, fps=10, max_age_s=0.15, max_skew_s=0.10):
+    def __init__(self, root, metadata=None, joint_names=(), *, fps=10, max_age_s=0.15, max_skew_s=0.05,
+                 action_source="dispatched", image_format="png", jpeg_quality=95):
         if not isinstance(fps, int) or not 1 <= fps <= 60:
             raise ValueError("fps must be an integer in 1..60")
         if not 0 < max_skew_s <= max_age_s <= 1:
             raise ValueError("Require 0 < max_skew_s <= max_age_s <= 1")
         if len(joint_names) != 6 or len(set(joint_names)) != 6:
             raise ValueError("Six unique ordered joint names required")
-        required = ("instruction", "class_id", "box_id", "specimen_id", "position_cell", "session_id")
-        if any(not isinstance(metadata.get(k), str) or not metadata[k].strip() for k in required):
-            raise ValueError("Instruction and complete specimen/session metadata required")
-        if type(metadata.get("distractor")) is not bool:
-            raise ValueError("distractor must be boolean")
-        self.root, self.metadata, self.names = Path(root), dict(metadata), list(joint_names)
+        if action_source not in ACTION_SOURCES:
+            raise ValueError(f"action_source must be one of {ACTION_SOURCES}")
+        if image_format not in IMAGE_FORMATS:
+            raise ValueError(f"image_format must be one of {IMAGE_FORMATS}")
+        if not 1 <= jpeg_quality <= 100:
+            raise ValueError("jpeg_quality must be in 1..100")
+        self.default_metadata = _validate_metadata(metadata) if metadata is not None else None
+        self.metadata = self.default_metadata
+        self.root, self.names = Path(root), list(joint_names)
         self.fps, self.max_age, self.max_skew = fps, max_age_s, max_skew_s
+        self.action_source, self.image_format, self.jpeg_quality = action_source, image_format, jpeg_quality
         self.lock = threading.RLock()
         self.cache = {k: deque(maxlen=32) for k in ("base", "wrist", "state")}
         self.target = None
+        self.label_target = None
         self.pending = None
         self.edges = set()
 
@@ -58,16 +81,25 @@ class Session:
         with self.lock:
             self.target = (now, vector(target))
 
+    def label(self, now, target):
+        with self.lock:
+            self.label_target = (now, vector(target))
+
     def invalidate(self, reason):
         with self.lock:
             self.target = None  # a failed dispatch must not seed a later episode
+            self.label_target = None
             if self.pending:
                 self.failures.append(str(reason))
 
-    def start(self, now):
+    def start(self, now, metadata=None):
+        resolved = _validate_metadata(metadata) if metadata is not None else self.default_metadata
+        if resolved is None:
+            raise ValueError("Episode metadata required to start recording")
         with self.lock:
             if self.pending:
                 raise ValueError("An episode is already active")
+            self.metadata = resolved
             self.root.mkdir(parents=True, exist_ok=True)
             self.pending = self.root / (".pending-" + uuid.uuid4().hex)
             self.pending.mkdir()
@@ -99,15 +131,18 @@ class Session:
             if max(times) - min(times) > self.max_skew:
                 self.drops["receive_skew"] += 1
                 return
-            if self.target is None or self.target[0] > now:
-                self.drops["no_dispatched_action"] += 1
+            action_entry = self.label_target if self.action_source == "label" else self.target
+            if action_entry is None or action_entry[0] > now:
+                drop_key = "no_action_label" if self.action_source == "label" else "no_dispatched_action"
+                self.drops[drop_key] += 1
                 return
             row = {"frame_index": slot, "timestamp": slot / self.fps,
                    "capture_elapsed_s": now - self.start_s,
-                   "observation.state": samples["state"][2], "action": list(self.target[1]),
-                   "action_elapsed_s": self.target[0] - self.start_s,
+                   "observation.state": samples["state"][2], "action": list(action_entry[1]),
+                   "action_elapsed_s": action_entry[0] - self.start_s,
                    "receive_elapsed_s": {k: s[0] - self.start_s for k, s in samples.items()},
                    "source_stamp_s": {k: s[1] for k, s in samples.items()}}
+            ext = "jpg" if self.image_format == "jpeg" else self.image_format
             for camera in ("base", "wrist"):
                 width, height, rgb = samples[camera][2]
                 shape = (width, height)
@@ -115,8 +150,16 @@ class Session:
                     self.drops["image_shape_change"] += 1
                     return
                 self.shapes[camera] = shape
-                filename = f"{camera}-{slot:06d}.ppm"
-                (self.pending / filename).write_bytes(f"P6\n{width} {height}\n255\n".encode() + rgb)
+                filename = f"{camera}-{slot:06d}.{ext}"
+                out_path = self.pending / filename
+                if self.image_format == "ppm":
+                    out_path.write_bytes(f"P6\n{width} {height}\n255\n".encode() + rgb)
+                else:
+                    img = PILImage.frombytes("RGB", (width, height), rgb)
+                    if self.image_format == "png":
+                        img.save(out_path, format="PNG", compress_level=3)
+                    else:
+                        img.save(out_path, format="JPEG", quality=self.jpeg_quality)
                 row[camera] = filename
             self.rows.append(row)
 
@@ -125,10 +168,16 @@ class Session:
             if not self.pending:
                 raise ValueError("No active episode")
             elapsed = max(0.0, now - (self.start_s if self.start_s is not None else self.request_start_s))
+            semantics = (
+                "expert clean target label (six joint radians, gripper normalized open fraction)"
+                if self.action_source == "label"
+                else "last target successfully written by arm_driver backend; not measured state"
+            )
             report = {"schema_version": 1, "fps": self.fps, "joint_names": self.names,
                       "metadata": self.metadata, "frames": self.rows,
                       "clock": "local monotonic receive time; source stamps preserved, not assumed synchronized",
-                      "action_semantics": "last target successfully written by arm_driver backend; not measured state",
+                      "action_source": self.action_source, "image_format": self.image_format,
+                      "action_semantics": semantics,
                       "units": "six joint radians, gripper normalized open fraction",
                       "max_age_s": self.max_age, "max_skew_s": self.max_skew,
                       "duration_s": elapsed, "frames_recorded": len(self.rows),

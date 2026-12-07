@@ -24,6 +24,7 @@ set(srv_files
   "srv/NextLookout.srv"
   "srv/ApproachPose.srv"
   "srv/UpdateTarget.srv"
+  "srv/StartRecording.srv"
 )
 set(action_files
   "action/Manipulate.action"

@@ -30,8 +30,9 @@ Layers:
   record_perception  Run tools/record_perception.sh
   record_vla         Run tools/record_vla.sh
   record_frames      Run tools/record_frames.sh (perception, colour + depth pairs at <= 1 Hz)
-  drivers|localization|nav|perception|control
+  drivers|localization|perception|control
                      Robot mission layers (fail closed until their launch PRs land)
+  nav                Build and launch numbat_nav (nav2.launch.py)
 
 Options:
   --no-pull          Skip git pull --ff-only
@@ -148,8 +149,9 @@ case "$LAYER" in
     echo "error: layer 'localization' launch files are not implemented yet (tracked in #32 / #33)." >&2
     exit 1 ;;
   nav)
-    echo "error: layer 'nav' launch files are not implemented yet (tracked in #25)." >&2
-    exit 1 ;;
+    PKG="numbat_nav"
+    LAUNCH_CMD=(ros2 launch numbat_nav nav2.launch.py)
+    ;;
   perception)
     echo "error: layer 'perception' launch files are not implemented yet (tracked in #41)." >&2
     exit 1 ;;
