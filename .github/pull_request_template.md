@@ -1,4 +1,4 @@
-Closes #<!-- N: exactly one issue per PR -->
+Closes #<!-- N: exactly one issue per PR. Interim report PR: write "Part of #N" instead -->
 
 ## What changed
 - 
