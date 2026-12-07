@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16181d">
+<title>Numbat dashboard</title>
+<!-- Read-only dashboard (#70): Computing, Models, and Task + Arena Map panels from /api/metrics.
+     No external files; works offline on laptop and phone browsers. -->
+<style>
+  :root {
+    --bg: #16181d; --card: #20242c; --muted: #9aa3b2; --text: #eef1f6; --line: #2e3440;
+    --ok: #2ecc71; --warn: #f5b041; --bad: #e74c3c; --accent: #4c8bf5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--text); padding: 12px 12px 32px;
+  }
+  main { max-width: 1120px; margin: 0 auto; display: grid; gap: 12px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 1.15rem; margin: 0; }
+  h2 { font-size: 0.9rem; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  h3 { font-size: 0.85rem; margin: 10px 0 6px; color: var(--text); }
+  .nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--text); text-decoration: none; }
+  .ok { color: var(--ok); border-color: #2ecc7155; }
+  .warn { color: var(--warn); border-color: #f5b04155; }
+  .bad { color: var(--bad); border-color: #e74c3c55; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .panel-head h2 { margin: 0; }
+  .kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .metric { background: #191c23; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .metric .k { font-size: 0.75rem; color: var(--muted); }
+  .metric .v { font-size: 1.05rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .model-block { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+  .model-block:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; padding: 3px 0; }
+  .row .label { color: var(--muted); }
+  .row .val { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  canvas { width: 100%; height: 240px; display: block; background: #111318; border: 1px solid var(--line); border-radius: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  .boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .box { background: #191c23; border: 1px solid var(--line); border-radius: 8px; padding: 6px; text-align: center; }
+  .box .n { font-size: 1.1rem; font-weight: 700; }
+  .box .l { font-size: 0.72rem; color: var(--muted); }
+  .note { font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); margin-top: 8px; }
+  .modal { position: fixed; inset: 0; background: #000b; display: grid; place-items: center; padding: 16px; }
+  .modal[hidden] { display: none; }
+  .modal > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; width: min(360px, 100%); display: grid; gap: 10px; }
+  input, button { font: inherit; color: var(--text); border-radius: 8px; border: 1px solid var(--line); background: var(--bg); padding: 10px; }
+  button { background: var(--accent); border-color: var(--accent); font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Numbat dashboard</h1>
+    <div class="nav">
+      <a class="pill" href="/">Control</a>
+      <span id="linkBadge" class="pill warn">Connecting…</span>
+      <span id="ageBadge" class="pill">No metrics yet</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- 1. Computing panel -->
+    <section id="panel-computing" aria-labelledby="h-comp">
+      <div class="panel-head">
+        <h2 id="h-comp">Computing</h2>
+        <span id="compLevel" class="pill">—</span>
+      </div>
+      <div class="kv">
+        <div class="metric"><div class="k">CPU</div><div id="cCpu" class="v">—</div></div>
+        <div class="metric"><div class="k">GPU</div><div id="cGpu" class="v">—</div></div>
+        <div class="metric"><div class="k">RAM used</div><div id="cRam" class="v">—</div><div id="cRamTotal" class="sub"></div></div>
+        <div class="metric"><div class="k">Available RAM</div><div id="cAvail" class="v">—</div></div>
+        <div class="metric"><div class="k">Max temp</div><div id="cTemp" class="v">—</div></div>
+        <div class="metric"><div class="k">Power (VDD_IN)</div><div id="cPower" class="v">—</div><div id="cPowerTail" class="sub"></div></div>
+      </div>
+      <div id="compNote" class="note" hidden></div>
+    </section>
+
+    <!-- 2. Models panel -->
+    <section id="panel-models" aria-labelledby="h-models">
+      <div class="panel-head">
+        <h2 id="h-models">Models &amp; Control</h2>
+        <span id="modelsLevel" class="pill">—</span>
+      </div>
+      <div class="model-block">
+        <h3>YOLO-seg</h3>
+        <div class="row"><span class="label">Active variant</span><span id="yModel" class="val">—</span></div>
+        <div class="row"><span class="label">Achieved rate</span><span id="yRate" class="val">—</span></div>
+        <div class="row"><span class="label">Capture → det (p50 / p99)</span><span id="yLat" class="val">—</span></div>
+        <div class="row"><span class="label">Inference (p50 / p99)</span><span id="yInf" class="val">—</span></div>
+      </div>
+      <div class="model-block">
+        <h3>VLA policy</h3>
+        <div class="row"><span class="label">Chunk / Action rate</span><span id="vRates" class="val">—</span></div>
+        <div class="row"><span class="label">Inference (p50 / p99)</span><span id="vInf" class="val">—</span></div>
+        <div class="row"><span class="label">Image age (p50 / p99)</span><span id="vAge" class="val">—</span></div>
+        <div class="row"><span class="label">Over 500 ms chunks</span><span id="vOver" class="val">—</span></div>
+      </div>
+      <div class="model-block">
+        <h3>Arm control loop</h3>
+        <div class="row"><span class="label">Joint-state rate</span><span id="kRate" class="val">—</span></div>
+        <div class="row"><span class="label">Deadline misses</span><span id="kMiss" class="val">—</span></div>
+      </div>
+    </section>
+
+    <!-- 3. Task + Map panel -->
+    <section id="panel-task" aria-labelledby="h-task">
+      <div class="panel-head">
+        <h2 id="h-task">Task &amp; Arena</h2>
+        <span id="taskLevel" class="pill">—</span>
+      </div>
+      <div class="row"><span class="label">State / Phase</span><span id="tPhase" class="val">—</span></div>
+      <div class="row"><span class="label">Retries / Failures</span><span id="tCounts" class="val">—</span></div>
+      <div class="row"><span class="label">Last event</span><span id="tEvent" class="val">—</span></div>
+      <div class="boxes">
+        <div class="box"><div id="b0" class="n">0</div><div class="l">Box 1</div></div>
+        <div class="box"><div id="b1" class="n">0</div><div class="l">Box 2</div></div>
+        <div class="box"><div id="b2" class="n">0</div><div class="l">Box 3</div></div>
+        <div class="box"><div id="b3" class="n">0</div><div class="l">Box 4</div></div>
+      </div>
+      <h3>Arena map</h3>
+      <canvas id="mapCanvas" width="420" height="240" aria-label="Arena map with robot and targets"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#4c8bf5"></i>Robot</span>
+        <span><i class="dot" style="background:#f5b041"></i>Pending</span>
+        <span><i class="dot" style="background:#2ecc71"></i>Picked</span>
+        <span><i class="dot" style="background:#e74c3c"></i>Unresolved</span>
+      </div>
+      <div id="failuresBox" class="note" hidden></div>
+    </section>
+  </div>
+</main>
+
+<div id="codeModal" class="modal" hidden>
+  <div>
+    <h2>Access code</h2>
+    <input id="codeInput" type="password" autocomplete="current-password" placeholder="Enter laptop server access code">
+    <button id="codeSave" type="button">Connect</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const PHASES = ["command", "where am I", "search", "approach", "pick", "place", "return"];
+let code = localStorage.getItem("numbat_access_code") || "";
+let latest = null;
+let events = null;
+
+function fmtVal(v, suffix = "") {
+  if (v === undefined || v === null || v === "" || v === "nan") return "—";
+  return suffix ? `${v} ${suffix}` : String(v);
+}
+
+function fmtPair(a, b, suffix = "ms") {
+  const x = fmtVal(a), y = fmtVal(b);
+  if (x === "—" && y === "—") return "—";
+  return `${x} / ${y} ${suffix}`;
+}
+
+function setBadge(el, level, text) {
+  el.textContent = text;
+  el.className = "pill " + (level === 0 ? "ok" : level === 1 ? "warn" : "bad");
+}
+
+function renderComputing(comp) {
+  const v = (comp && comp.values) || {};
+  $("cCpu").textContent = fmtVal(v.cpu_pct, "%");
+  $("cGpu").textContent = fmtVal(v.gpu_pct, "%");
+  $("cRam").textContent = fmtVal(v.ram_used_mb, "MB");
+  $("cRamTotal").textContent = v.ram_total_mb ? `of ${v.ram_total_mb} MB` : "";
+  $("cAvail").textContent = fmtVal(v.mem_available_mb, "MB");
+  $("cTemp").textContent = fmtVal(v.temp_max_c, "°C");
+  $("cPower").textContent = fmtVal(v.power_w, "W");
+  $("cPowerTail").textContent = (v.power_w_p50 || v.power_w_p99) ? `p50/p99: ${fmtPair(v.power_w_p50, v.power_w_p99, "W")}` : "";
+  if (comp) {
+    setBadge($("compLevel"), comp.level, comp.level === 0 ? "OK" : comp.message || "WARN");
+    $("compNote").hidden = comp.level === 0;
+    $("compNote").textContent = comp.message || "";
+  }
+}
+
+function renderModels(yolo, vla, ctrl) {
+  const y = (yolo && yolo.values) || {};
+  const v = (vla && vla.values) || {};
+  const k = (ctrl && ctrl.values) || {};
+  $("yModel").textContent = fmtVal(y.model);
+  $("yRate").textContent = fmtVal(y.rate_hz, "Hz");
+  $("yLat").textContent = fmtPair(y.latency_ms_p50, y.latency_ms_p99);
+  $("yInf").textContent = fmtPair(y.inference_ms_p50, y.inference_ms_p99);
+
+  $("vRates").textContent = `${fmtVal(v.chunk_rate_hz, "Hz")} / ${fmtVal(v.action_rate_hz, "Hz")}`;
+  $("vInf").textContent = fmtPair(v.inference_ms_p50, v.inference_ms_p99);
+  $("vAge").textContent = fmtPair(v.image_age_ms_p50, v.image_age_ms_p99);
+  $("vOver").textContent = fmtVal(v.image_age_over_500ms);
+
+  $("kRate").textContent = k.nominal_hz ? `${fmtVal(k.joint_state_rate_hz, "Hz")} (nom ${k.nominal_hz})` : fmtVal(k.joint_state_rate_hz, "Hz");
+  $("kMiss").textContent = fmtVal(k.deadline_misses);
+
+  const worst = Math.max(yolo ? yolo.level : 0, vla ? vla.level : 0, ctrl ? ctrl.level : 0);
+  if (yolo || vla || ctrl) {
+    const msg = [yolo, vla, ctrl].filter((x) => x && x.level > 0).map((x) => x.message).join("; ");
+    setBadge($("modelsLevel"), worst, worst === 0 ? "OK" : msg || "WARN");
+  }
+}
+
+function renderTask(task, status, report, targets, robotPose, arenaMap) {
+  const t = (task && task.values) || {};
+  const st = status || {};
+  const phaseNum = st.phase !== undefined && st.phase !== null ? st.phase : t.phase;
+  const phaseName = st.phase_name || (phaseNum !== undefined && phaseNum !== "" ? (PHASES[Number(phaseNum)] || "") : "");
+  const state = st.state || t.state || "—";
+  $("tPhase").textContent = `${state}${phaseNum !== undefined && phaseNum !== "" ? ` · ${phaseNum} (${phaseName})` : ""}`;
+  $("tCounts").textContent = `${st.retries ?? t.retries ?? 0} / ${t.failures ?? 0}`;
+  $("tEvent").textContent = fmtVal(t.last_event || st.last_error);
+
+  const boxes = st.objects_per_box || [0, 0, 0, 0];
+  for (let i = 0; i < 4; i++) $("b" + i).textContent = boxes[i] ?? 0;
+
+  if (task) setBadge($("taskLevel"), task.level, task.level === 0 ? "OK" : task.message || "WARN");
+
+  const rep = report || {};
+  if (rep.failure_causes && rep.failure_causes.length) {
+    $("failuresBox").hidden = false;
+    $("failuresBox").textContent = "Failures: " + rep.failure_causes.map((c, i) => `${c}: ${(rep.failure_counts || [])[i] ?? 1}`).join(", ");
+  } else {
+    $("failuresBox").hidden = true;
+  }
+
+  drawMap(arenaMap, robotPose, targets || []);
+}
+
+function drawMap(arenaMap, robotPose, targets) {
+  const cv = $("mapCanvas");
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.fillStyle = "#111318";
+  ctx.fillRect(0, 0, W, H);
+
+  let minX = -0.5, minY = -0.5, spanX = 4.5, spanY = 4.5;
+  if (arenaMap && arenaMap.width > 0 && arenaMap.height > 0) {
+    minX = arenaMap.origin_x;
+    minY = arenaMap.origin_y;
+    spanX = Math.max(0.5, arenaMap.width * arenaMap.resolution);
+    spanY = Math.max(0.5, arenaMap.height * arenaMap.resolution);
+  }
+  const scale = Math.min((W - 24) / spanX, (H - 24) / spanY);
+  const ox = (W - spanX * scale) * 0.5;
+  const oy = (H - spanY * scale) * 0.5;
+  const toPx = (x, y) => [ox + (x - minX) * scale, H - (oy + (y - minY) * scale)];
+
+  if (arenaMap && arenaMap.data) {
+    const cw = Math.max(1, arenaMap.resolution * scale);
+    const ch = Math.max(1, arenaMap.resolution * scale);
+    for (let r = 0; r < arenaMap.height; r++) {
+      for (let c = 0; c < arenaMap.width; c++) {
+        const occ = arenaMap.data[r * arenaMap.width + c];
+        if (occ < 0) continue;
+        ctx.fillStyle = occ >= 50 ? "#5a6772" : "#1d222b";
+        const [px, py] = toPx(minX + c * arenaMap.resolution, minY + (r + 1) * arenaMap.resolution);
+        ctx.fillRect(px, py, cw + 0.5, ch + 0.5);
+      }
+    }
+  } else {
+    ctx.strokeStyle = "#252b36";
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 4; g++) {
+      const [x0, y0] = toPx(g, 0), [x1, y1] = toPx(g, 4);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      const [hx0, hy0] = toPx(0, g), [hx1, hy1] = toPx(4, g);
+      ctx.beginPath(); ctx.moveTo(hx0, hy0); ctx.lineTo(hx1, hy1); ctx.stroke();
+    }
+  }
+
+  for (const t of targets) {
+    const [tx, ty] = toPx(t.x, t.y);
+    const st = (t.state || "").toLowerCase();
+    ctx.fillStyle = st === "picked" || st === "done" ? "#2ecc71" : st === "unresolved" || st === "failed" ? "#e74c3c" : "#f5b041";
+    ctx.beginPath(); ctx.arc(tx, ty, 6, 0, Math.PI * 2); ctx.fill();
+    if (t.object_class) {
+      ctx.fillStyle = "#eef1f6";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillText(t.object_class, tx + 8, ty + 3);
+    }
+  }
+
+  if (robotPose) {
+    const [rx, ry] = toPx(robotPose.x, robotPose.y);
+    const yaw = robotPose.yaw || 0;
+    ctx.save();
+    ctx.translate(rx, ry);
+    ctx.rotate(-yaw);
+    ctx.fillStyle = "#4c8bf5";
+    ctx.beginPath();
+    ctx.moveTo(10, 0); ctx.lineTo(-7, -6); ctx.lineTo(-4, 0); ctx.lineTo(-7, 6); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function renderAll(data) {
+  latest = data;
+  setBadge($("linkBadge"), data.connected ? 0 : 2, data.connected ? "Robot link up" : "Robot link down");
+  const age = data.metrics_age_s;
+  $("ageBadge").textContent = age === null || age === undefined ? "No /metrics yet" : `/metrics ${age.toFixed(1)} s old`;
+  const m = data.metrics || {};
+  renderComputing(m["numbat/compute"]);
+  renderModels(m["numbat/yolo"], m["numbat/vla"], m["numbat/control"]);
+  renderTask(m["numbat/task"], data.status, data.report, data.targets, data.robot_pose, data.map);
+}
+
+async function fetchMetrics() {
+  const headers = code ? { "X-Access-Code": code } : {};
+  const r = await fetch("/api/metrics", { headers, cache: "no-store" });
+  if (r.status === 401) { $("codeModal").hidden = false; return; }
+  if (!r.ok) return;
+  renderAll(await r.json());
+}
+
+function connectEvents() {
+  if (events) events.close();
+  const q = code ? `?code=${encodeURIComponent(code)}` : "";
+  events = new EventSource("/api/events" + q);
+  events.onmessage = () => fetchMetrics();
+  events.onerror = () => setBadge($("linkBadge"), 2, "Server unreachable");
+}
+
+$("codeSave").addEventListener("click", () => {
+  code = $("codeInput").value.trim();
+  localStorage.setItem("numbat_access_code", code);
+  $("codeModal").hidden = true;
+  fetchMetrics();
+  connectEvents();
+});
+
+fetchMetrics();
+connectEvents();
+setInterval(fetchMetrics, 1500);
+</script>
+</body>
+</html>
