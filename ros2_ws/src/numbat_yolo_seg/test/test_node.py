@@ -2,6 +2,7 @@
 import math
 from pathlib import Path
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -94,13 +95,32 @@ def test_pause_and_resume_stops_output_and_unloads_backend(ros):
     assert wait_for(lambda: len(seen) >= count_at_pause + 2, timeout=5.0)
 
 
-def test_rate_limit_caps_output_frequency(ros):
-    _, _, seen, cam_stamps, _ = _setup_node(ros, rate_hz=4.0, replay_rate_hz=30.0)
-    assert wait_for(lambda: len(cam_stamps) >= 15, timeout=3.0)
-    time.sleep(0.6)
-    # Over ~1.1 s at 4 Hz max, we should have far fewer detections than camera frames.
-    assert 1 <= len(seen) <= 8
-    assert len(seen) < len(cam_stamps)
+def test_rate_limit_caps_output_frequency(ros, monkeypatch):
+    from numbat_yolo_seg import node as yolo_module
+
+    seen = []
+    ros.node.create_subscription(DetectionArray, "detections", seen.append, SENSOR)
+    node = ros.add(YoloSegNode(parameter_overrides=[
+        Parameter("config_dir", value=str(ROOT / "config")),
+        Parameter("backend", value="mock"),
+        Parameter("rate_hz", value=4.0),
+    ]))
+    assert wait_for(lambda: node.pub.get_subscription_count() > 0, timeout=10.0)
+
+    ticks = iter((0.0, 0.125, 0.25, 0.375, 0.5))
+    monkeypatch.setattr(yolo_module, "time", SimpleNamespace(
+        monotonic=lambda: next(ticks), perf_counter=time.perf_counter,
+    ))
+    pixels = np.full((16, 16, 3), 170, dtype=np.uint8)
+    for index in range(5):
+        msg = make_image(pixels, "rgb8", "camera_color_optical_frame")
+        msg.header.stamp.sec = index + 1
+        node._on_image(msg)
+
+    expected = [1, 3, 5]  # 8 Hz input, 4 Hz limit, including the exact boundary.
+    assert len(node.latencies_ms) == len(expected)
+    assert wait_for(lambda: len(seen) >= len(expected), timeout=10.0)
+    assert [msg.header.stamp.sec for msg in seen] == expected
 
 
 def test_bgr8_encoding_supported(ros):
