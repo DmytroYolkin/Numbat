@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Context version | **1.7** |
+| Context version | **1.8** |
 | Source | "Numbat — Project Proposal", version of 20 Oct 2026 (proposal due 21 Oct 2026) |
 | Converted | 30 Nov 2026 |
 | Course | Edge-AI & Robotics · Howest · Fall 2026 |
 | Team | Dmytro, Nazar, Maksym (equal contribution) |
-| Status | Proposal design + decisions DEC-001…018. Repo copy: `context/01-numbat-context.md` (identical; PR #110). Course criteria → `context/02-course-criteria.md`; course concepts → `context/03-subject-knowledge.md`; decisions and per-issue reporting → `context/04-decisions-and-reporting.md`. GitHub backlog (milestones M0–M7) in `DmytroYolkin/Numbat`. Remaining open gaps: see doc 02 §5. |
+| Status | Proposal design + decisions DEC-001…019. Repo copy: `context/01-numbat-context.md` (identical; PR #110). Course criteria → `context/02-course-criteria.md`; course concepts → `context/03-subject-knowledge.md`; decisions and per-issue reporting → `context/04-decisions-and-reporting.md`. GitHub backlog (milestones M0–M7) in `DmytroYolkin/Numbat`. Remaining open gaps: see doc 02 §5. |
 
 **How to read this doc**
 - Sections 1–12: the proposal, restructured. Numbers and thresholds are unchanged.
@@ -28,6 +28,7 @@
 | 1.5 | 3 Dec 2026 | DEC-011: PR review optional (§14 item 4). |
 | 1.6 | 7 Dec 2026 | DEC-018: VLA demonstrations from a scripted expert with self-reset, gamepad teleop dropped (§9.1, §8.3); look-pose step before the pick (§6 phase 4, §10.2); wrist-camera holder (§5.1); automatic evaluation + DAgger in R-02. DEC-009 amended (no pick-zone template). Detail: repo `docs/vla-scripted-collection.md` (#137). |
 | 1.7 | 7 Dec 2026 | Decision logs reconciled (doc 04 v1.4): DEC-012…017 from the repo log adopted. DEC-012: spec v1 frozen (§2). DEC-013: contact-loss pause only while a task runs, not on the way home after Stop (§11.2, SAF-03). DEC-014…017: implementation contracts, recorded in doc 04 and the repo docs. This doc is mirrored in the repo (`context/`, PR #110). |
+| 1.8 | 7 Dec 2026 | DEC-019: object spec v2 = the purchased specimens, used as they are (#13, PR #159): measured sizes (§2), 4 specimens per core class + 6 small blocks, split 2 train / 1 val / 1 test per core class (§2, §9.1), boxes 195 × 142 × 80 mm (§4.2), NAV-09 obstacle height 18 → 15 mm (§7, §13). Exact weights and colour balance are not tracked (all items ≤ 70 g). |
 
 ---
 
@@ -59,14 +60,14 @@ Sorting key = **class (shape)**. Box 4 adds sorting by **measured size**. Colour
 
 | ID | Class | Specimens | Recognition and handling | Box |
 |---|---|---|---|---|
-| 0 | `screwdriver` | Short manual screwdriver, 70–120 mm long; matte handle 25–35 mm wide, ≥ 30 mm accessible | Handle depth gives the map position; VLA grasps the **handle, not the shaft** | 1 |
-| 1 | `eraser` | Large block eraser, ≈ 45–70 × 25–35 × 18–25 mm | Stable broad face; tall enough for the gripper fingers | 2 |
-| 2 | `glue_stick` | Capped glue stick, 80–120 mm long, 25–35 mm across | Grasp the **barrel, not the loose cap**; may roll | 3 |
-| 3 | `small_block` (extra) | Small blocks (wooden cubes, Duplo bricks), longest side < 40 mm | Extra YOLO class; size from mask + depth must be < 40 mm | 4 |
+| 0 | `screwdriver` | Manual screwdriver, 152–196 mm long (2 small: 77 mm handle, 13–21 mm wide; 2 big: 97 mm handle, 18–30 mm wide) (DEC-019) | Handle depth gives the map position; VLA grasps the **handle, not the shaft** | 1 |
+| 1 | `eraser` | Slider eraser, 90 × 25–35 × 15 mm (green ×2, purple, pink) (DEC-019) | Stable broad face; only 15 mm tall → little finger contact height | 2 |
+| 2 | `glue_stick` | Capped glue stick: 2 big 114 × 29 mm, 2 small 107 × 25 mm (DEC-019) | Grasp the **barrel, not the loose cap**; may roll | 3 |
+| 3 | `small_block` (extra) | 30 mm wooden cubes (wood ×3, green, cyan, purple), longest side < 40 mm (DEC-019) | Extra YOLO class; size from mask + depth must be < 40 mm | 4 |
 
 - Each specimen ≤ **70 g** (arm payload 250 g includes the gripper).
-- ≥ **6 specimens per class**, different brands and colours → model learns shape, not colour.
-- **Single source of object data (DEC-010):** classes, sizes, weights, box mapping, instructions and parser synonyms live only in `config/objects.yaml`; measured specimens and their split in `config/specimens.yaml`. Code never hard-codes them. The approved **spec v1** (frozen by #12, DEC-012) gates specimen-dependent data collection and final training; later changes need a new DEC.
+- **4 specimens per core class** (split 2 train / 1 val / 1 test) and **6 small blocks** (DEC-019; the proposal planned ≥ 6 per class). Exact weights and colour balance are not tracked. With few specimens, generalisation to new specimens is only weakly tested; reports say so.
+- **Single source of object data (DEC-010):** classes, sizes, weights, box mapping, instructions and parser synonyms live only in `config/objects.yaml`; measured specimens and their split in `config/specimens.yaml`. Code never hard-codes them. The approved spec (v1 frozen by #12, DEC-012; **v2 = purchased specimens, DEC-019**) gates specimen-dependent data collection and final training; later changes need a new DEC.
 
 ---
 
@@ -117,7 +118,7 @@ Web page served by the **laptop**, opened in any browser (laptop or phone).
 | Item | Specification |
 |---|---|
 | **Arena** | 4 × 4 m, cardboard walls ≈ 30 cm high (above LiDAR scan plane → mapped as real walls). 1–2 inner walls make search/routing non-trivial; corridors ≥ 80 cm wide. |
-| **Boxes** | 4 open boxes ≈ 10 cm high along one wall (height confirmed in early reach test), each with an **AprilTag** facing the robot at camera height. |
+| **Boxes** | 4 open boxes **195 × 142 × 80 mm** (DEC-019; drop-in checked in EC-05) along one wall, each with an **AprilTag** facing the robot at camera height. |
 | **Home station** | Near the entrance, with its own AprilTag. ≥ 1 m free floor in front of each station. |
 | **Floor and light** | Matte, single-coloured floor contrasting with objects; normal indoor light, no direct sunlight. |
 | **Furniture** | None inside the arena. |
@@ -219,7 +220,7 @@ Each algorithm is accepted only after passing its **fit test on the robot**. Whe
 | NAV-06 | Target memory (own node) | 2–4 | Keeps each object's map position, class and attempts, also inside the 0.3 m depth blind zone | 10 blind-zone approaches per class: wrist camera re-finds the object | Floor projection of the object's contact point |
 | NAV-07 | NavFn global planner (A*) | 2, 3, 5, 6 | Path in ≤ 100 ms on the 4 × 4 m map; ≥ 10 cm from walls | 30 random start/goal pairs: planning time, length, clearance, failures | Smac Planner 2D |
 | NAV-08 | Regulated Pure Pursuit controller | 2, 3, 5, 6 | 20 Hz on CPU; tracking error ≤ 5 cm; slows near obstacles | 30 runs through the inner-wall corridor: collisions, interventions, error, CPU load | DWB; MPPI (lab default, DEC-008) |
-| NAV-09 | Costmaps: LiDAR + depth obstacle layers with inflation | 2–6 | Objects below the LiDAR plane (from 18 mm high) marked from depth at 0.3–3 m, cleared after pickup | Distance at which each class is marked; time to clear a picked object | Voxel layer, if clearing is unreliable |
+| NAV-09 | Costmaps: LiDAR + depth obstacle layers with inflation | 2–6 | Objects below the LiDAR plane (from 15 mm high, DEC-019) marked from depth at 0.3–3 m, cleared after pickup | Distance at which each class is marked; time to clear a picked object | Voxel layer, if clearing is unreliable |
 | NAV-10 | Collision Monitor | All driving | Stops the base before contact at 0.3 m/s | 20 trials, obstacle pushed into the path | Own stop node, if Collision Monitor is unavailable in the container |
 | NAV-11 | Approach-pose selection (own node) | 3 | Object inside pick zone after parking in ≥ 90 % of approaches | 50 approaches: object position vs pick-zone outline | Re-park from another side, max twice |
 | NAV-12 | AprilTag alignment (`apriltag_ros` + own controller) | 5, 6 | Final error ≤ 2 cm and 3° at every box and at home | 30 dockings per station, measured against floor marks | Nav2 docking server, if present in the lab container |
@@ -293,8 +294,8 @@ Principle: **all training data comes from our own robot in our own arena.** Publ
 
 | Dataset | Used by | Size | Collection | Labels and split |
 |---|---|---|---|---|
-| Floor images | YOLO-seg | ≈ 2,400 frames: 1,500 train / 300 val / 600 test | Robot drives the arena, records base RGB-D as rosbags; frames ≥ 1 s apart. Vary floor colour, 3 lighting levels, rotations, shadows, overlap ≤ 25 %; colours balanced across classes; empty floor and look-alikes (markers, caps, bottles). Part recorded in the **exam room**. | Instance masks of visible pixels (SAM-assisted, CVAT or Roboflow). Split **by specimen** (1–3 train, 4 val, 5–6 test) and by session. |
-| Arm demonstrations | VLA | 50 pick episodes/class + 50 place episodes/box + 5 validation each = **440 episodes, ≈ 5.5 h** | **Scripted expert with self-reset (DEC-018; amends DEC-009):** robot on its floor marks; the arm puts the object down at a sampled pose (r, θ, yaw) inside the measured grasp-feasibility zone (continuous stratified sampling, all yaws, extra at the edges), goes to a **look pose** with injected aiming error, and the recorded episode is the expert's pick (descend, align, close, lift ≥ 5 cm, hold 3 s). Labels = the expert's **clean joint targets**; DART noise in ≈ 25 % and recovery starts in 10–15 % of episodes change only the executed motion. Places scripted from the docked pose (box docking marks, base offsets ±2 cm / ±3° by code, printed cradle as source). No gamepad teleop. Each episode stores wrist + base images, joint angles, gripper state, expert targets, instruction at a fixed rate, in **LeRobot format**. Distractors in 25–30 %, operator out of view, random schedule (G-13, DEC-008). Gates G0–G4 (hardware, calibration, expert reliability, recording, pilot) before bulk recording. Detail: repo `docs/vla-scripted-collection.md`. | One instruction per episode; split by whole episode and by specimen (1–3 train, 4 val, 5–6 never trained); final scores from separate live trials. |
+| Floor images | YOLO-seg | ≈ 2,400 frames: 1,500 train / 300 val / 600 test | Robot drives the arena, records base RGB-D as rosbags; frames ≥ 1 s apart. Vary floor colour, 3 lighting levels, rotations, shadows, overlap ≤ 25 %; colours balanced across classes; empty floor and look-alikes (markers, caps, bottles). Part recorded in the **exam room**. | Instance masks of visible pixels (SAM-assisted, CVAT or Roboflow). Split **by specimen** as listed in `config/specimens.yaml` (DEC-019: 2 train / 1 val / 1 test per core class) and by session. |
+| Arm demonstrations | VLA | 50 pick episodes/class + 50 place episodes/box + 5 validation each = **440 episodes, ≈ 5.5 h** | **Scripted expert with self-reset (DEC-018; amends DEC-009):** robot on its floor marks; the arm puts the object down at a sampled pose (r, θ, yaw) inside the measured grasp-feasibility zone (continuous stratified sampling, all yaws, extra at the edges), goes to a **look pose** with injected aiming error, and the recorded episode is the expert's pick (descend, align, close, lift ≥ 5 cm, hold 3 s). Labels = the expert's **clean joint targets**; DART noise in ≈ 25 % and recovery starts in 10–15 % of episodes change only the executed motion. Places scripted from the docked pose (box docking marks, base offsets ±2 cm / ±3° by code, printed cradle as source). No gamepad teleop. Each episode stores wrist + base images, joint angles, gripper state, expert targets, instruction at a fixed rate, in **LeRobot format**. Distractors in 25–30 %, operator out of view, random schedule (G-13, DEC-008). Gates G0–G4 (hardware, calibration, expert reliability, recording, pilot) before bulk recording. Detail: repo `docs/vla-scripted-collection.md`. | One instruction per episode; split by whole episode and by specimen as in `config/specimens.yaml` (DEC-019; test specimens never trained); final scores from separate live trials. |
 | Command recordings | Whisper (test only) | 150 commands from 10 speakers (all 5 commands) + 100 negative clips | Recorded through the control page on the laptop and two phones, at 0.5 and 1 m, quiet room and next to the running robot. Negatives: questions with class names, negations ("don't stop"), unknown objects, unrelated talk. | Reference transcript + expected command or rejection |
 | Arena map | Navigation | One map per arena layout | Frontier exploration during setup | None |
 
@@ -460,7 +461,7 @@ See §7 table for full requirement, fit test and alternative. Summary of pass ma
 | NAV-06 | Target kept in blind zone; 9/10 re-found by wrist camera per class |
 | NAV-07 | Plan ≤ 100 ms; ≥ 10 cm wall clearance (30 pairs) |
 | NAV-08 | 20 Hz on CPU; tracking ≤ 5 cm (30 corridor runs) |
-| NAV-09 | Objects ≥ 18 mm high marked from depth 0.3–3 m; cleared after pickup |
+| NAV-09 | Objects ≥ 15 mm high marked from depth 0.3–3 m; cleared after pickup (DEC-019) |
 | NAV-10 | Stops before contact at 0.3 m/s (20 trials) |
 | NAV-11 | Object in pick zone in ≥ 90 % of 50 approaches |
 | NAV-12 | Docking ≤ 2 cm and 3° (30 per station) |

@@ -4,7 +4,8 @@ Validated data for objects, boxes, arena, robot limits and model candidates (DEC
 
 | File | Content | Filled by |
 |---|---|---|
-| [`objects.yaml`](objects.yaml) | Classes: id, name, YOLO index, box, size ranges (mm), max weight (g), grasp part, pick/place instructions, parser synonyms, optional flag | context/01 §2; frozen as spec v1 by #12 |
+| [`objects.yaml`](objects.yaml) | Classes: id, name, YOLO index, box, size ranges (mm), max weight (g), grasp part, pick/place instructions, parser synonyms, optional flag | context/01 §2; updated to spec v2 by #13 |
+| [`specimens.yaml`](specimens.yaml) | Purchased specimens (id, class, brand, colour, size, weight, split, photo) and collection box sizes | §2, §9.1; filled by #13 |
 | [`arena.yaml`](arena.yaml) | Arena size, walls, station frames (home, boxes 1–4) with AprilTag IDs and poses, floor marks | §4.2; measured in #11 |
 | [`robot.yaml`](robot.yaml) | Speed cap, arm reach/payload/joint limits, workspace box, pick-zone polygon, sensor ranges, timing limits | §5, §8.3, §11.2; EC-01/02 (#21) |
 | [`models.yaml`](models.yaml) | YOLO-seg, Whisper and VLA candidates with roles and selection rules; tested detector distance per class (`perception.detection_range_m`, search lookout range) | §8; selected models set by #45, #53, #59/#83; detection ranges by #46 |
