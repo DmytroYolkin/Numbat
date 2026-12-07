@@ -53,7 +53,9 @@
   button:disabled { opacity: 0.45; cursor: not-allowed; }
   .ptt {
     width: 100%; margin-top: 12px; min-height: 76px; border: none; border-radius: 14px;
-    background: var(--accent); color: #fff; font-size: 19px; font-weight: 700; user-select: none;
+    background: var(--accent); color: #fff; font-size: 19px; font-weight: 700;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    touch-action: none; -webkit-tap-highlight-color: transparent;
   }
   .ptt.rec { background: var(--danger); }
   .ptt.busy { opacity: 0.7; }
@@ -124,8 +126,8 @@
       <div class="hint" id="expectText"></div>
     </div>
 
-    <button class="ptt" id="pttBtn" type="button">Hold to talk</button>
-    <div class="hint" id="pttHint">Hold button while speaking, or tap once to start and tap again to save.</div>
+    <button class="ptt" id="pttBtn" type="button">Tap or Hold to Talk</button>
+    <div class="hint" id="pttHint">Tap once to start and tap again to save, or hold while speaking.</div>
 
     <div class="actions">
       <button id="prevBtn" type="button">Prev</button>
@@ -314,7 +316,7 @@ async function startRec() {
   rec.start();
   recStart = performance.now();
   ptt.classList.add("rec");
-  timer = setInterval(() => { ptt.textContent = `Recording… ${((performance.now() - recStart) / 1000).toFixed(1)} s`; }, 100);
+  timer = setInterval(() => { ptt.textContent = `Recording… ${((performance.now() - recStart) / 1000).toFixed(1)} s (tap or release to stop)`; }, 100);
   autoStop = setTimeout(stopRec, maxClipS * 1000 - 100);
 }
 
@@ -357,17 +359,20 @@ async function upload(promptItem, mime) {
   } catch (e) {
     $("errBox").textContent = String(e);
   }
-  ptt.classList.remove("busy"); ptt.textContent = "Hold to talk";
+  ptt.classList.remove("busy"); ptt.textContent = "Tap or Hold to Talk";
 }
 
+ptt.addEventListener("contextmenu", (e) => e.preventDefault());
+ptt.addEventListener("selectstart", (e) => e.preventDefault());
 ptt.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  try { ptt.setPointerCapture(e.pointerId); } catch (_) {}
   if (rec) { stopRec(); return; }
   pressedAt = performance.now();
   startRec();
 });
 ptt.addEventListener("pointerup", () => { if (rec && performance.now() - pressedAt > 350) stopRec(); });
-ptt.addEventListener("pointercancel", stopRec);
+ptt.addEventListener("pointercancel", () => { if (rec && performance.now() - pressedAt > 350) stopRec(); });
 
 checkMic();
 loadPlan();
