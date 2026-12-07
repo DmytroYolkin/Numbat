@@ -58,10 +58,14 @@ arm:
       - {d_mm: 63.4,   a_mm: 0.0,    alpha_deg: 90,  theta_offset_deg: -90}
       - {d_mm: 75.05,  a_mm: 0.0,    alpha_deg: -90, theta_offset_deg: 90}
       - {d_mm: 45.6,   a_mm: 0.0,    alpha_deg: 0,   theta_offset_deg: 0}
-    # base_footprint -> arm_base (DH base frame: J1 axis, at the arm's mounting face). Measured in #21.
-    mount: {x_m: TBD, y_m: TBD, z_m: TBD, yaw_deg: TBD}
-    # J6 flange -> grasp point between the fingertips, along the flange z axis. Measured in #21.
-    tcp_length_m: TBD
+    # base_footprint -> arm_base (DH base frame: J1 axis, at the arm's mounting face).
+    # #21 (2026-12-07): height 150 mm by tape; x, y, yaw = lab URDF nominal (limo_four_diff.xacro +
+    # arm description), confirmed by eye, not measured to the mm. Floor points show ~20 mm lateral
+    # offset still unexplained (#134 G1).
+    mount: {x_m: 0.0, y_m: 0.0, z_m: 0.150, yaw_deg: 0.0}
+    # J6 flange -> grasp point between the fingertips, along the flange z axis.
+    # Provisional 117.6 mm from 5 closed-tip floor points (#21), assuming a vertical tool; confirm in G1.
+    tcp_length_m: 0.1176
 
 sensors:
   depth:

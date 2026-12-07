@@ -74,13 +74,21 @@ def test_dh_matches_vendor_urdf_within_link_length_differences():
     assert worst < 0.003
 
 
+TBD_MOUNT = {"x_m": "TBD", "y_m": "TBD", "z_m": "TBD", "yaw_deg": "TBD"}
+
+
 def test_tbd_mount_and_tcp_raise_instead_of_guessing():
-    k = ArmKinematics.from_robot_config(_robot())
+    k = ArmKinematics.from_robot_config(_robot(mount=TBD_MOUNT, tcp="TBD"))
     k.flange_in_arm_base([0] * 6)  # needs no calibration
     with pytest.raises(CalibrationMissing):
         k.tcp_in_arm_base([0] * 6)
     with pytest.raises(CalibrationMissing):
-        ArmKinematics.from_robot_config(_robot(tcp=0.1)).tcp_in_base_footprint([0] * 6)
+        ArmKinematics.from_robot_config(_robot(mount=TBD_MOUNT, tcp=0.1)).tcp_in_base_footprint([0] * 6)
+
+
+def test_repo_config_has_measured_mount_and_tcp():
+    k = ArmKinematics.from_robot_config(_robot())  # #21: mount height 150 mm, TCP 117.6 mm (closed jaws)
+    assert k.mount.z_m == pytest.approx(0.150) and k.tcp_length_m == pytest.approx(0.1176)
 
 
 def test_mount_and_tcp_transforms():
@@ -124,8 +132,8 @@ def test_provider_resolves_like_the_arm_driver_plugin(tmp_path, monkeypatch):
     provider.reset()
 
 
-def test_provider_with_repo_config_refuses_while_tbd(monkeypatch):
-    monkeypatch.setenv("NUMBAT_CONFIG_DIR", str(CONFIG))
+def test_provider_refuses_while_tbd(tmp_path, monkeypatch):
+    monkeypatch.setenv("NUMBAT_CONFIG_DIR", str(_config_dir(tmp_path, mount=TBD_MOUNT, tcp="TBD")))
     provider.reset()
     with pytest.raises(CalibrationMissing):
         provider.fk((0.0,) * 6)
