@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>numbat_kinematics</name>
+  <version>0.1.0</version>
+  <description>myCobot 280 M5 forward kinematics (pure Python), fk_provider for the arm driver, gate G1 tool.</description>
+  <maintainer email="numbat-team@users.noreply.github.com">Numbat team</maintainer>
+  <license>MIT</license>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-jsonschema</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

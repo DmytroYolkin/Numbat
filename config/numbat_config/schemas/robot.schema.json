@@ -113,6 +113,41 @@
             {"type": "array", "minItems": 3,
              "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}
           ]
+        },
+        "kinematics": {
+          "description": "#134: forward kinematics (standard DH) + measured mount and tool offsets",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dh", "mount", "tcp_length_m"],
+          "properties": {
+            "dh": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["d_mm", "a_mm", "alpha_deg", "theta_offset_deg"],
+                "properties": {
+                  "d_mm": {"type": "number"},
+                  "a_mm": {"type": "number"},
+                  "alpha_deg": {"type": "number"},
+                  "theta_offset_deg": {"type": "number"}
+                }
+              }
+            },
+            "mount": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x_m", "y_m", "z_m", "yaw_deg"],
+              "properties": {
+                "x_m": {"$ref": "#/$defs/num_or_tbd"},
+                "y_m": {"$ref": "#/$defs/num_or_tbd"},
+                "z_m": {"$ref": "#/$defs/num_or_tbd"},
+                "yaw_deg": {"$ref": "#/$defs/num_or_tbd"}
+              }
+            },
+            "tcp_length_m": {"anyOf": [{"type": "number", "minimum": 0}, {"$ref": "#/$defs/tbd"}]}
+          }
         }
       }
     },

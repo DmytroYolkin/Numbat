@@ -46,6 +46,26 @@ arm:
   # Fixed area in front of the gripper where all demos are recorded (§6 phase 3, NAV-11);
   # polygon of [x, y] points, set after EC-01/EC-03 (#21).
   pick_zone_polygon_m: TBD
+  # Forward kinematics for the arm-driver hardware gate (#134, VLA-06) and the scripted expert (DEC-018).
+  kinematics:
+    # Elephant Robotics myCobot 280 M5, standard DH: the model behind the firmware's get_coords().
+    # Joint angles = get_angles() converted to radians. Cross-check: the vendor URDF
+    # (mycobot_ros2, mycobot_280_m5_adaptive_gripper.urdf) differs by <= 2.5 mm over random poses.
+    dh:
+      - {d_mm: 131.22, a_mm: 0.0,    alpha_deg: 90,  theta_offset_deg: 0}
+      - {d_mm: 0.0,    a_mm: -110.4, alpha_deg: 0,   theta_offset_deg: -90}
+      - {d_mm: 0.0,    a_mm: -96.0,  alpha_deg: 0,   theta_offset_deg: 0}
+      - {d_mm: 63.4,   a_mm: 0.0,    alpha_deg: 90,  theta_offset_deg: -90}
+      - {d_mm: 75.05,  a_mm: 0.0,    alpha_deg: -90, theta_offset_deg: 90}
+      - {d_mm: 45.6,   a_mm: 0.0,    alpha_deg: 0,   theta_offset_deg: 0}
+    # base_footprint -> arm_base (DH base frame: J1 axis, at the arm's mounting face).
+    # #21 (2026-12-07): height 150 mm by tape; x, y, yaw = lab URDF nominal (limo_four_diff.xacro +
+    # arm description), confirmed by eye, not measured to the mm. Floor points show ~20 mm lateral
+    # offset still unexplained (#134 G1).
+    mount: {x_m: 0.0, y_m: 0.0, z_m: 0.150, yaw_deg: 0.0}
+    # J6 flange -> grasp point between the fingertips, along the flange z axis.
+    # Provisional 117.6 mm from 5 closed-tip floor points (#21), assuming a vertical tool; confirm in G1.
+    tcp_length_m: 0.1176
 
 sensors:
   depth:
