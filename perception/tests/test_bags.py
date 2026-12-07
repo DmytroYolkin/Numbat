@@ -23,7 +23,7 @@ def test_float_depth_and_invalid_data():
         image_array(msg)
 
 
-def make_mock_bag(path):
+def make_mock_bag(path, depth_offsets_ns=None):
     rosbag = pytest.importorskip("rosbag2_py")
     from rclpy.serialization import serialize_message
     from sensor_msgs.msg import Image
@@ -38,9 +38,24 @@ def make_mock_bag(path):
                                         (topics[1], "16UC1", np.full((2, 4), 1200, dtype="<u2").tobytes(), 8)]:
             msg = Image(width=4, height=2, encoding=enc, step=step, data=data)
             msg.header.frame_id = "aligned_color_optical_frame"
-            msg.header.stamp.sec, msg.header.stamp.nanosec = divmod(stamp, 1_000_000_000)
+            source_stamp = stamp + (depth_offsets_ns[i] if depth_offsets_ns and topic == topics[1] else 0)
+            msg.header.stamp.sec, msg.header.stamp.nanosec = divmod(source_stamp, 1_000_000_000)
             writer.write(topic, serialize_message(msg), stamp)
     del writer
+
+
+def test_bounded_pairing_preserves_clock_and_rejects_outside_tolerance(tmp_path):
+    bag = tmp_path / "skewed"
+    make_mock_bag(bag, [10_000_000, 10_000_000, 30_000_000, -15_000_000, 12_000_000])
+    kwargs = dict(session_id="pilot-test", specimen_ids=[], lighting="synthetic", depth_is_aligned=True)
+    with pytest.raises(ValueError, match="timestamp tolerance"):
+        extract_bag(bag, tmp_path / "strict", **kwargs)
+    result = extract_bag(bag, tmp_path / "bounded", max_pair_skew_ms=20, **kwargs)
+    assert result["unpaired_stamps_dropped"] == 2
+    assert [(f["stamp_ns"], f["depth_stamp_ns"], f["pair_skew_ns"]) for f in result["frames"]] == [
+        (1_000_000_000, 1_010_000_000, 10_000_000),
+        (2_500_000_000, 2_485_000_000, 15_000_000),
+    ]
 
 
 def test_real_rosbag_extraction(tmp_path):

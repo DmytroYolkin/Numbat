@@ -1,5 +1,5 @@
 """Streaming raw sensor_msgs/Image extraction from aligned rosbag2 captures."""
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from pathlib import Path
 import re
 
@@ -31,11 +31,16 @@ def image_array(message):
 
 
 def extract_bag(bag, output, *, session_id, specimen_ids, lighting, depth_is_aligned,
-                color_topic="/camera/color/image_raw", depth_topic="/camera/depth/image_raw", min_interval_s=1.0):
+                color_topic="/camera/color/image_raw", depth_topic="/camera/depth/image_raw",
+                min_interval_s=1.0, max_pair_skew_ms=0.0):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", session_id) or not lighting:
         raise ValueError("Use a safe session_id and nonempty lighting description")
     if not depth_is_aligned or not np.isfinite(min_interval_s) or min_interval_s < 1:
         raise ValueError("Assert depth alignment and use at least 1 s between frames")
+    if color_topic == depth_topic:
+        raise ValueError("Colour and depth topics must differ")
+    if not np.isfinite(max_pair_skew_ms) or not 0 <= max_pair_skew_ms <= 20:
+        raise ValueError("Pair skew tolerance must be between 0 and 20 ms")
     output = Path(output)
     if output.exists():
         raise ValueError("Extraction output must be new")
@@ -50,6 +55,9 @@ def extract_bag(bag, output, *, session_id, specimen_ids, lighting, depth_is_ali
         if topics.get(name) != "sensor_msgs/msg/Image":
             raise ValueError(f"Missing raw Image topic: {name}")
     pending = OrderedDict()
+    queues = {color_topic: deque(), depth_topic: deque()}
+    last_seen = {}
+    skew_ns = int(max_pair_skew_ms * 1_000_000)
     frames, last, dropped = [], None, 0
     output.mkdir(parents=True)
     (output / "color").mkdir()
@@ -62,13 +70,41 @@ def extract_bag(bag, output, *, session_id, specimen_ids, lighting, depth_is_ali
         stamp = message.header.stamp.sec * 1_000_000_000 + message.header.stamp.nanosec
         if stamp < 0:
             raise ValueError("Negative image capture stamp")
-        pair = pending.setdefault(stamp, {})
-        if topic in pair:
-            raise ValueError("Duplicate capture stamp on an image topic")
-        pair[topic] = message
-        if len(pair) == 2:
-            pending.pop(stamp)
-            color, depth = pair[color_topic], pair[depth_topic]
+        pairs = []
+        if skew_ns:
+            if stamp <= last_seen.get(topic, -1):
+                raise ValueError("Capture timestamps must increase on each image topic")
+            last_seen[topic] = stamp
+            queue = queues[topic]
+            queue.append((stamp, message))
+            colors, depths = queues[color_topic], queues[depth_topic]
+            # Keep original clocks. Each image participates in at most one pair.
+            while colors and depths:
+                color_stamp, color = colors[0]
+                depth_stamp, depth = depths[0]
+                if abs(color_stamp - depth_stamp) <= skew_ns:
+                    colors.popleft()
+                    depths.popleft()
+                    pairs.append((color_stamp, color, depth_stamp, depth))
+                else:
+                    older = colors if color_stamp < depth_stamp else depths
+                    older.popleft()
+                    dropped += 1
+            while len(queue) > 100:
+                queue.popleft()
+                dropped += 1
+        else:
+            pair = pending.setdefault(stamp, {})
+            if topic in pair:
+                raise ValueError("Duplicate capture stamp on an image topic")
+            pair[topic] = message
+            if len(pair) == 2:
+                pending.pop(stamp)
+                pairs.append((stamp, pair[color_topic], stamp, pair[depth_topic]))
+            while len(pending) > 100:
+                pending.popitem(last=False)
+                dropped += 1
+        for stamp, color, depth_stamp, depth in pairs:
             if color.encoding.lower() not in ("rgb8", "bgr8") or depth.encoding.lower() not in ("16uc1", "32fc1"):
                 raise ValueError("Colour/depth encodings do not match their topics")
             if (color.width, color.height, color.header.frame_id) != (depth.width, depth.height, depth.header.frame_id):
@@ -80,18 +116,16 @@ def extract_bag(bag, output, *, session_id, specimen_ids, lighting, depth_is_ali
             stem = f"{session_id}_{stamp}"
             Image.fromarray(image_array(color)).save(output / "color" / f"{stem}.png")
             Image.fromarray(image_array(depth)).save(output / "depth" / f"{stem}.png")
-            frames.append({"frame_id": stem, "stamp_ns": stamp, "session_id": session_id,
+            frames.append({"frame_id": stem, "stamp_ns": stamp, "depth_stamp_ns": depth_stamp,
+                "pair_skew_ns": abs(stamp - depth_stamp), "session_id": session_id,
                 "specimen_ids": specimen_ids, "lighting": lighting, "color": f"color/{stem}.png",
                 "depth": f"depth/{stem}.png", "reviewed": False, "reviewer": "",
                 "alignment_asserted_by_operator": True, "optical_frame": color.header.frame_id})
             last = stamp
-        while len(pending) > 100:
-            pending.popitem(last=False)
-            dropped += 1
-    dropped += len(pending)
+    dropped += len(pending) + sum(map(len, queues.values()))
     if not frames:
-        raise ValueError("No exactly timestamp-paired colour/depth frames")
+        raise ValueError("No colour/depth frames paired within the timestamp tolerance")
     result = {"schema_version": 1, "source_bag": str(bag), "min_interval_s": min_interval_s,
-              "unpaired_stamps_dropped": dropped, "frames": frames}
+              "max_pair_skew_ms": max_pair_skew_ms, "unpaired_stamps_dropped": dropped, "frames": frames}
     write_json(output / "manifest.json", result)
     return result
