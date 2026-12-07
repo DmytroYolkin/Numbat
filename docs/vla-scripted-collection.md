@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | **Proposal**, 7 Dec 2026. Becomes DEC-013 after team agreement (#137) |
-| Replaces | Gamepad teleop as the main method (#57, #58). Gamepad stays as a fallback |
+| Status | **Decided** — DEC-018, 7 Dec 2026 (#137). Numbered 018 because DEC-012…017 are already used in the repo decision log (PR #110) |
+| Replaces | Gamepad teleop (#57, #58). No gamepad is available; #58 and PR #129 are closed |
 | Context | §9.1, §8.3, DEC-009, G-13, R-02, EC-09, VLA-01, VLA-02, NAV-11, NAV-12 |
 | Issues | #137 (decision) · #134 FK · #138 IK · #139 feasibility map · #140 pick expert · #141 place expert · #142 session runner · #143 recorder · #144 coordinator look pose · #145 protocol · #60 pilot · #61/#62 bulk |
 
@@ -30,7 +30,7 @@ Values marked *(proposal)* are not decided yet. "Not defined yet" items are list
 | #134 FK for the arm driver's hardware gate | Open. Blocks any real arm motion through our driver |
 | #21 EC-01/02/03/05 (reach, gripper, view, drop height) | Open. Only a qualitative gripper note; `config/robot.yaml`: `pick_zone_polygon_m`, `carry_pose_deg`, `gripper_max_opening_mm`, `workspace_box_m` = TBD |
 | #20 EC-04 (joint-state rate, replay) · #22 / #14 EC-09 (wrist camera) | Open |
-| #58 Demonstration protocol (PR #129) | Open. Gamepad-based. Reusable parts: no shortcuts in view, specimen split (train 1–3 / val 4 / test 5–6), counts 165 + 165, 25–30 % distractors, 10–15 % recoveries |
+| #58 Demonstration protocol (PR #129) | Closed (no gamepad). Gamepad-based. Reusable parts: no shortcuts in view, specimen split (train 1–3 / val 4 / test 5–6), counts 165 + 165, 25–30 % distractors, 10–15 % recoveries |
 | VLA adapter (#55, PR #117) | Merged. Inputs: `wrist_camera/image_raw`, optional `camera/color/image_raw` (`use_base_image: false` by default), `joint_states`, instruction. Outputs timestamped `action_chunks`. Success / failure / uncertain comes from the policy server |
 | Chunk guards (#56, PR #118), coordinator (#67, PR #116) | Merged. The coordinator calls `manipulate(pick)` straight after parking, from carry pose. There is no look-pose step yet |
 | #60 pilot, #61/#62 bulk, #63 training | Open. Blocked by #134, #21, #20, #22 |
@@ -167,7 +167,7 @@ Values marked *(proposal)* are not decided yet. "Not defined yet" items are list
 | Recorder: start/stop via services, metadata per episode, `action_source=label`, one serial read, compressed staging, topics | Partly (gamepad version merged) | #143, #136 |
 | Export to LeRobot | Done (`export.py`); keep fps / units checks | #57 |
 | Coordinator `look_pose` step | Missing | #144 |
-| Protocol | Gamepad version in PR #129 (fallback) | #145 |
+| Protocol for scripted sessions (replaces the closed gamepad version, PR #129) | Missing | #145 |
 
 ## 11. Gates before bulk recording
 
@@ -191,11 +191,11 @@ Values marked *(proposal)* are not decided yet. "Not defined yet" items are list
 - **Automatic evaluation (VLA-01):** the robot puts the object at a pose it knows (stratified: centre / edge, all yaws, test specimens, with and without distractors). The VLA picks; the success check scores it; the robot puts the object back. Report success per region (a heat map) with Wilson intervals.
 - **DAgger (R-02):** when the VLA goes wrong, the expert takes over from the current state (it knows the true pose) and labels the correction → retrain.
 
-## 14. Decision to record
+## 14. Decision (recorded)
 
-**DEC-013** (DEC-012 = spec v1): VLA demonstrations come from a scripted expert with self-reset. The arm places the object at a sampled pose inside the measured grasp-feasibility zone. The recorded pick starts from a look pose with injected aiming error. Actions are the expert's clean joint targets; noise only affects execution. Place demos are scripted from the docked pose, with base offsets done by code. The wrist camera sits in the 39 × 39 × 16 mm holder and looks at the fingers. Gamepad teleop stays as a fallback.
+**DEC-018** (DEC-012 = spec v1; DEC-013…017 are taken in the repo log): VLA demonstrations come from a scripted expert with self-reset. The arm places the object at a sampled pose inside the measured grasp-feasibility zone. The recorded pick starts from a look pose with injected aiming error. Actions are the expert's clean joint targets; noise only affects execution. Place demos are scripted from the docked pose, with base offsets done by code. The wrist camera sits in the 39 × 39 × 16 mm holder and looks at the fingers. Gamepad teleop is dropped (no gamepad available).
 
-Affects: §9.1, DEC-009 (pick template no longer needed), G-13, R-02, EC-09, #57/#58/#60–#62, #134, coordinator. Doc 01 → v1.6 with changelog entry.
+Affects: §9.1, DEC-009 (pick template no longer needed), G-13, R-02, EC-09, #57/#58/#60–#62, #134, coordinator. Doc 01 → v1.6 with changelog entry; doc 04 → v1.3.
 
 ## 15. Not defined yet
 

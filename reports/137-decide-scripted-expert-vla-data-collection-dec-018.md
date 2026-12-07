@@ -1,4 +1,4 @@
-# #137 — [vla] Decide scripted-expert VLA data collection (DEC-013)
+# #137 — [vla] Decide scripted-expert VLA data collection (DEC-018)
 
 | Field | Value |
 |---|---|
@@ -6,16 +6,18 @@
 | PR | see the PR that closes #137 |
 | Author(s) | Dmytro (proposal), Claude Code (repo write-up) |
 | Date | 2026-12-07 |
-| Status | interim: proposal written up; waiting for agreement of all three members, then DEC-013 in `context/04` and context 01 v1.6 |
+| Status | final |
 
 ## Report
 
-**Goal / acceptance:** §9.1, DEC-009, G-13, R-02, EC-09, VLA-01, VLA-02. (1) All three members agree. (2) DEC-013 in `context/04`, context 01 → v1.6. (3) `docs/vla-scripted-collection.md` merged.
-**Result:** partial: (3) in this PR; (1) and (2) pending.
+**Goal / acceptance:** §9.1, DEC-009, G-13, R-02, EC-09, VLA-01, VLA-02. (1) All three members agree. (2) DEC-018 in `context/04`, context 01 → v1.6. (3) `docs/vla-scripted-collection.md` merged.
+**Result:** pass: (1) agreed by the team (confirmed by Dmytro, 2026-12-07); (2) DEC-018 recorded in project doc `context/04` v1.3 and `context/01` v1.6; (3) this PR.
 
 ### What we did
 - Wrote the proposal of 7 Dec 2026 into [`docs/vla-scripted-collection.md`](../docs/vla-scripted-collection.md) and linked it from `docs/README.md`.
-- Split the missing software (§10 of the doc) into issues #138–#145; #134 extended with the arm frame; #60/#61/#62 updated to the scripted method; heads-up on #58 (PR #129 stays the gamepad fallback).
+- Numbered DEC-018, not DEC-013: the repo decision log in PR #110 already uses DEC-012…017.
+- No gamepad is available → gamepad teleop dropped; #58 and PR #129 closed as not planned; reusable rules moved to #145.
+- Split the missing software (§10 of the doc) into issues #138–#145; #134 extended with the arm frame; #60/#61/#62 updated to the scripted method; #58 closed.
 
 ### Trials
 | # | Setup / change | Result (numbers, units) | Observation |
@@ -30,10 +32,11 @@
 ### Decisions
 | Decision | Alternatives considered | Reason / evidence | DEC-ID (if design changed) |
 |---|---|---|---|
-| Scripted expert with self-reset as the main collection method (proposed) | Gamepad teleop (#57/#58); drag-and-teach; scripted expert without noise / look-pose error | Known object pose per episode, even coverage of zone and yaws, ≈ 25 s per episode, same loop gives automatic evaluation and DAgger (R-02); noise + look-pose error against compounding error | DEC-013 (pending agreement) |
+| Scripted expert with self-reset as the main collection method (proposed) | Gamepad teleop (#57/#58), rejected: no gamepad; drag-and-teach; scripted expert without noise / look-pose error | Known object pose per episode, even coverage of zone and yaws, ≈ 25 s per episode, same loop gives automatic evaluation and DAgger (R-02); noise + look-pose error against compounding error | DEC-018 |
 
 ### Adjustments
-- Pending agreement: §9.1 collection method, DEC-009 (pick template no longer needed), §6 phase 4 + §10.2 (look-pose step, #144). No `config/` change yet.
+- context 01 v1.6: §9.1 collection method, §6 phase 4 + §10.2 (look-pose step, #144), R-02 mitigation; DEC-009 amended (pick template no longer needed). No `config/` change yet.
+- Repo decision log (PR #110) still needs the DEC-018 row; its DEC-001…010 wording differs from the project doc 04 → reconcile.
 
 ### Evidence
 - [`docs/vla-scripted-collection.md`](../docs/vla-scripted-collection.md); issues #134, #138–#145, #60–#62.
