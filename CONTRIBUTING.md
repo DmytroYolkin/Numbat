@@ -6,8 +6,8 @@
 2. **Branch** from `main`, named `<N>-<slug>`, e.g. `5-config-schema`.
 3. **Work** inside the issue's scope. Bugs or extra work found on the way → open a new issue (`type/bug` for bugs), link it, and keep it out of this PR.
 4. **Report**: copy [`reports/TEMPLATE.md`](reports/TEMPLATE.md) to `reports/<N>-<slug>.md` and fill it in: result vs acceptance, every trial with numbers and units (failed and abandoned ones too), errors and fixes, decisions with alternatives, adjustments with affected IDs, evidence, a 2–5 sentence summary, follow-ups. Images go to `reports/assets/<N>/`. Long issues add an interim section after each trial batch.
-5. **Pull request** from the template: `Closes #N` for exactly one issue, report path, checklist.
-6. **CI** must pass. `report-check` fails the PR when the closed issue has no `reports/<N>-*.md`.
+5. **Pull request** from the template: `Closes #N` for exactly one issue, report path, checklist. An **interim report** PR (trial batch of a long issue) says `Part of #N` instead, so the issue stays open.
+6. **CI** must pass. `report-check` fails the PR when the closed (or `Part of`) issue has no `reports/<N>-*.md`.
 7. **Review** (optional): no approval is required. Ask a teammate when you want a second pair of eyes; merge once CI is green.
 8. **Squash merge**, then delete the branch.
 

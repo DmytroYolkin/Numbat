@@ -4,6 +4,8 @@
 Rules (DEC-006, DEC-007, CONTRIBUTING.md):
   * The PR body names exactly one issue with a closing keyword (``Closes #N``).
   * ``reports/<N>-*.md`` exists in the PR head for that issue.
+  * Interim report PRs (context/04 §1.1 rule 8) may instead say ``Part of #N`` (or ``Refs #N``):
+    they pass when the report exists, and the issue stays open. A closing keyword wins.
 A PR labelled ``skip-report-check`` passes (for repo chores without an issue).
 
 Usage:
@@ -25,20 +27,30 @@ CLOSING_RE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b\s*:?\s+#(\d+)\b",
     re.IGNORECASE,
 )
+INTERIM_RE = re.compile(r"\b(?:part\s+of|refs?)\b\s*:?\s+#(\d+)\b", re.IGNORECASE)
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 
 
-def closed_issues(body: str | None) -> list[int]:
-    """Issue numbers the PR body closes, in order of appearance, without duplicates."""
+def _issues(body: str | None, pattern: re.Pattern) -> list[int]:
     if not body:
         return []
     text = HTML_COMMENT_RE.sub("", body)
     seen: list[int] = []
-    for match in CLOSING_RE.finditer(text):
+    for match in pattern.finditer(text):
         number = int(match.group(1))
         if number not in seen:
             seen.append(number)
     return seen
+
+
+def closed_issues(body: str | None) -> list[int]:
+    """Issue numbers the PR body closes, in order of appearance, without duplicates."""
+    return _issues(body, CLOSING_RE)
+
+
+def interim_issues(body: str | None) -> list[int]:
+    """Issue numbers referenced with ``Part of #N`` / ``Refs #N`` (interim report PRs)."""
+    return _issues(body, INTERIM_RE)
 
 
 def find_reports(repo_root: Path, issue: int) -> list[Path]:
@@ -57,10 +69,14 @@ def check(body: str | None, labels: list[str], repo_root: Path) -> tuple[bool, l
         return True, [f"Label '{SKIP_LABEL}' set: report check skipped."]
 
     issues = closed_issues(body)
+    interim = False
+    if not issues:
+        issues = interim_issues(body)
+        interim = True
     if not issues:
         return False, [
-            "The PR body closes no issue. Add 'Closes #N' (one issue per PR), "
-            f"or label the PR '{SKIP_LABEL}' for a chore without an issue."
+            "The PR body closes no issue. Add 'Closes #N' (one issue per PR), 'Part of #N' for an "
+            f"interim report, or label the PR '{SKIP_LABEL}' for a chore without an issue."
         ]
     if len(issues) > 1:
         listed = ", ".join(f"#{n}" for n in issues)
@@ -74,6 +90,8 @@ def check(body: str | None, labels: list[str], repo_root: Path) -> tuple[bool, l
             "(copy reports/TEMPLATE.md). No report = not done."
         ]
     rel = ", ".join(p.relative_to(repo_root).as_posix() for p in found)
+    if interim:
+        return True, [f"Issue #{issue}: interim report found ({rel}); the issue stays open."]
     return True, [f"Issue #{issue}: report found ({rel})."]
 
 
