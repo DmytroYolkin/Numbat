@@ -89,8 +89,16 @@
 
   <div class="card">
     <div class="row">
-      <label>Speaker
-        <select id="speakerSel"></select>
+      <label>Prompt batch
+        <select id="batchSel"></select>
+      </label>
+      <label>Actual speaker ID
+        <input id="speakerIn" type="text" list="speakerSuggestions" value="spk01" placeholder="e.g. maksym">
+        <datalist id="speakerSuggestions">
+          <option value="spk01"><option value="spk02"><option value="spk03"><option value="spk04">
+          <option value="spk05"><option value="spk06"><option value="spk07"><option value="spk08">
+          <option value="spk09"><option value="spk10">
+        </datalist>
       </label>
       <label>Device
         <select id="deviceSel">
@@ -192,9 +200,9 @@ function checkMic() {
 }
 
 function visiblePrompts() {
-  const spk = $("speakerSel").value;
+  const batch = $("batchSel").value;
   const unrecOnly = $("unrecOnlyChk").checked;
-  return plan.filter((p) => (!spk || p.speaker_id === spk) && (!unrecOnly || !recorded[p.clip_id]));
+  return plan.filter((p) => (!batch || p.speaker_id === batch) && (!unrecOnly || !recorded[p.clip_id]));
 }
 
 function renderList() {
@@ -243,7 +251,7 @@ function renderActive() {
   if (rec) {
     const warns = (rec.warnings && rec.warnings.length) ? ` · WARNING: ${rec.warnings.join(", ")}` : "";
     const preview = rec.whisper_preview !== undefined ? ` · Whisper preview: "${rec.whisper_preview}"` : "";
-    $("takeStatus").textContent = `Saved (${rec.device} @ ${rec.distance_m} m, ${rec.duration_s} s, rms=${rec.rms})${warns}${preview}`;
+    $("takeStatus").textContent = `Saved (${rec.speaker_id}, ${rec.device} @ ${rec.distance_m} m, ${rec.duration_s} s, rms=${rec.rms})${warns}${preview}`;
     $("loudBar").style.width = `${Math.min(100, Math.round(rec.rms * 600))}%`;
     $("player").src = `/api/record/audio/${encodeURIComponent(p.clip_id)}?t=${Date.now()}&code=${encodeURIComponent(code)}`;
     $("player").style.display = "block";
@@ -262,21 +270,27 @@ async function loadPlan() {
   summary = res.body.summary || {};
   maxClipS = res.body.max_clip_s || 6.0;
 
-  const sel = $("speakerSel");
+  const sel = $("batchSel");
   const prev = sel.value;
-  const speakers = [...new Set(plan.map((p) => p.speaker_id))];
-  sel.innerHTML = speakers.map((s) => `<option value="${s}">${s}</option>`).join("");
-  if (prev && speakers.includes(prev)) sel.value = prev;
+  const batches = [...new Set(plan.map((p) => p.speaker_id))];
+  sel.innerHTML = batches.map((s) => `<option value="${s}">${s}</option>`).join("");
+  if (prev && batches.includes(prev)) sel.value = prev;
+  const savedSpeaker = localStorage.getItem("numbat_speaker_id");
+  if (savedSpeaker && !prev) $("speakerIn").value = savedSpeaker;
+  else if (!prev) $("speakerIn").value = sel.value;
   const current = plan.find((p) => p.speaker_id === sel.value);
   if (current && !prev) $("deviceSel").value = current.target_device;
   renderList();
 }
 
-$("speakerSel").onchange = () => {
-  const first = plan.find((p) => p.speaker_id === $("speakerSel").value);
+$("batchSel").onchange = () => {
+  const first = plan.find((p) => p.speaker_id === $("batchSel").value);
   if (first) $("deviceSel").value = first.target_device;
   activeIdx = 0;
   renderList();
+};
+$("speakerIn").onchange = () => {
+  localStorage.setItem("numbat_speaker_id", $("speakerIn").value.trim());
 };
 $("unrecOnlyChk").onchange = () => { activeIdx = 0; renderList(); };
 $("prevBtn").onclick = () => { if (activeIdx > 0) { activeIdx--; renderList(); } };
@@ -358,7 +372,7 @@ async function upload(promptItem, mime) {
       headers: {
         "Content-Type": "application/octet-stream",
         "X-Clip-Id": promptItem.clip_id,
-        "X-Speaker-Id": $("speakerSel").value,
+        "X-Speaker-Id": ($("speakerIn").value || $("batchSel").value).trim(),
         "X-Device": $("deviceSel").value,
         "X-Distance-M": $("distanceSel").value,
         "X-Consent": $("consentChk").checked ? "true" : "false",

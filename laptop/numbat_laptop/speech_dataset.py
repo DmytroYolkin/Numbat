@@ -394,7 +394,12 @@ class SpeechDatasetRecorder:
         }
 
 
-def validate_dataset(root: str | Path, config_dir: str | Path | None = None) -> dict[str, Any]:
+def validate_dataset(
+    root: str | Path,
+    config_dir: str | Path | None = None,
+    *,
+    min_speakers: int = SPEAKER_COUNT,
+) -> dict[str, Any]:
     """Validate that a recorded #52 dataset meets all SPE-01 / #52 completeness rules."""
     root_path = Path(root)
     parser = CommandParser(config_dir)
@@ -417,8 +422,13 @@ def validate_dataset(root: str | Path, config_dir: str | Path | None = None) -> 
         errors.append(f"Expected {EXPECTED_NEGATIVES} negative clips, found {by_split.get('negative', 0)}")
 
     speakers = {e["speaker_id"] for e in entries.values()}
-    if len(speakers) < SPEAKER_COUNT:
-        errors.append(f"Expected >= {SPEAKER_COUNT} distinct speakers, found {len(speakers)}")
+    if len(speakers) < min_speakers:
+        errors.append(f"Expected >= {min_speakers} distinct speakers, found {len(speakers)}")
+    elif len(speakers) < SPEAKER_COUNT:
+        warnings.append(
+            f"Recorded with {len(speakers)} distinct speakers (< {SPEAKER_COUNT} in context/01 §9.1); "
+            "record the §9.1 adjustment and get team sign-off"
+        )
 
     devices = {e["device"] for e in entries.values()}
     phone_devices = {d for d in devices if "laptop" not in d.lower()}
@@ -483,10 +493,15 @@ def validate_dataset(root: str | Path, config_dir: str | Path | None = None) -> 
     }
 
 
-def render_dataset_card(root: str | Path, config_dir: str | Path | None = None) -> str:
+def render_dataset_card(
+    root: str | Path,
+    config_dir: str | Path | None = None,
+    *,
+    min_speakers: int = SPEAKER_COUNT,
+) -> str:
     """Render a Markdown dataset card summarizing the recorded #52 speech dataset."""
     root_path = Path(root)
-    report = validate_dataset(root_path, config_dir=config_dir)
+    report = validate_dataset(root_path, config_dir=config_dir, min_speakers=min_speakers)
     recorder = SpeechDatasetRecorder(root_path, config_dir=config_dir)
     entries = recorder.latest_entries()
     s = report["summary"]
@@ -552,6 +567,13 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--dataset-dir", type=Path, required=True, help="External directory storing clips & manifest.jsonl")
         p.add_argument("--config-dir", default=None)
+        if name in ("validate", "card"):
+            p.add_argument(
+                "--min-speakers",
+                type=int,
+                default=SPEAKER_COUNT,
+                help=f"Minimum distinct speakers required (default {SPEAKER_COUNT} per §9.1)",
+            )
 
     args = ap.parse_args(argv)
     if args.cmd == "init-plan":
@@ -563,11 +585,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(rec.status_summary(), indent=2))
         return 0
     if args.cmd == "validate":
-        res = validate_dataset(args.dataset_dir, config_dir=args.config_dir)
+        res = validate_dataset(args.dataset_dir, config_dir=args.config_dir, min_speakers=args.min_speakers)
         print(json.dumps(res, indent=2))
         return 0 if res["ok"] else 1
     if args.cmd == "card":
-        print(render_dataset_card(args.dataset_dir, config_dir=args.config_dir), end="")
+        print(render_dataset_card(args.dataset_dir, config_dir=args.config_dir, min_speakers=args.min_speakers), end="")
         return 0
     return 2
 

@@ -134,6 +134,31 @@ def test_validate_complete_dataset_and_render_card(tmp_path: Path):
     assert any("missing WAV file" in err for err in bad_report["errors"])
 
 
+def test_validate_four_speakers_with_min_speakers_override(tmp_path: Path):
+    ds_dir = tmp_path / "ds_4spk"
+    rec = SpeechDatasetRecorder(ds_dir, parser=CommandParser(CONFIG), config_dir=CONFIG)
+    wav_bytes = make_tone_wav(seconds=0.7, amp=3000)
+    speakers = ("person_a", "person_b", "person_c", "person_d")
+
+    for idx, item in enumerate(rec.plan):
+        rec.save_clip(
+            wav_bytes,
+            clip_id=item["clip_id"],
+            speaker_id=speakers[idx % len(speakers)],
+            device=item["target_device"],
+            distance_m=item["target_distance_m"],
+            consent=True,
+        )
+
+    strict = validate_dataset(ds_dir, config_dir=CONFIG)
+    assert strict["ok"] is False
+    assert any("10 distinct speakers" in err for err in strict["errors"])
+
+    relaxed = validate_dataset(ds_dir, config_dir=CONFIG, min_speakers=4)
+    assert relaxed["ok"] is True, relaxed["errors"]
+    assert any("4 distinct speakers" in w for w in relaxed["warnings"])
+
+
 def _req(url: str, *, method: str = "GET", body: bytes | None = None, headers: dict | None = None):
     req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
     try:
