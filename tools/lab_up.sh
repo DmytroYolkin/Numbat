@@ -16,6 +16,7 @@ ALLOW_DEFAULT_DOMAIN=0
 SCENARIO="nominal"
 WS_OVERRIDE=""
 LAYER=""
+MOCK=0
 
 usage() {
   cat <<'EOF'
@@ -30,9 +31,11 @@ Layers:
   record_perception  Run tools/record_perception.sh
   record_vla         Run tools/record_vla.sh
   record_frames      Run tools/record_frames.sh (perception, colour + depth pairs at <= 1 Hz)
-  drivers|localization|perception|control
-                     Robot mission layers (fail closed until their launch PRs land)
-  nav                Build and launch numbat_nav (nav2.launch.py)
+  drivers|localization|navigation|perception|manipulation|control
+                     One layer of numbat_bringup (<layer>.launch.py, DEL-01); add --mock on a laptop.
+                     Robot mode fails closed until the robot bring-up is verified (#68).
+  bringup            All six layers (numbat_bringup bringup.launch.py); --mock as above
+  nav                Build and launch numbat_nav (nav2.launch.py) alone
 
 Options:
   --no-pull          Skip git pull --ff-only
@@ -40,7 +43,8 @@ Options:
   --strict-pull      Fail if git pull cannot fast-forward or tree is dirty
   --dry-run          Print planned commands without executing
   --ws PATH          Override colcon workspace root (default: /group/ws or ros2_ws)
-  --scenario NAME    Mock scenario for 'mock' layer (default: nominal)
+  --scenario NAME    Mock scenario for the mock layer and --mock layers (default: nominal)
+  --mock             numbat_bringup layers: run on numbat_mock (passes mock:=true)
   --allow-default-domain
                      Do not stop when ROS_DOMAIN_ID is unset or 0
   -h, --help         Show this help
@@ -58,6 +62,7 @@ while [[ $# -gt 0 ]]; do
     --strict-pull) STRICT_PULL=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --allow-default-domain) ALLOW_DEFAULT_DOMAIN=1; shift ;;
+    --mock) MOCK=1; shift ;;
     --ws)
       [[ $# -ge 2 ]] || { echo "error: --ws requires a path" >&2; exit 2; }
       WS_OVERRIDE="$2"; shift 2 ;;
@@ -142,22 +147,17 @@ case "$LAYER" in
     PKG="numbat_arm_driver"
     LAUNCH_CMD=(ros2 run numbat_arm_driver arm_driver)
     ;;
-  drivers)
-    echo "error: layer 'drivers' launch files are not implemented yet (tracked in #19 / #22)." >&2
-    exit 1 ;;
-  localization)
-    echo "error: layer 'localization' launch files are not implemented yet (tracked in #32 / #33)." >&2
-    exit 1 ;;
+  drivers|localization|navigation|perception|manipulation|control|bringup)
+    PKG="numbat_bringup"
+    LAUNCH_CMD=(ros2 launch numbat_bringup "${LAYER}.launch.py")
+    if [[ "$MOCK" -eq 1 ]]; then
+      LAUNCH_CMD+=("mock:=true" "scenario:=${SCENARIO}")
+    fi
+    ;;
   nav)
     PKG="numbat_nav"
     LAUNCH_CMD=(ros2 launch numbat_nav nav2.launch.py)
     ;;
-  perception)
-    echo "error: layer 'perception' launch files are not implemented yet (tracked in #41)." >&2
-    exit 1 ;;
-  control)
-    echo "error: layer 'control' launch files are not implemented yet (tracked in #49 / #67)." >&2
-    exit 1 ;;
   *)
     echo "error: unknown layer '$LAYER'" >&2
     usage >&2
