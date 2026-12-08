@@ -66,6 +66,11 @@ arm:
     # J6 flange -> grasp point between the fingertips, along the flange z axis.
     # Provisional 117.6 mm from 5 closed-tip floor points (#21), assuming a vertical tool; confirm in G1.
     tcp_length_m: 0.1176
+    # Top-down grasp IK (#138): an answer is rejected outside these limits. Proposals, confirmed in gate G2 (#140).
+    ik:
+      min_flange_height_m: 0.12   # flange above the floor; with tcp_length_m 0.1176 the TCP stays >= 2.4 mm up
+      shoulder_margin_m: 0.02     # J5 origin >= 20 mm from the J1 plane (shoulder singularity)
+      elbow_margin_deg: 5         # elbow >= 5 deg from straight or fully folded (elbow singularity)
 
 sensors:
   depth:

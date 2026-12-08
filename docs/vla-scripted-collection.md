@@ -89,7 +89,7 @@ Values marked *(proposal)* are not decided yet. "Not defined yet" items are list
 | Yaw symmetry | Eraser and glue stick: 180°. Screwdriver: 360° (handle side) |
 | Handle offset | Screwdriver, per specimen |
 
-**One consistent gripper yaw:** the parallel gripper is symmetric, so the gripper yaw is always put into [−90°, +90°]. This avoids two equally valid answers in the data, which the model would average into a bad one.
+**One consistent gripper yaw:** the parallel gripper is symmetric, so the gripper yaw is always put into [−90°, +90°]. This avoids two equally valid answers in the data, which the model would average into a bad one. The IK (#138) applies this rule *relative to the target's bearing* (gripper yaw − θ in [−90°, +90°)), so J6 never wraps through ±180° anywhere in the zone.
 
 **Motion = a controller, not a recorded path:**
 - waypoints: pre-grasp above the object (~60–80 mm) → slow descent → close → lift → hold;
@@ -158,7 +158,7 @@ Values marked *(proposal)* are not decided yet. "Not defined yet" items are list
 
 | Component | Status | Issue |
 |---|---|---|
-| Kinematics: FK (driver gate) + IK for a top-down grasp, pure Python | FK planned; IK missing | #134, #138 |
+| Kinematics: FK (driver gate) + IK for a top-down grasp, pure Python | FK done (G1 on the robot open); IK done (`numbat_kinematics.ik`, closed form, FK-checked) | #134, #138 |
 | Calibration: floor height, tool-tip length, arm offset on the robot, FK vs `get_coords` | Missing | #21, #134 |
 | Grasp-feasibility map → `pick_zone_polygon_m` | Missing | #139 |
 | Expert: put-down, pick, noise, success check, per-class parameters | Missing | #140 |

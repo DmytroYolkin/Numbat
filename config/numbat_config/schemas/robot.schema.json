@@ -146,7 +146,18 @@
                 "yaw_deg": {"$ref": "#/$defs/num_or_tbd"}
               }
             },
-            "tcp_length_m": {"anyOf": [{"type": "number", "minimum": 0}, {"$ref": "#/$defs/tbd"}]}
+            "tcp_length_m": {"anyOf": [{"type": "number", "minimum": 0}, {"$ref": "#/$defs/tbd"}]},
+            "ik": {
+              "description": "#138: validity limits of the top-down grasp IK (proposals until gate G2, #140)",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["min_flange_height_m", "shoulder_margin_m", "elbow_margin_deg"],
+              "properties": {
+                "min_flange_height_m": {"type": "number", "minimum": 0},
+                "shoulder_margin_m": {"type": "number", "minimum": 0},
+                "elbow_margin_deg": {"type": "number", "minimum": 0, "maximum": 90}
+              }
+            }
           }
         }
       }
