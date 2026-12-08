@@ -59,6 +59,7 @@ LAYER_ARGS = {
         ("policy_endpoint", "unix:///tmp/numbat_vla.sock", "IPC endpoint between vla_adapter and vla_policy"),
     ),
     "control": (
+        ("control_link", "true", "start mock_control_link in mock mode (set false when the real laptop server is connected)"),
         ("rosbridge", "true", "start rosbridge_websocket for the laptop control server"),
         ("rosbridge_port", "9090", "rosbridge websocket port"),
     ),
@@ -191,14 +192,16 @@ def _manipulation(a: Args) -> list:
 
 
 def _control(a: Args) -> list:
-    """Control-page link + coordinator + metrics. mock_control_link sends the laptop server's heartbeat."""
+    """Control-page link + coordinator + metrics. mock_control_link sends the laptop server's heartbeat unless disabled."""
     fake_tegrastats = str(Path(get_package_prefix("numbat_mock")) / "lib" / "numbat_mock" / "fake_tegrastats")
-    nodes = [
-        _node(a, "numbat_mock", "mock_control_link", "mock_control_link", [a.scenario_file()]),
+    nodes = []
+    if a.flag("control_link"):
+        nodes.append(_node(a, "numbat_mock", "mock_control_link", "mock_control_link", [a.scenario_file()]))
+    nodes.extend([
         # No AMCL in mock: the coordinator must not wait for amcl_pose.
         _node(a, "numbat_coordinator", "coordinator", "coordinator", [{**a.config(), "require_localization": False}]),
         _node(a, "numbat_metrics", "metrics", "metrics", [{**a.config(), "tegrastats_command": [fake_tegrastats]}]),
-    ]
+    ])
     if a.flag("rosbridge"):
         nodes.append(_node(a, "rosbridge_server", "rosbridge_websocket", "rosbridge_websocket",
                            [{"port": int(a("rosbridge_port"))}]))

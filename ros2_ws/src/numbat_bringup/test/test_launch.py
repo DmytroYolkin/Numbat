@@ -179,3 +179,13 @@ def test_unknown_scenario_is_rejected(launch):
     proc = launch("drivers.launch.py", "mock:=true", "scenario:=no_such_scenario")
     out = proc.communicate(timeout=60)[0]
     assert proc.returncode != 0 and "unknown scenario" in out and "nominal" in out, out
+
+
+def test_control_link_false_omits_mock_control_link(ros, launch, test_config):
+    wait_graph_clear(ros)
+    proc = launch("control.launch.py", *mock_args(test_config), "control_link:=false")
+    expected = {"coordinator", "metrics", "rosbridge_websocket"}
+    expect_nodes(ros, proc, expected)
+    assert "mock_control_link" not in set(ros.node.get_node_names())
+    check_layer(ros, "control")
+
