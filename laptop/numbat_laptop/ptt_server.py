@@ -235,13 +235,25 @@ class ServerState:
     access_code: str | None = None
 
 
-def make_faster_whisper_transcriber(model_name: str, compute_type: str) -> Callable[[Any], str]:
+def make_faster_whisper_transcriber(
+    model_name: str,
+    compute_type: str,
+    *,
+    vad_filter: bool = True,
+    condition_on_previous_text: bool = False,
+) -> Callable[[Any], str]:
     """Load faster-whisper model once and return a callable(float32_audio) -> str."""
     fw = importlib.import_module("faster_whisper")
     model = fw.WhisperModel(model_name, device="cpu", compute_type=compute_type)
 
     def _run(audio_f32: Any) -> str:
-        segments, _ = model.transcribe(audio_f32, language="en", beam_size=1, vad_filter=False)
+        segments, _ = model.transcribe(
+            audio_f32,
+            language="en",
+            beam_size=1,
+            vad_filter=vad_filter,
+            condition_on_previous_text=condition_on_previous_text,
+        )
         return " ".join(s.text.strip() for s in list(segments)).strip()
 
     return _run
