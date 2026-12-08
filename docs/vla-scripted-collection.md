@@ -166,7 +166,7 @@ Values marked *(proposal)* are not decided yet. "Not defined yet" items are list
 | Session runner + schedule generator + operator prompts + base offsets | Missing | #142 |
 | Recorder: start/stop via services, metadata per episode, `action_source=label`, one serial read, compressed staging, topics | Partly (gamepad version merged) | #143, #136 |
 | Export to LeRobot | Done (`export.py`); keep fps / units checks | #57 |
-| Coordinator `look_pose` step | Missing | #144 |
+| Coordinator `look_pose` step | Done: `manipulate(look_pose)` before every pick, joints from `numbat_kinematics.look` (shared with the expert) | #144 |
 | Protocol for scripted sessions (replaces the closed gamepad version, PR #129) | Missing | #145 |
 
 ## 11. Gates before bulk recording

@@ -12,6 +12,11 @@ back through ``Coordinator.on_result``. Commands and safety events arrive throug
   Stop     : script dropped, motion cancelled, carry pose, return home (phase 6), report.
   New collect/sort while paused: replaces the task; an object in the gripper goes to its own box first.
 
+Look pose (#144, DEC-018): in phase 4 the arm first goes to the look pose above the target's remembered
+position (``manipulate`` with primitive ``look_pose``; the executor turns the map point into joints with
+numbat_kinematics.look), then the pick starts, so the policy sees the same start as in the demonstrations.
+A failed look pose counts as a failed attempt (re-park from another side).
+
 Interlocks (SAF-04): before every drive the arm goes to carry pose and /interlock/base_stopped turns false;
 after every drive it turns true again. Manipulation is only started with the base stopped. YOLO is paused
 in phases 4–5 and resumed when phases 1–3 start. Only one wheel owner at a time: Nav2 or station_align,
@@ -70,6 +75,7 @@ class Settings:
     predock_distance_m: float = 0.40 # waiting spot in front of a station before AprilTag alignment
     lookout_dwell_s: float = 1.0     # time at a lookout for detections to be confirmed
     manipulate_timeout_s: float = 60.0
+    look_pose_timeout_s: float = 15.0
     align_timeout_s: float = 30.0
     max_nav_failures: int = 3        # consecutive drive failures before pausing with an error
     place_retries: int = 1
@@ -417,6 +423,10 @@ class Coordinator:
             skip_approach = False
             yield from self._phase(P_PICK)
             cls = target.object_class
+            ok = yield from self._look_pose(target)
+            if not ok:
+                self._next_attempt()
+                continue
             r = yield Op("manipulate", {"primitive": "pick", "instruction": self.s.classes[cls]["pick_instruction"],
                                         "object_class": cls, "target_id": target.id, "box": 0,
                                         "timeout_s": self.s.manipulate_timeout_s})
@@ -431,6 +441,20 @@ class Coordinator:
         yield Op("target_update", {"target_id": target.id, "state": T_UNRESOLVED, "increment": False})
         t.unresolved += 1
         t.target_id, t.attempt = 0, 0
+        return False
+
+    def _look_pose(self, target: TargetInfo) -> Generator[Op, Result, bool]:
+        """Arm to the look pose above the target's latest remembered position (base stopped, gripper open)."""
+        cur = self.targets.get(target.id, target)
+        r = yield Op("manipulate", {"primitive": "look_pose", "instruction": "", "object_class": target.object_class,
+                                    "target_id": target.id, "box": 0, "x": cur.x, "y": cur.y,
+                                    "timeout_s": self.s.look_pose_timeout_s})
+        if r.status == OK:
+            return True
+        if r.status == UNCERTAIN:
+            self._error_pause(f"look pose uncertain, check the robot: {r.reason}")
+        self.task.fail("look_pose")
+        yield Op("target_update", {"target_id": target.id, "state": T_ATTEMPTED, "increment": True})
         return False
 
     def _next_attempt(self) -> None:

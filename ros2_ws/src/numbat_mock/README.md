@@ -12,7 +12,7 @@ ros2 param set /mock_arm fail_picks 2                     # switch behaviour whi
 | Node | Provides (names as in [docs/topics.md](../../../docs/topics.md)) | Switches (ROS parameters) |
 |---|---|---|
 | `mock_base` | `/odom`, TF `map → odom → base_footprint → base_link` (+ `laser`, `camera_link`, `imu`), `/battery_state`, action `navigate_to_pose` (drives to the goal at `nav_speed_mps`) | `nav_outcome` succeed/abort, `nav_abort_after_s`, `nav_speed_mps`, `nav_extra_delay_s`, start pose, `map_to_odom_*` |
-| `mock_arm` | `/joint_states` (6 joints + `gripper`, 20 Hz), action `manipulate`, service `arm/carry_pose`; listens to `/interlock/base_stopped` | `fail_picks`, `pick_outcome` / `place_outcome` success/failure/uncertain, `manipulate_duration_s`, `require_base_stopped` |
+| `mock_arm` | `/joint_states` (6 joints + `gripper`, 20 Hz), action `manipulate` (incl. `look_pose`), service `arm/carry_pose`, topic `arm/joint_targets` (moves to the last point, #144); listens to `/interlock/base_stopped` | `fail_picks`, `pick_outcome` / `place_outcome` success/failure/uncertain, `manipulate_duration_s`, `require_base_stopped` |
 | `camera_replay` | `/camera/color/image_raw`, `/camera/depth/image_raw` (16UC1, mm), `/camera/color/camera_info` | `source` synthetic/folder/bag, `path`, `restamp` (false = original stamps), `delay_ms`, `rate_hz`, `playback_rate`, `loop` |
 | `wrist_camera_replay` | `/wrist_camera/image_raw`, `/wrist_camera/camera_info` | same as `camera_replay` |
 | `mock_control_link` | `/control_heartbeat` (2 Hz) | `disconnect_after_s`, `reconnect_after_s`, `connected` |

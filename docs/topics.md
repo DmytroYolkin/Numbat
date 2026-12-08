@@ -67,6 +67,7 @@ Compatibility rules:
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | collision_monitor (single owner of the wheels, §10.4) | base driver | 20 Hz (> 2 Hz lab timeout, G-10) | `RELIABLE` |
 | `/joint_states` | `sensor_msgs/msg/JointState` (6 joints + `gripper` 0..1) | arm_driver | robot_state_publisher, vla_adapter, metrics | ≥ 10 Hz (EC-04) | `RELIABLE` (sub: `SENSOR`) |
 | `/action_chunks` | `numbat_interfaces/msg/ActionChunk` | vla_adapter | arm_driver (chunk guards, #56) | per chunk (≈ 1–5 Hz) | `RELIABLE` |
+| `/arm/joint_targets` | `trajectory_msgs/msg/JointTrajectory` (`joint1`…`joint6` + `gripper` 0..1) | vla_adapter (`look_pose`, #144), scripted expert (#140), `tools` replay | arm_driver (joint, workspace and interlock guards), mock_arm | per command | `RELIABLE` |
 | `/recording/action_label` | `sensor_msgs/msg/JointState` (6 joints + `gripper` 0..1) | session_runner (#142) | numbat_recording (`action_source=label`, #143) | ≥ 10 Hz | `RELIABLE` |
 | `/vla/active_goal` | `std_msgs/msg/String` (goal_id; `""` = none) | vla_adapter | arm_driver (chunk guards: only chunks of this goal may move the arm, #56) | on change | `LATCHED` |
 | `/interlock/base_stopped` | `std_msgs/msg/Bool` | coordinator | arm_driver, vla_adapter (arm moves only when true, SAF-04) | on change | `LATCHED` |
@@ -83,7 +84,7 @@ Compatibility rules:
 | Action | Type | Server | Client | Timeout / notes |
 |---|---|---|---|---|
 | `navigate_to_pose` | `nav2_msgs/action/NavigateToPose` | nav2 bt_navigator | coordinator | Phases 2, 3, 5, 6 |
-| `manipulate` | `numbat_interfaces/action/Manipulate` | vla_adapter | coordinator | Phases 4–5, base stopped. `goal_id` copied into every `ActionChunk`. `carry_pose` handled via `arm/carry_pose` |
+| `manipulate` | `numbat_interfaces/action/Manipulate` | vla_adapter | coordinator | Phases 4–5, base stopped. `goal_id` copied into every `ActionChunk`. `carry_pose` handled via `arm/carry_pose`; `look_pose` (#144, before every pick) carries 6 joint targets in `joint_positions`, sent on `arm/joint_targets` with the gripper open; success when `/joint_states` is within 0.03 rad |
 | `align_station` | `numbat_interfaces/action/AlignStation` | station_align | coordinator | Phases 5–6; result has the final error (NAV-12: ≤ 0.02 m, 3°) |
 
 Action topics use the ROS 2 defaults (goal/result services reliable, feedback and status reliable).

@@ -46,6 +46,11 @@ arm:
   # Fixed area in front of the gripper where all demos are recorded (§6 phase 3, NAV-11);
   # polygon of [x, y] points, set after EC-01/EC-03 (#21).
   pick_zone_polygon_m: TBD
+  # Look pose before every pick (#144; DEC-018 §4 step 2, §9): gripper straight down, TCP this high above the
+  # target's estimated floor point, J1 aimed at its bearing, gripper open. The scripted expert (#140) and the
+  # coordinator use the same values (numbat_kinematics.look). Proposal: height to be checked with the wrist-camera
+  # view in #22 / #140; 0.12 m is reachable from r = 67 to 288 mm (#138 IK).
+  look_pose: {tcp_height_m: 0.12, gripper_yaw_deg: 0}
   # Forward kinematics for the arm-driver hardware gate (#134, VLA-06) and the scripted expert (DEC-018).
   kinematics:
     # Elephant Robotics myCobot 280 M5, standard DH: the model behind the firmware's get_coords().

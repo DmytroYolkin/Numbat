@@ -98,6 +98,16 @@
         },
         "gripper_max_opening_mm": {"$ref": "#/$defs/pos_or_tbd"},
         "carry_pose_deg": {"anyOf": [{"$ref": "#/$defs/tbd"}, {"type": "array", "items": {"type": "number"}}]},
+        "look_pose": {
+          "description": "#144: look pose before a pick (TCP height above the floor, gripper yaw relative to the target bearing)",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tcp_height_m", "gripper_yaw_deg"],
+          "properties": {
+            "tcp_height_m": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"$ref": "#/$defs/tbd"}]},
+            "gripper_yaw_deg": {"anyOf": [{"type": "number", "minimum": -90, "maximum": 90}, {"$ref": "#/$defs/tbd"}]}
+          }
+        },
         "workspace_box_m": {
           "type": "object",
           "additionalProperties": false,

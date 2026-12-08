@@ -1,4 +1,6 @@
-"""Mock myCobot arm: /joint_states (6 joints + gripper), Manipulate action server, arm/carry_pose service.
+"""Mock myCobot arm: /joint_states (6 joints + gripper), Manipulate action server, arm/carry_pose service,
+arm/joint_targets (JointTrajectory, last point: 6 joints + normalised gripper, like the arm driver; used by the
+vla_adapter for look_pose, #144). Manipulate also accepts look_pose (joint_positions, gripper open).
 
 Scenario parameters (runtime-switchable):
   fail_picks            the first N pick goals fail (failed-pick scenario); then picks succeed
@@ -22,6 +24,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 from std_srvs.srv import Trigger
+from trajectory_msgs.msg import JointTrajectory
 
 from .common import LATCHED, RELIABLE, declare, param
 
@@ -55,10 +58,12 @@ class MockArm(Node):
         self.holding = False
         self.base_stopped = True
         self.picks_seen = 0
+        self.goals: list[tuple[str, list[float]]] = []   # (primitive, joint_positions) per goal, for tests
         self.pub = self.create_publisher(JointState, "joint_states", RELIABLE)
         self.create_subscription(Bool, "interlock/base_stopped", self._interlock, LATCHED)
         self.create_timer(1.0 / param(self, "joint_state_rate_hz"), self._publish)
         self.create_service(Trigger, "arm/carry_pose", self._carry_pose_srv)
+        self.create_subscription(JointTrajectory, "arm/joint_targets", self._joint_targets, RELIABLE)
         self.action = ActionServer(self, Manipulate, "manipulate", execute_callback=self._execute,
                                    cancel_callback=lambda _: CancelResponse.ACCEPT,
                                    callback_group=ReentrantCallbackGroup())
@@ -93,6 +98,20 @@ class MockArm(Node):
                 return True
             time.sleep(0.02)
 
+    def _joint_targets(self, msg: JointTrajectory) -> None:
+        """Move to the last point (same joint names/order as the arm driver; rejected while the base moves)."""
+        names = list(param(self, "joint_names")) + [param(self, "gripper_joint")]
+        if list(msg.joint_names) != names or not msg.points or len(msg.points[-1].positions) != len(names):
+            self.get_logger().error("joint target rejected: joint names/order or size do not match")
+            return
+        if param(self, "require_base_stopped") and not self.base_stopped:
+            self.get_logger().error("joint target rejected: base not stopped (SAF-04 interlock)")
+            return
+        last = msg.points[-1]
+        target, grip = [float(v) for v in last.positions[:6]], float(last.positions[6])
+        duration = last.time_from_start.sec + last.time_from_start.nanosec * 1e-9
+        threading.Thread(target=self._move, args=(target, grip, duration), daemon=True).start()
+
     def _carry_pose_srv(self, _req, res: Trigger.Response) -> Trigger.Response:
         self._move(list(param(self, "carry_pose_rad")), self.gripper, 0.5)
         res.success, res.message = True, "carry pose reached (mock)"
@@ -101,6 +120,7 @@ class MockArm(Node):
     def _execute(self, goal_handle):
         goal: Manipulate.Goal = goal_handle.request
         result = Manipulate.Result()
+        self.goals.append((goal.primitive, [float(q) for q in goal.joint_positions]))
         t0 = time.monotonic()
         if param(self, "require_base_stopped") and not self.base_stopped:
             goal_handle.abort()
@@ -122,6 +142,14 @@ class MockArm(Node):
         elif goal.primitive == Manipulate.Goal.PRIMITIVE_CARRY_POSE:
             outcome, reason = "success", "mock carry pose"
             target, grip = list(param(self, "carry_pose_rad")), self.gripper
+        elif goal.primitive == Manipulate.Goal.PRIMITIVE_LOOK_POSE:
+            if len(goal.joint_positions) != 6:
+                goal_handle.abort()
+                result.outcome = Manipulate.Result.OUTCOME_FAILURE
+                result.reason = f"look_pose needs 6 joint_positions, got {len(goal.joint_positions)}"
+                return result
+            outcome, reason = "success", "mock look pose"
+            target, grip = [float(q) for q in goal.joint_positions], 1.0
         else:
             goal_handle.abort()
             result.outcome, result.reason = Manipulate.Result.OUTCOME_FAILURE, f"unknown primitive {goal.primitive!r}"

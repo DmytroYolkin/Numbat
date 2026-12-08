@@ -30,13 +30,36 @@ stateDiagram-v2
 flowchart LR
   P1["1 · Where am I<br/>localize (AMCL covariance)"] --> P2["2 · Search<br/>confirmed target? else next_lookout → drive → dwell"]
   P2 -- "requested target confirmed<br/>(also interrupts a lookout drive)" --> P3["3 · Approach<br/>approach_pose(attempt) → drive"]
-  P3 --> P4["4 · Pick<br/>manipulate pick (base stopped, YOLO paused)"]
-  P4 -- "failure: attempted +1,<br/>re-park attempt 1, 2" --> P3
+  P3 --> P4["4 · Pick<br/>manipulate look_pose → manipulate pick<br/>(base stopped, YOLO paused)"]
+  P4 -- "look pose or pick failed: attempted +1,<br/>re-park attempt 1, 2" --> P3
   P4 -- "3rd failure" --> U["target unresolved"] --> P1
   P4 -- success --> P5["5 · Place<br/>drive to pre-dock → align_station → manipulate place"]
   P5 -- "place verified: target done" --> P1
   P2 -- "has_lookout = false" --> P6["6 · Return<br/>drive home pre-dock → align home → report"]
 ```
+
+### Look pose before the pick (#144, DEC-018 §9)
+
+The demonstrations start from a look pose (`docs/vla-scripted-collection.md` §4 step 2), so the deployed pick
+does too. In phase 4, before `manipulate(pick)`:
+
+1. The coordinator sends `manipulate` with primitive `look_pose` for the target's **latest** position in
+   `target_memory` (map frame).
+2. The node turns it into joints with `numbat_kinematics.look.LookPlanner`, the same function the scripted
+   expert (#140) uses. It takes the robot pose from TF (`map → base_footprint`), the mount from #134 and the
+   top-down IK (#138). The TCP goes `arm.look_pose.tcp_height_m` (0.12 m, proposal) above the target's floor
+   point, with the gripper pointing down, the fingers' x axis along the target bearing (`gripper_yaw_deg`), and
+   J1 aimed at the target. The joints go out in `Manipulate.Goal.joint_positions`.
+3. `vla_adapter` sends them to the arm driver as one `arm/joint_targets` trajectory with the gripper open, so
+   the driver's joint, workspace and interlock guards apply. The goal succeeds when `/joint_states` is within
+   0.03 rad of the targets.
+4. Only then does `manipulate(pick)` start.
+
+If there is no look pose, the attempt counts as failed: the target is out of reach or too close, there is no
+TF, the calibration is TBD, or the goal fails. The cause is `look_pose`, the target becomes `attempted +1` and
+the robot re-parks from another side, exactly as after a failed pick. An `uncertain` look pose pauses with an
+error. After Continue in phase 4 the look pose runs again before the pick. Place is unchanged: after
+`align_station` the arm is in carry pose, which is how a place episode starts.
 
 ## Interlocks
 

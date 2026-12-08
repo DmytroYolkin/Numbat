@@ -35,7 +35,7 @@ class World:
         self.reports: list[dict] = []
         self.interlock: list[bool] = []
         self.yolo_paused = False
-        self.outcomes = {"pick": deque(), "place": deque(), "drive": deque(), "approach_pose": deque(),
+        self.outcomes = {"pick": deque(), "look_pose": deque(), "place": deque(), "drive": deque(), "approach_pose": deque(),
                          "align": deque(), "localize": deque(), "camera_check": deque()}
         self.cancelled: list[Op] = []
         self.ids = (f"task-{i}" for i in range(1, 1000))
@@ -127,8 +127,8 @@ class World:
             return r
         if k == "manipulate":
             r = self._next(a["primitive"])
-            if a["primitive"] == "pick":
-                assert self.interlock[-1] is True, "pick with base not stopped"
+            if a["primitive"] in ("look_pose", "pick"):
+                assert self.interlock[-1] is True, f"{a['primitive']} with base not stopped"
                 assert self.yolo_paused, "YOLO must be paused in phase 4"
             return r
         if k == "align":

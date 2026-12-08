@@ -20,10 +20,12 @@ from numbat_interfaces.msg import Target, TargetArray, TaskCommand, TaskReport, 
 from numbat_interfaces.srv import ApproachPose, NextLookout, UpdateTarget
 
 from numbat_coordinator.node import LATCHED, RELIABLE, SENSOR, CoordinatorNode
+from numbat_kinematics.look import LookPlanner, map_to_arm_frame
 from numbat_mock.arm import MockArm
 from numbat_mock.base import MockBase
 
 CONFIG = Path(__file__).resolve().parents[4] / "config"
+PARK_BACK_M = 0.20
 STATIONS = {"home": (0.6, 0.5, 180.0), "box_1": (3.4, 0.5, 0.0), "box_2": (3.4, 1.0, 0.0),
             "box_3": (3.4, 1.5, 0.0), "box_4": (3.4, 2.0, 0.0)}
 
@@ -86,7 +88,8 @@ class FakeStack(Node):
         t = self.targets[req.target_id]
         res.success = True
         res.pose.header.frame_id = "map"
-        res.pose.pose.position.x, res.pose.pose.position.y = t.pose.pose.position.x - 0.35, t.pose.pose.position.y
+        # 0.20 m behind the object: inside arm reach at the look height (#144; the real planner uses pick_zone_polygon_m)
+        res.pose.pose.position.x, res.pose.pose.position.y = t.pose.pose.position.x - PARK_BACK_M, t.pose.pose.position.y
         res.pose.pose.orientation.w = 1.0
         return res
 
@@ -193,3 +196,33 @@ def test_duplicate_and_busy_over_ros(stack):
     s.send("stop")
     s.base.set_parameters([Parameter("nav_speed_mps", value=4.0)])
     assert wait_for(lambda: s.reports and s.reports[-1].stopped_by_user, 60)
+
+
+def test_look_pose_before_pick_with_shared_joints(stack, config_dir):
+    """#144: park → look_pose → pick; the goal carries LookPlanner's joints (the expert's function) for the
+    remembered target and the robot pose at that moment."""
+    s = stack
+    calls = []
+    original = s.coord.look_pose_joints
+
+    def recording(x, y):
+        pose = s.coord._robot_pose()
+        joints = original(x, y)
+        calls.append((pose, (x, y), joints))
+        return joints
+    s.coord.look_pose_joints = recording
+    s.send("collect", "eraser", task_id="")
+    assert wait_for(lambda: s.reports, 60), (s.statuses[-1] if s.statuses else None)
+    assert s.reports[-1].completed
+    prims = [p for p, _ in s.arm.goals]
+    i = prims.index("look_pose")
+    assert prims[i + 1] == "pick" and prims.count("look_pose") == 1
+    assert len(calls) == 1
+    pose, point, joints = calls[0]
+    assert point == pytest.approx((2.0, 1.0))                     # target_memory position of the eraser
+    assert s.arm.goals[i][1] == pytest.approx(joints)
+    from numbat_config import load_file
+    planner = LookPlanner.from_robot_config(load_file("robot", config_dir))
+    assert joints == pytest.approx(list(planner.for_map_point(pose, point).joints_rad), abs=1e-9)
+    x, y = map_to_arm_frame(planner.ik.kin.mount, pose, point)
+    assert 0.1 < math.hypot(x, y) < 0.3                          # parked with the object inside arm reach
