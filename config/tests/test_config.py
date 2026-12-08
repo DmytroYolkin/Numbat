@@ -84,10 +84,10 @@ def test_helpers():
 
 def test_tbd_listed_and_required_values_fail():
     cfg = load_config(REPO_CONFIG)
-    assert "robot.yaml: arm.gripper_max_opening_mm" in cfg.tbd_paths()
+    assert "robot.yaml: arm.pick_zone_polygon_m" in cfg.tbd_paths()
     assert "arena.yaml: stations[0].tag_id" in cfg.tbd_paths()
-    with pytest.raises(ConfigError, match="still TBD: robot.yaml: arm.gripper_max_opening_mm"):
-        cfg.require("robot", "arm", "gripper_max_opening_mm")
+    with pytest.raises(ConfigError, match="still TBD: robot.yaml: arm.pick_zone_polygon_m"):
+        cfg.require("robot", "arm", "pick_zone_polygon_m")
     assert cfg.require("robot", "base", "max_linear_speed_mps") == 0.3
 
 
