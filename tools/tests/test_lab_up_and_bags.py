@@ -78,6 +78,24 @@ def test_lab_up_help_and_dry_run():
     assert "ros2 launch numbat_nav nav2.launch.py controller:=mppi" in res_nav.stdout
 
 
+@pytest.mark.parametrize(
+    "layer", ["drivers", "localization", "navigation", "perception", "manipulation", "control", "bringup"]
+)
+def test_lab_up_bringup_layers(layer: str):
+    """#68: every DEL-01 layer launches numbat_bringup; --mock (and --scenario) select the robot-free stand-ins."""
+    base = ["bash", str(TOOLS_DIR / "lab_up.sh"), "--dry-run", "--no-pull"]
+    res = _run([*base, layer])
+    assert res.returncode == 0, res.stderr
+    assert "colcon build --symlink-install --packages-up-to numbat_bringup" in res.stdout
+    assert f"ros2 launch numbat_bringup {layer}.launch.py\n" in res.stdout  # robot mode: no mock:=true
+    res_mock = _run([*base, "--mock", "--scenario", "failed_pick", layer, "--", "log_level:=debug"])
+    assert res_mock.returncode == 0, res_mock.stderr
+    assert (f"ros2 launch numbat_bringup {layer}.launch.py mock:=true scenario:=failed_pick log_level:=debug"
+            in res_mock.stdout)
+    launch_file = REPO_ROOT / "ros2_ws/src/numbat_bringup/launch" / f"{layer}.launch.py"
+    assert launch_file.is_file()
+
+
 def test_lab_up_unknown_layer_fails_cleanly():
     res = _run(["bash", str(TOOLS_DIR / "lab_up.sh"), "nonexistent_layer"])
     assert res.returncode != 0

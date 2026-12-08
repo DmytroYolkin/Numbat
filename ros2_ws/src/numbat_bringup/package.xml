@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>numbat_bringup</name>
+  <version>0.1.0</version>
+  <description>One launch file per layer (drivers, localization, navigation, perception, manipulation, control page) plus the full-stack bringup (DEL-01, G-14, G-15).</description>
+  <maintainer email="numbat-team@users.noreply.github.com">Numbat team</maintainer>
+  <license>MIT</license>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>numbat_mock</exec_depend>
+  <exec_depend>numbat_nav</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>nav2_lifecycle_manager</exec_depend>
+  <exec_depend>numbat_search_planner</exec_depend>
+  <exec_depend>numbat_approach_planner</exec_depend>
+  <exec_depend>numbat_yolo_seg</exec_depend>
+  <exec_depend>numbat_target_memory</exec_depend>
+  <exec_depend>numbat_vla_adapter</exec_depend>
+  <exec_depend>numbat_coordinator</exec_depend>
+  <exec_depend>numbat_metrics</exec_depend>
+  <exec_depend>rosbridge_server</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>numbat_interfaces</test_depend>
+  <test_depend>nav_msgs</test_depend>
+  <test_depend>diagnostic_msgs</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

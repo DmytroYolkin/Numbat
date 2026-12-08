@@ -82,7 +82,9 @@ If topics do not appear, run `ros2 multicast receive` / `ros2 multicast send` (s
 | `mock` | Starts `numbat_mock` (`mock_robot.launch.py`) | Ready (dev container & laptop) |
 | `arm` | Starts `numbat_arm_driver` (`arm_driver` node) | Ready (mock-first; hardware gated by `#20`/`#21`) |
 | `record_nav`, `record_perception`, `record_vla`, `record_frames` | Delegates to the rosbag preset scripts below | Ready |
-| `drivers`, `localization`, `nav`, `perception`, `control` | Robot hardware & mission layers | Added as `#19`, `#25`, `#41`, `#49`, `#67` land |
+| `drivers`, `localization`, `navigation`, `perception`, `manipulation`, `control` | One DEL-01 layer of [`numbat_bringup`](../ros2_ws/src/numbat_bringup/README.md) (`<layer>.launch.py`); `--mock` runs it on `numbat_mock` | Mock ready (`#68`); robot mode fails closed until the robot bring-up is verified (odom owner `#32`, robot run) |
+| `bringup` | All six layers (`numbat_bringup bringup.launch.py`); `--mock` as above | Mock ready (`#68`); robot mode fails closed |
+| `nav` | Nav2 alone (`numbat_nav nav2.launch.py`) | Ready (`#25`) |
 
 ## 6. Rosbag Recording Presets
 
