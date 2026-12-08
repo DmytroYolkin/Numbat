@@ -41,6 +41,7 @@ The laptop control server (`laptop/`) is not a ROS node. It connects to `rosbrid
 | `pick_zone_override` | empty | `approach_planner` pick zone `[x0, y0, x1, y1, ...]` (m), only while `robot.yaml arm.pick_zone_polygon_m` is TBD (#21) |
 | `fallback_range_m` | `0.0` | `search_planner` range (m) where `models.yaml detection_range_m` is TBD |
 | `policy`, `policy_endpoint` | `dummy`, `unix:///tmp/numbat_vla.sock` | `vla_policy --policy` and the adapter ↔ policy IPC endpoint |
+| `control_link` | `true` | `mock:=true` only: start `mock_control_link`; pass `control_link:=false` when the real laptop server (`numbat-control`) is connected so mock heartbeats do not mask SAF-03 contact loss |
 | `rosbridge`, `rosbridge_port` | `true`, `9090` | start `rosbridge_websocket` and its port |
 | `drivers` … `control` | `true` | `bringup.launch.py` only: start that layer |
 
