@@ -1,0 +1,80 @@
+{
+ "background_kept": 2,
+ "session": "2026-12-08_21-38-06-train-bright-lightfloor-layoutC",
+ "total": 54,
+ "excluded": 7,
+ "kept": 47,
+ "params": {
+  "min_blob_px": 12,
+  "dup_diff": 4.0,
+  "cut_s": null
+ },
+ "pairs": [
+  {
+   "i": 1,
+   "stamp": 1796737096.140121,
+   "t": 1.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 290
+  },
+  {
+   "i": 2,
+   "stamp": 1796737097.144121,
+   "t": 2.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 278
+  },
+  {
+   "i": 3,
+   "stamp": 1796737098.144167,
+   "t": 3.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 303
+  },
+  {
+   "i": 4,
+   "stamp": 1796737099.148177,
+   "t": 4.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 276
+  },
+  {
+   "i": 9,
+   "stamp": 1796737109.716562,
+   "t": 14.58,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 18,
+   "stamp": 1796737118.876827,
+   "t": 23.74,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 47,
+   "stamp": 1796737157.46215,
+   "t": 62.33,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  }
+ ]
+}

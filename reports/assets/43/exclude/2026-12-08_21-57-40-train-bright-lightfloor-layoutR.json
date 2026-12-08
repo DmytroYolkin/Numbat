@@ -1,0 +1,122 @@
+{
+ "background_kept": 0,
+ "session": "2026-12-08_21-57-40-train-bright-lightfloor-layoutR",
+ "total": 57,
+ "excluded": 12,
+ "kept": 45,
+ "params": {
+  "min_blob_px": 12,
+  "dup_diff": 4.0,
+  "cut_s": null
+ },
+ "pairs": [
+  {
+   "i": 1,
+   "stamp": 1796738270.156917,
+   "t": 1.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 113
+  },
+  {
+   "i": 2,
+   "stamp": 1796738271.160982,
+   "t": 2.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 134
+  },
+  {
+   "i": 3,
+   "stamp": 1796738272.165051,
+   "t": 3.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 105
+  },
+  {
+   "i": 7,
+   "stamp": 1796738276.177132,
+   "t": 7.02,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 200
+  },
+  {
+   "i": 8,
+   "stamp": 1796738277.177172,
+   "t": 8.02,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 179
+  },
+  {
+   "i": 11,
+   "stamp": 1796738280.189343,
+   "t": 11.04,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 433
+  },
+  {
+   "i": 30,
+   "stamp": 1796738309.678343,
+   "t": 40.53,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 321
+  },
+  {
+   "i": 52,
+   "stamp": 1796738337.499249,
+   "t": 68.35,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 1854
+  },
+  {
+   "i": 53,
+   "stamp": 1796738338.635321,
+   "t": 69.48,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 3085
+  },
+  {
+   "i": 54,
+   "stamp": 1796738345.191516,
+   "t": 76.04,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2915
+  },
+  {
+   "i": 55,
+   "stamp": 1796738346.259567,
+   "t": 77.11,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2071
+  },
+  {
+   "i": 56,
+   "stamp": 1796738347.263573,
+   "t": 78.11,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2159
+  }
+ ]
+}
