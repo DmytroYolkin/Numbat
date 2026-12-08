@@ -1,0 +1,2870 @@
+{
+  "baseline": {
+    "runtime": {
+      "faster_whisper": "1.2.1",
+      "ctranslate2": "4.9.1",
+      "compute_type": "int8",
+      "beam_size": 1,
+      "vad_filter": false,
+      "warmup": 10
+    },
+    "selection": {
+      "rule": "smallest_passing",
+      "selected": null,
+      "thresholds": {
+        "min_command_accuracy": 0.95,
+        "max_false_actions": 0,
+        "max_p95_speech_to_command_ms": 2000.0
+      },
+      "evaluations": [
+        {
+          "model": "tiny.en",
+          "params_m": 39,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": true,
+          "phone_lat_ok": true
+        },
+        {
+          "model": "base.en",
+          "params_m": 74,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": false,
+          "phone_lat_ok": true
+        },
+        {
+          "model": "small.en",
+          "params_m": 244,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": false,
+          "phone_lat_ok": false
+        }
+      ]
+    },
+    "results": [
+      {
+        "model": "tiny.en",
+        "params_m": 39,
+        "clips_total": 250,
+        "commands": {
+          "successes": 62,
+          "total": 150,
+          "rate": 0.41333333333333333,
+          "ci95_low": 0.3376534099233595,
+          "ci95_high": 0.49334143243377376
+        },
+        "false_actions": {
+          "successes": 4,
+          "total": 100,
+          "rate": 0.04,
+          "ci95_low": 0.01566330399154762,
+          "ci95_high": 0.0983707143588792
+        },
+        "wer": {
+          "all": {
+            "wer": 0.5174337517433751,
+            "edits": 371,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.7303030303030303,
+            "edits": 241,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.3359173126614987,
+            "edits": 130,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 149.4113745,
+            "p95_ms": 662.33189635,
+            "p99_ms": 758.29933791,
+            "max_ms": 1300.83425,
+            "min_ms": 133.666333,
+            "mean_ms": 237.27764551200016,
+            "std_ms": 193.14751593149467,
+            "hz_from_mean": 4.214472028505634
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 150.782875,
+            "p95_ms": 693.407344,
+            "p99_ms": 738.34951,
+            "max_ms": 771.143041,
+            "min_ms": 137.605125,
+            "mean_ms": 263.25317711842104,
+            "std_ms": 207.6604491850311,
+            "hz_from_mean": 3.7986246203978875
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 148.566354,
+            "p95_ms": 643.93594815,
+            "p99_ms": 757.96872807,
+            "max_ms": 1300.83425,
+            "min_ms": 133.666333,
+            "mean_ms": 225.93201101724136,
+            "std_ms": 185.94070907167227,
+            "hz_from_mean": 4.42611029529449
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 900.93594815
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 12,
+              "total": 46,
+              "rate": 0.2608695652173913,
+              "ci95_low": 0.156008864456426,
+              "ci95_high": 0.4025915352801559
+            },
+            "phone_1": {
+              "successes": 37,
+              "total": 74,
+              "rate": 0.5,
+              "ci95_low": 0.388925948803978,
+              "ci95_high": 0.611074051196022
+            },
+            "phone_2": {
+              "successes": 13,
+              "total": 30,
+              "rate": 0.43333333333333335,
+              "ci95_low": 0.2737748557646652,
+              "ci95_high": 0.6080269299918639
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 28,
+              "total": 76,
+              "rate": 0.3684210526315789,
+              "ci95_low": 0.26875422603103505,
+              "ci95_high": 0.48074934898610644
+            },
+            "1.0": {
+              "successes": 34,
+              "total": 74,
+              "rate": 0.4594594594594595,
+              "ci95_low": 0.3507337092637971,
+              "ci95_high": 0.5721865431196937
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 30,
+              "total": 60,
+              "rate": 0.5,
+              "ci95_low": 0.3773502424155577,
+              "ci95_high": 0.6226497575844423
+            },
+            "continue": {
+              "successes": 10,
+              "total": 20,
+              "rate": 0.5,
+              "ci95_low": 0.2992980081982123,
+              "ci95_high": 0.7007019918017877
+            },
+            "pause": {
+              "successes": 2,
+              "total": 20,
+              "rate": 0.1,
+              "ci95_low": 0.027866481213768224,
+              "ci95_high": 0.3010336452284873
+            },
+            "sort": {
+              "successes": 8,
+              "total": 30,
+              "rate": 0.26666666666666666,
+              "ci95_low": 0.14182663319596317,
+              "ci95_high": 0.4444796169518888
+            },
+            "stop": {
+              "successes": 12,
+              "total": 20,
+              "rate": 0.6,
+              "ci95_low": 0.3865815007622531,
+              "ci95_high": 0.781193467627183
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 12,
+              "total": 20,
+              "rate": 0.6,
+              "ci95_low": 0.3865815007622531,
+              "ci95_high": 0.781193467627183
+            },
+            "glue_stick": {
+              "successes": 5,
+              "total": 10,
+              "rate": 0.5,
+              "ci95_low": 0.236593090512564,
+              "ci95_high": 0.7634069094874361
+            },
+            "screwdriver": {
+              "successes": 7,
+              "total": 20,
+              "rate": 0.35,
+              "ci95_low": 0.18119182410108206,
+              "ci95_high": 0.5671457233147638
+            },
+            "small_block": {
+              "successes": 6,
+              "total": 10,
+              "rate": 0.6,
+              "ci95_low": 0.31267376973365824,
+              "ci95_high": 0.8318196702937638
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 12,
+            "rejected:question": 1,
+            "rejected:unknown_object": 2,
+            "rejected:unsupported": 5
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 5,
+            "rejected:unknown_object": 2,
+            "rejected:unsupported": 3
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 7,
+            "rejected:empty": 1,
+            "rejected:unsupported": 12
+          },
+          "collect:small_block": {
+            "collect:small_block": 6,
+            "rejected:unsupported": 4
+          },
+          "continue": {
+            "continue": 10,
+            "rejected:empty": 1,
+            "rejected:unsupported": 9
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 1,
+            "rejected:question": 16,
+            "rejected:unsupported": 10,
+            "stop": 3
+          },
+          "negative:unknown_object": {
+            "rejected:empty": 1,
+            "rejected:unknown_object": 12,
+            "rejected:unsupported": 7
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "pause": 2,
+            "rejected:empty": 1,
+            "rejected:question": 1,
+            "rejected:unsupported": 16
+          },
+          "sort": {
+            "rejected:empty": 2,
+            "rejected:unsupported": 20,
+            "sort": 8
+          },
+          "stop": {
+            "rejected:unsupported": 8,
+            "stop": 12
+          }
+        }
+      },
+      {
+        "model": "base.en",
+        "params_m": 74,
+        "clips_total": 250,
+        "commands": {
+          "successes": 64,
+          "total": 150,
+          "rate": 0.4266666666666667,
+          "ci95_low": 0.3503209045656491,
+          "ci95_high": 0.5066747312750022
+        },
+        "false_actions": {
+          "successes": 4,
+          "total": 100,
+          "rate": 0.04,
+          "ci95_low": 0.01566330399154762,
+          "ci95_high": 0.0983707143588792
+        },
+        "wer": {
+          "all": {
+            "wer": 0.42538354253835425,
+            "edits": 305,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.6545454545454545,
+            "edits": 216,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.22997416020671835,
+            "edits": 89,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 329.8075,
+            "p95_ms": 1642.0804734000005,
+            "p99_ms": 3796.3386656699995,
+            "max_ms": 5285.708959,
+            "min_ms": 296.09125,
+            "mean_ms": 541.8417848119998,
+            "std_ms": 669.5823263896802,
+            "hz_from_mean": 1.8455571866739018
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 330.44175,
+            "p95_ms": 2710.09639575,
+            "p99_ms": 4654.451083,
+            "max_ms": 5285.708959,
+            "min_ms": 305.29,
+            "mean_ms": 754.6967856447368,
+            "std_ms": 997.8090082255859,
+            "hz_from_mean": 1.3250354566512443
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 328.647563,
+            "p95_ms": 1414.0780728,
+            "p99_ms": 2294.095772590007,
+            "max_ms": 3635.437083,
+            "min_ms": 296.09125,
+            "mean_ms": 448.87063502298815,
+            "std_ms": 430.20177852715176,
+            "hz_from_mean": 2.2278133653113366
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 1671.0780728
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 15,
+              "total": 46,
+              "rate": 0.32608695652173914,
+              "ci95_low": 0.2086594330925565,
+              "ci95_high": 0.4703226758067758
+            },
+            "phone_1": {
+              "successes": 38,
+              "total": 74,
+              "rate": 0.5135135135135135,
+              "ci95_low": 0.40181114568899073,
+              "ci95_high": 0.6238821035165123
+            },
+            "phone_2": {
+              "successes": 11,
+              "total": 30,
+              "rate": 0.36666666666666664,
+              "ci95_low": 0.21873920806100708,
+              "ci95_high": 0.5448643634520511
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 32,
+              "total": 76,
+              "rate": 0.42105263157894735,
+              "ci95_low": 0.31648619118038757,
+              "ci95_high": 0.5332159538298973
+            },
+            "1.0": {
+              "successes": 32,
+              "total": 74,
+              "rate": 0.43243243243243246,
+              "ci95_low": 0.3256611865706735,
+              "ci95_high": 0.5458725674018112
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 25,
+              "total": 60,
+              "rate": 0.4166666666666667,
+              "ci95_low": 0.30064278558341617,
+              "ci95_high": 0.5427191897735989
+            },
+            "continue": {
+              "successes": 12,
+              "total": 20,
+              "rate": 0.6,
+              "ci95_low": 0.3865815007622531,
+              "ci95_high": 0.781193467627183
+            },
+            "pause": {
+              "successes": 1,
+              "total": 20,
+              "rate": 0.05,
+              "ci95_low": 0.008881448800795402,
+              "ci95_high": 0.23613119344674205
+            },
+            "sort": {
+              "successes": 10,
+              "total": 30,
+              "rate": 0.3333333333333333,
+              "ci95_low": 0.19230498083676134,
+              "ci95_high": 0.5121994835545616
+            },
+            "stop": {
+              "successes": 16,
+              "total": 20,
+              "rate": 0.8,
+              "ci95_low": 0.5839825677481064,
+              "ci95_high": 0.919342337420202
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 8,
+              "total": 20,
+              "rate": 0.4,
+              "ci95_low": 0.21880653237281705,
+              "ci95_high": 0.6134184992377469
+            },
+            "glue_stick": {
+              "successes": 2,
+              "total": 10,
+              "rate": 0.2,
+              "ci95_low": 0.05668215145437519,
+              "ci95_high": 0.5098375284633583
+            },
+            "screwdriver": {
+              "successes": 8,
+              "total": 20,
+              "rate": 0.4,
+              "ci95_low": 0.21880653237281705,
+              "ci95_high": 0.6134184992377469
+            },
+            "small_block": {
+              "successes": 7,
+              "total": 10,
+              "rate": 0.7,
+              "ci95_low": 0.39677814746114537,
+              "ci95_high": 0.8922087325936989
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 8,
+            "rejected:unknown_object": 3,
+            "rejected:unsupported": 9
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 2,
+            "rejected:unknown_object": 4,
+            "rejected:unsupported": 4
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 8,
+            "rejected:unsupported": 12
+          },
+          "collect:small_block": {
+            "collect:small_block": 7,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 2
+          },
+          "continue": {
+            "continue": 12,
+            "rejected:question": 1,
+            "rejected:unsupported": 7
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 1,
+            "rejected:empty": 1,
+            "rejected:question": 20,
+            "rejected:unsupported": 5,
+            "stop": 3
+          },
+          "negative:unknown_object": {
+            "rejected:unknown_object": 15,
+            "rejected:unsupported": 5
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "pause": 1,
+            "rejected:question": 2,
+            "rejected:unsupported": 17
+          },
+          "sort": {
+            "rejected:question": 1,
+            "rejected:unsupported": 19,
+            "sort": 10
+          },
+          "stop": {
+            "rejected:unsupported": 4,
+            "stop": 16
+          }
+        }
+      },
+      {
+        "model": "small.en",
+        "params_m": 244,
+        "clips_total": 250,
+        "commands": {
+          "successes": 89,
+          "total": 150,
+          "rate": 0.5933333333333334,
+          "ci95_low": 0.5133466505133206,
+          "ci95_high": 0.6686589038713051
+        },
+        "false_actions": {
+          "successes": 5,
+          "total": 100,
+          "rate": 0.05,
+          "ci95_low": 0.02154367915436796,
+          "ci95_high": 0.11175046923191913
+        },
+        "wer": {
+          "all": {
+            "wer": 0.29707112970711297,
+            "edits": 213,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.4303030303030303,
+            "edits": 142,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.1834625322997416,
+            "edits": 71,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 1164.663646,
+            "p95_ms": 4917.71437515,
+            "p99_ms": 5694.973014999993,
+            "max_ms": 6741.133625,
+            "min_ms": 1044.218541,
+            "mean_ms": 1551.9153540080008,
+            "std_ms": 1183.4002906444748,
+            "hz_from_mean": 0.644365040539991
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 1194.0344169999998,
+            "p95_ms": 5211.2872502499995,
+            "p99_ms": 6692.9847185,
+            "max_ms": 6741.133625,
+            "min_ms": 1092.00975,
+            "mean_ms": 1930.1406776315785,
+            "std_ms": 1595.8865493047704,
+            "hz_from_mean": 0.5180969509575188
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 1147.8739580000001,
+            "p95_ms": 4561.8058897,
+            "p99_ms": 5105.254887680002,
+            "max_ms": 5300.128,
+            "min_ms": 1044.218541,
+            "mean_ms": 1386.7134885172416,
+            "std_ms": 906.2203237252369,
+            "hz_from_mean": 0.7211294966700446
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 4818.8058897
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 22,
+              "total": 46,
+              "rate": 0.4782608695652174,
+              "ci95_low": 0.34124689434045685,
+              "ci95_high": 0.6186258692719597
+            },
+            "phone_1": {
+              "successes": 47,
+              "total": 74,
+              "rate": 0.6351351351351351,
+              "ci95_low": 0.5213181349836578,
+              "ci95_high": 0.7356143570713729
+            },
+            "phone_2": {
+              "successes": 20,
+              "total": 30,
+              "rate": 0.6666666666666666,
+              "ci95_low": 0.4878005164454384,
+              "ci95_high": 0.8076950191632386
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 44,
+              "total": 76,
+              "rate": 0.5789473684210527,
+              "ci95_low": 0.4667840461701027,
+              "ci95_high": 0.6835138088196124
+            },
+            "1.0": {
+              "successes": 45,
+              "total": 74,
+              "rate": 0.6081081081081081,
+              "ci95_low": 0.49419519304128784,
+              "ci95_high": 0.7113508006027368
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 40,
+              "total": 60,
+              "rate": 0.6666666666666666,
+              "ci95_low": 0.5405686645211968,
+              "ci95_high": 0.7727073847647731
+            },
+            "continue": {
+              "successes": 13,
+              "total": 20,
+              "rate": 0.65,
+              "ci95_low": 0.43285427668523624,
+              "ci95_high": 0.818808175898918
+            },
+            "pause": {
+              "successes": 1,
+              "total": 20,
+              "rate": 0.05,
+              "ci95_low": 0.008881448800795402,
+              "ci95_high": 0.23613119344674205
+            },
+            "sort": {
+              "successes": 16,
+              "total": 30,
+              "rate": 0.5333333333333333,
+              "ci95_low": 0.36142299619873297,
+              "ci95_high": 0.6976761109230025
+            },
+            "stop": {
+              "successes": 19,
+              "total": 20,
+              "rate": 0.95,
+              "ci95_low": 0.763868806553258,
+              "ci95_high": 0.9911185511992047
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 13,
+              "total": 20,
+              "rate": 0.65,
+              "ci95_low": 0.43285427668523624,
+              "ci95_high": 0.818808175898918
+            },
+            "glue_stick": {
+              "successes": 7,
+              "total": 10,
+              "rate": 0.7,
+              "ci95_low": 0.39677814746114537,
+              "ci95_high": 0.8922087325936989
+            },
+            "screwdriver": {
+              "successes": 11,
+              "total": 20,
+              "rate": 0.55,
+              "ci95_low": 0.34208534245034233,
+              "ci95_high": 0.7418021417443759
+            },
+            "small_block": {
+              "successes": 9,
+              "total": 10,
+              "rate": 0.9,
+              "ci95_low": 0.5958499732047615,
+              "ci95_high": 0.9821237869049271
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 13,
+            "rejected:unsupported": 7
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 7,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 2
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 11,
+            "rejected:unsupported": 9
+          },
+          "collect:small_block": {
+            "collect:small_block": 9,
+            "rejected:unsupported": 1
+          },
+          "continue": {
+            "continue": 13,
+            "rejected:unsupported": 7
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 1,
+            "rejected:question": 21,
+            "rejected:unsupported": 4,
+            "stop": 4
+          },
+          "negative:unknown_object": {
+            "rejected:empty": 1,
+            "rejected:unknown_object": 15,
+            "rejected:unsupported": 4
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "pause": 1,
+            "rejected:question": 1,
+            "rejected:unsupported": 18
+          },
+          "sort": {
+            "rejected:unsupported": 14,
+            "sort": 16
+          },
+          "stop": {
+            "rejected:unsupported": 1,
+            "stop": 19
+          }
+        }
+      }
+    ]
+  },
+  "vad_only": {
+    "runtime": {
+      "faster_whisper": "1.2.1",
+      "ctranslate2": "4.9.1",
+      "compute_type": "int8",
+      "beam_size": 1,
+      "vad_filter": true,
+      "initial_prompt": "",
+      "condition_on_previous_text": false,
+      "warmup": 10
+    },
+    "selection": {
+      "rule": "smallest_passing",
+      "selected": null,
+      "thresholds": {
+        "min_command_accuracy": 0.95,
+        "max_false_actions": 0,
+        "max_p95_speech_to_command_ms": 2000.0
+      },
+      "evaluations": [
+        {
+          "model": "tiny.en",
+          "params_m": 39,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": true,
+          "phone_lat_ok": true
+        },
+        {
+          "model": "base.en",
+          "params_m": 74,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": false,
+          "phone_lat_ok": true
+        },
+        {
+          "model": "small.en",
+          "params_m": 244,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": false,
+          "phone_lat_ok": false
+        },
+        {
+          "model": "distil-small.en",
+          "params_m": null,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": true,
+          "phone_lat_ok": true
+        }
+      ]
+    },
+    "results": [
+      {
+        "model": "tiny.en",
+        "params_m": 39,
+        "clips_total": 250,
+        "commands": {
+          "successes": 66,
+          "total": 150,
+          "rate": 0.44,
+          "ci95_low": 0.3630449619604422,
+          "ci95_high": 0.519951467363727
+        },
+        "false_actions": {
+          "successes": 4,
+          "total": 100,
+          "rate": 0.04,
+          "ci95_low": 0.01566330399154762,
+          "ci95_high": 0.0983707143588792
+        },
+        "wer": {
+          "all": {
+            "wer": 0.5188284518828452,
+            "edits": 372,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.6848484848484848,
+            "edits": 226,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.3772609819121447,
+            "edits": 146,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 151.3675,
+            "p95_ms": 662.9107171500001,
+            "p99_ms": 976.4392464199979,
+            "max_ms": 1371.888125,
+            "min_ms": 138.163,
+            "mean_ms": 217.2108617839999,
+            "std_ms": 189.51744628949857,
+            "hz_from_mean": 4.603821336496634
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 153.2253125,
+            "p95_ms": 682.627438,
+            "p99_ms": 1321.9251245,
+            "max_ms": 1371.888125,
+            "min_ms": 139.76375,
+            "mean_ms": 250.20111069736845,
+            "std_ms": 240.17872537262937,
+            "hz_from_mean": 3.996784815274274
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 150.5252085,
+            "p95_ms": 612.4347914499999,
+            "p99_ms": 822.4993887500004,
+            "max_ms": 1094.350417,
+            "min_ms": 138.163,
+            "mean_ms": 202.80132777586198,
+            "std_ms": 161.24549036199812,
+            "hz_from_mean": 4.930934185525698
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 869.4347914499999
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 15,
+              "total": 46,
+              "rate": 0.32608695652173914,
+              "ci95_low": 0.2086594330925565,
+              "ci95_high": 0.4703226758067758
+            },
+            "phone_1": {
+              "successes": 37,
+              "total": 74,
+              "rate": 0.5,
+              "ci95_low": 0.388925948803978,
+              "ci95_high": 0.611074051196022
+            },
+            "phone_2": {
+              "successes": 14,
+              "total": 30,
+              "rate": 0.4666666666666667,
+              "ci95_low": 0.30232388907699753,
+              "ci95_high": 0.638577003801267
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 29,
+              "total": 76,
+              "rate": 0.3815789473684211,
+              "ci95_low": 0.28057076752897386,
+              "ci95_high": 0.4939824499864535
+            },
+            "1.0": {
+              "successes": 37,
+              "total": 74,
+              "rate": 0.5,
+              "ci95_low": 0.388925948803978,
+              "ci95_high": 0.611074051196022
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 29,
+              "total": 60,
+              "rate": 0.48333333333333334,
+              "ci95_low": 0.36175049539732784,
+              "ci95_high": 0.6069218996740751
+            },
+            "continue": {
+              "successes": 10,
+              "total": 20,
+              "rate": 0.5,
+              "ci95_low": 0.2992980081982123,
+              "ci95_high": 0.7007019918017877
+            },
+            "pause": {
+              "successes": 3,
+              "total": 20,
+              "rate": 0.15,
+              "ci95_low": 0.052368745896216595,
+              "ci95_high": 0.36041886474075696
+            },
+            "sort": {
+              "successes": 10,
+              "total": 30,
+              "rate": 0.3333333333333333,
+              "ci95_low": 0.19230498083676134,
+              "ci95_high": 0.5121994835545616
+            },
+            "stop": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 12,
+              "total": 20,
+              "rate": 0.6,
+              "ci95_low": 0.3865815007622531,
+              "ci95_high": 0.781193467627183
+            },
+            "glue_stick": {
+              "successes": 5,
+              "total": 10,
+              "rate": 0.5,
+              "ci95_low": 0.236593090512564,
+              "ci95_high": 0.7634069094874361
+            },
+            "screwdriver": {
+              "successes": 7,
+              "total": 20,
+              "rate": 0.35,
+              "ci95_low": 0.18119182410108206,
+              "ci95_high": 0.5671457233147638
+            },
+            "small_block": {
+              "successes": 5,
+              "total": 10,
+              "rate": 0.5,
+              "ci95_low": 0.236593090512564,
+              "ci95_high": 0.7634069094874361
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 12,
+            "rejected:question": 1,
+            "rejected:unknown_object": 2,
+            "rejected:unsupported": 5
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 5,
+            "rejected:unknown_object": 2,
+            "rejected:unsupported": 3
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 7,
+            "rejected:empty": 1,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 11
+          },
+          "collect:small_block": {
+            "collect:small_block": 5,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 4
+          },
+          "continue": {
+            "continue": 10,
+            "rejected:empty": 1,
+            "rejected:question": 1,
+            "rejected:unsupported": 8
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 1,
+            "rejected:question": 16,
+            "rejected:unsupported": 10,
+            "stop": 3
+          },
+          "negative:unknown_object": {
+            "rejected:empty": 1,
+            "rejected:unknown_object": 12,
+            "rejected:unsupported": 7
+          },
+          "negative:unrelated": {
+            "rejected:question": 8,
+            "rejected:unsupported": 12
+          },
+          "pause": {
+            "pause": 3,
+            "rejected:empty": 1,
+            "rejected:question": 1,
+            "rejected:unsupported": 15
+          },
+          "sort": {
+            "rejected:empty": 2,
+            "rejected:unsupported": 18,
+            "sort": 10
+          },
+          "stop": {
+            "rejected:question": 1,
+            "rejected:unsupported": 5,
+            "stop": 14
+          }
+        }
+      },
+      {
+        "model": "base.en",
+        "params_m": 74,
+        "clips_total": 250,
+        "commands": {
+          "successes": 68,
+          "total": 150,
+          "rate": 0.4533333333333333,
+          "ci95_low": 0.375824986079277,
+          "ci95_high": 0.5331722367284102
+        },
+        "false_actions": {
+          "successes": 4,
+          "total": 100,
+          "rate": 0.04,
+          "ci95_low": 0.01566330399154762,
+          "ci95_high": 0.0983707143588792
+        },
+        "wer": {
+          "all": {
+            "wer": 0.4281729428172943,
+            "edits": 307,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.5878787878787879,
+            "edits": 194,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.29198966408268734,
+            "edits": 113,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 327.202271,
+            "p95_ms": 1547.74956685,
+            "p99_ms": 3525.3555326699993,
+            "max_ms": 5790.351209,
+            "min_ms": 302.555042,
+            "mean_ms": 483.15934814399975,
+            "std_ms": 604.249951164471,
+            "hz_from_mean": 2.069710549617602
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 338.2770625,
+            "p95_ms": 2297.111094,
+            "p99_ms": 4514.51552075,
+            "max_ms": 5790.351209,
+            "min_ms": 305.555333,
+            "mean_ms": 686.5455274210524,
+            "std_ms": 930.0306675691908,
+            "hz_from_mean": 1.4565676419980649
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 325.8680835,
+            "p95_ms": 578.51402905,
+            "p99_ms": 2157.7604360000005,
+            "max_ms": 3570.016542,
+            "min_ms": 302.555042,
+            "mean_ms": 394.32400547126423,
+            "std_ms": 352.7401771687219,
+            "hz_from_mean": 2.5359856009904362
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 835.51402905
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 16,
+              "total": 46,
+              "rate": 0.34782608695652173,
+              "ci95_low": 0.22680993370754338,
+              "ci95_high": 0.49229941157937235
+            },
+            "phone_1": {
+              "successes": 41,
+              "total": 74,
+              "rate": 0.5540540540540541,
+              "ci95_low": 0.4409312201066908,
+              "ci95_high": 0.6618417767153215
+            },
+            "phone_2": {
+              "successes": 11,
+              "total": 30,
+              "rate": 0.36666666666666664,
+              "ci95_low": 0.21873920806100708,
+              "ci95_high": 0.5448643634520511
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 35,
+              "total": 76,
+              "rate": 0.4605263157894737,
+              "ci95_low": 0.35307731232622985,
+              "ci95_high": 0.5717737601789127
+            },
+            "1.0": {
+              "successes": 33,
+              "total": 74,
+              "rate": 0.44594594594594594,
+              "ci95_low": 0.3381582232846784,
+              "ci95_high": 0.5590687798933092
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 26,
+              "total": 60,
+              "rate": 0.43333333333333335,
+              "ci95_low": 0.3157239680468677,
+              "ci95_high": 0.5589656122387444
+            },
+            "continue": {
+              "successes": 12,
+              "total": 20,
+              "rate": 0.6,
+              "ci95_low": 0.3865815007622531,
+              "ci95_high": 0.781193467627183
+            },
+            "pause": {
+              "successes": 2,
+              "total": 20,
+              "rate": 0.1,
+              "ci95_low": 0.027866481213768224,
+              "ci95_high": 0.3010336452284873
+            },
+            "sort": {
+              "successes": 11,
+              "total": 30,
+              "rate": 0.36666666666666664,
+              "ci95_low": 0.21873920806100708,
+              "ci95_high": 0.5448643634520511
+            },
+            "stop": {
+              "successes": 17,
+              "total": 20,
+              "rate": 0.85,
+              "ci95_low": 0.6395811352592431,
+              "ci95_high": 0.9476312541037835
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 8,
+              "total": 20,
+              "rate": 0.4,
+              "ci95_low": 0.21880653237281705,
+              "ci95_high": 0.6134184992377469
+            },
+            "glue_stick": {
+              "successes": 3,
+              "total": 10,
+              "rate": 0.3,
+              "ci95_low": 0.10779126740630099,
+              "ci95_high": 0.6032218525388546
+            },
+            "screwdriver": {
+              "successes": 8,
+              "total": 20,
+              "rate": 0.4,
+              "ci95_low": 0.21880653237281705,
+              "ci95_high": 0.6134184992377469
+            },
+            "small_block": {
+              "successes": 7,
+              "total": 10,
+              "rate": 0.7,
+              "ci95_low": 0.39677814746114537,
+              "ci95_high": 0.8922087325936989
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 8,
+            "rejected:unknown_object": 3,
+            "rejected:unsupported": 9
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 3,
+            "rejected:unknown_object": 4,
+            "rejected:unsupported": 3
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 8,
+            "rejected:unsupported": 12
+          },
+          "collect:small_block": {
+            "collect:small_block": 7,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 2
+          },
+          "continue": {
+            "continue": 12,
+            "rejected:question": 1,
+            "rejected:unsupported": 7
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 1,
+            "rejected:empty": 1,
+            "rejected:question": 21,
+            "rejected:unsupported": 4,
+            "stop": 3
+          },
+          "negative:unknown_object": {
+            "rejected:unknown_object": 15,
+            "rejected:unsupported": 5
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "pause": 2,
+            "rejected:question": 1,
+            "rejected:unsupported": 17
+          },
+          "sort": {
+            "rejected:unsupported": 19,
+            "sort": 11
+          },
+          "stop": {
+            "rejected:unsupported": 3,
+            "stop": 17
+          }
+        }
+      },
+      {
+        "model": "small.en",
+        "params_m": 244,
+        "clips_total": 250,
+        "commands": {
+          "successes": 93,
+          "total": 150,
+          "rate": 0.62,
+          "ci95_low": 0.5402444138161206,
+          "ci95_high": 0.6937627275355409
+        },
+        "false_actions": {
+          "successes": 4,
+          "total": 100,
+          "rate": 0.04,
+          "ci95_low": 0.01566330399154762,
+          "ci95_high": 0.0983707143588792
+        },
+        "wer": {
+          "all": {
+            "wer": 0.301255230125523,
+            "edits": 216,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.42727272727272725,
+            "edits": 141,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.1937984496124031,
+            "edits": 75,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 1233.552479,
+            "p95_ms": 5117.0377439,
+            "p99_ms": 5430.0210725,
+            "max_ms": 5774.074292,
+            "min_ms": 1176.260125,
+            "mean_ms": 1526.8126611480002,
+            "std_ms": 1011.8562626294232,
+            "hz_from_mean": 0.6549592005924988
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 1230.619437,
+            "p95_ms": 5340.51803125,
+            "p99_ms": 5529.91016675,
+            "max_ms": 5774.074292,
+            "min_ms": 1181.906084,
+            "mean_ms": 1754.0063295,
+            "std_ms": 1337.42396700356,
+            "hz_from_mean": 0.5701233702418061
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 1235.2915619999999,
+            "p95_ms": 2362.8351270999965,
+            "p99_ms": 5224.932782980001,
+            "max_ms": 5610.181625,
+            "min_ms": 1176.260125,
+            "mean_ms": 1427.578645086207,
+            "std_ms": 815.8486870295385,
+            "hz_from_mean": 0.700486802210195
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 2619.8351270999965
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 21,
+              "total": 46,
+              "rate": 0.45652173913043476,
+              "ci95_low": 0.32154733782284584,
+              "ci95_high": 0.5981981894019872
+            },
+            "phone_1": {
+              "successes": 51,
+              "total": 74,
+              "rate": 0.6891891891891891,
+              "ci95_low": 0.5766138969178798,
+              "ci95_high": 0.7830915919591632
+            },
+            "phone_2": {
+              "successes": 21,
+              "total": 30,
+              "rate": 0.7,
+              "ci95_low": 0.5212421254128504,
+              "ci95_high": 0.8333525173175619
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 48,
+              "total": 76,
+              "rate": 0.631578947368421,
+              "ci95_low": 0.5192506510138936,
+              "ci95_high": 0.731245773968965
+            },
+            "1.0": {
+              "successes": 45,
+              "total": 74,
+              "rate": 0.6081081081081081,
+              "ci95_low": 0.49419519304128784,
+              "ci95_high": 0.7113508006027368
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 42,
+              "total": 60,
+              "rate": 0.7,
+              "ci95_low": 0.5749129205308552,
+              "ci95_high": 0.8010183386123089
+            },
+            "continue": {
+              "successes": 13,
+              "total": 20,
+              "rate": 0.65,
+              "ci95_low": 0.43285427668523624,
+              "ci95_high": 0.818808175898918
+            },
+            "pause": {
+              "successes": 2,
+              "total": 20,
+              "rate": 0.1,
+              "ci95_low": 0.027866481213768224,
+              "ci95_high": 0.3010336452284873
+            },
+            "sort": {
+              "successes": 17,
+              "total": 30,
+              "rate": 0.5666666666666667,
+              "ci95_low": 0.3919730700081361,
+              "ci95_high": 0.7262251442353347
+            },
+            "stop": {
+              "successes": 19,
+              "total": 20,
+              "rate": 0.95,
+              "ci95_low": 0.763868806553258,
+              "ci95_high": 0.9911185511992047
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            },
+            "glue_stick": {
+              "successes": 7,
+              "total": 10,
+              "rate": 0.7,
+              "ci95_low": 0.39677814746114537,
+              "ci95_high": 0.8922087325936989
+            },
+            "screwdriver": {
+              "successes": 12,
+              "total": 20,
+              "rate": 0.6,
+              "ci95_low": 0.3865815007622531,
+              "ci95_high": 0.781193467627183
+            },
+            "small_block": {
+              "successes": 9,
+              "total": 10,
+              "rate": 0.9,
+              "ci95_low": 0.5958499732047615,
+              "ci95_high": 0.9821237869049271
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 14,
+            "rejected:unsupported": 6
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 7,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 2
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 12,
+            "rejected:unsupported": 8
+          },
+          "collect:small_block": {
+            "collect:small_block": 9,
+            "rejected:unsupported": 1
+          },
+          "continue": {
+            "continue": 13,
+            "rejected:unsupported": 7
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 1,
+            "rejected:question": 20,
+            "rejected:unsupported": 6,
+            "stop": 3
+          },
+          "negative:unknown_object": {
+            "rejected:empty": 1,
+            "rejected:unknown_object": 15,
+            "rejected:unsupported": 4
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "pause": 2,
+            "rejected:question": 1,
+            "rejected:unsupported": 17
+          },
+          "sort": {
+            "rejected:unsupported": 13,
+            "sort": 17
+          },
+          "stop": {
+            "rejected:unsupported": 1,
+            "stop": 19
+          }
+        }
+      },
+      {
+        "model": "distil-small.en",
+        "params_m": null,
+        "clips_total": 250,
+        "commands": {
+          "successes": 76,
+          "total": 150,
+          "rate": 0.5066666666666667,
+          "ci95_low": 0.42749716668807597,
+          "ci95_high": 0.5855032300536832
+        },
+        "false_actions": {
+          "successes": 3,
+          "total": 100,
+          "rate": 0.03,
+          "ci95_low": 0.010254524024038925,
+          "ci95_high": 0.0845193642905276
+        },
+        "wer": {
+          "all": {
+            "wer": 0.3403068340306834,
+            "edits": 244,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.4696969696969697,
+            "edits": 155,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.22997416020671835,
+            "edits": 89,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 1135.477729,
+            "p95_ms": 1192.54036845,
+            "p99_ms": 1920.5714964199917,
+            "max_ms": 2498.305542,
+            "min_ms": 951.633958,
+            "mean_ms": 1130.4788668519989,
+            "std_ms": 161.225252273347,
+            "hz_from_mean": 0.8845808880838805
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 1144.2221665,
+            "p95_ms": 1199.2451145,
+            "p99_ms": 2443.6667294999997,
+            "max_ms": 2498.305542,
+            "min_ms": 1104.40675,
+            "mean_ms": 1195.0739347631577,
+            "std_ms": 253.03136367287107,
+            "hz_from_mean": 0.8367683127472629
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 1131.699604,
+            "p95_ms": 1191.93426435,
+            "p99_ms": 1317.4487564300018,
+            "max_ms": 1462.988,
+            "min_ms": 951.633958,
+            "mean_ms": 1102.2649291436774,
+            "std_ms": 83.80117813198758,
+            "hz_from_mean": 0.9072229130766916
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 1448.93426435
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 16,
+              "total": 46,
+              "rate": 0.34782608695652173,
+              "ci95_low": 0.22680993370754338,
+              "ci95_high": 0.49229941157937235
+            },
+            "phone_1": {
+              "successes": 41,
+              "total": 74,
+              "rate": 0.5540540540540541,
+              "ci95_low": 0.4409312201066908,
+              "ci95_high": 0.6618417767153215
+            },
+            "phone_2": {
+              "successes": 19,
+              "total": 30,
+              "rate": 0.6333333333333333,
+              "ci95_low": 0.4551356365479487,
+              "ci95_high": 0.7812607919389929
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 38,
+              "total": 76,
+              "rate": 0.5,
+              "ci95_low": 0.39032595445464624,
+              "ci95_high": 0.6096740455453538
+            },
+            "1.0": {
+              "successes": 38,
+              "total": 74,
+              "rate": 0.5135135135135135,
+              "ci95_low": 0.40181114568899073,
+              "ci95_high": 0.6238821035165123
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 35,
+              "total": 60,
+              "rate": 0.5833333333333334,
+              "ci95_low": 0.45728081022640116,
+              "ci95_high": 0.6993572144165838
+            },
+            "continue": {
+              "successes": 13,
+              "total": 20,
+              "rate": 0.65,
+              "ci95_low": 0.43285427668523624,
+              "ci95_high": 0.818808175898918
+            },
+            "pause": {
+              "successes": 2,
+              "total": 20,
+              "rate": 0.1,
+              "ci95_low": 0.027866481213768224,
+              "ci95_high": 0.3010336452284873
+            },
+            "sort": {
+              "successes": 12,
+              "total": 30,
+              "rate": 0.4,
+              "ci95_low": 0.24590628116801852,
+              "ci95_high": 0.5767963974667752
+            },
+            "stop": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 12,
+              "total": 20,
+              "rate": 0.6,
+              "ci95_low": 0.3865815007622531,
+              "ci95_high": 0.781193467627183
+            },
+            "glue_stick": {
+              "successes": 4,
+              "total": 10,
+              "rate": 0.4,
+              "ci95_low": 0.16818032970623614,
+              "ci95_high": 0.6873262302663417
+            },
+            "screwdriver": {
+              "successes": 11,
+              "total": 20,
+              "rate": 0.55,
+              "ci95_low": 0.34208534245034233,
+              "ci95_high": 0.7418021417443759
+            },
+            "small_block": {
+              "successes": 8,
+              "total": 10,
+              "rate": 0.8,
+              "ci95_low": 0.49016247153664183,
+              "ci95_high": 0.9433178485456247
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 12,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 7
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 4,
+            "rejected:unknown_object": 2,
+            "rejected:unsupported": 4
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 11,
+            "rejected:unsupported": 9
+          },
+          "collect:small_block": {
+            "collect:small_block": 8,
+            "rejected:unsupported": 2
+          },
+          "continue": {
+            "continue": 13,
+            "rejected:unsupported": 7
+          },
+          "negative:negation": {
+            "rejected:question": 1,
+            "rejected:unsupported": 29
+          },
+          "negative:question": {
+            "rejected:question": 23,
+            "rejected:unsupported": 4,
+            "stop": 3
+          },
+          "negative:unknown_object": {
+            "rejected:unknown_object": 13,
+            "rejected:unsupported": 7
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "pause": 2,
+            "rejected:unsupported": 18
+          },
+          "sort": {
+            "rejected:unsupported": 18,
+            "sort": 12
+          },
+          "stop": {
+            "rejected:unsupported": 6,
+            "stop": 14
+          }
+        }
+      }
+    ]
+  },
+  "tuned": {
+    "runtime": {
+      "faster_whisper": "1.2.1",
+      "ctranslate2": "4.9.1",
+      "compute_type": "int8",
+      "beam_size": 5,
+      "vad_filter": true,
+      "initial_prompt": "Collect all screwdrivers, erasers, glue sticks, small blocks. Sort everything. Pause. Continue. Resume. Stop. Cancel.",
+      "condition_on_previous_text": false,
+      "warmup": 10
+    },
+    "selection": {
+      "rule": "smallest_passing",
+      "selected": null,
+      "thresholds": {
+        "min_command_accuracy": 0.95,
+        "max_false_actions": 0,
+        "max_p95_speech_to_command_ms": 2000.0
+      },
+      "evaluations": [
+        {
+          "model": "tiny.en",
+          "params_m": 39,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": true,
+          "phone_lat_ok": true
+        },
+        {
+          "model": "base.en",
+          "params_m": 74,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": true,
+          "phone_lat_ok": true
+        },
+        {
+          "model": "small.en",
+          "params_m": 244,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": true,
+          "phone_lat_ok": true
+        },
+        {
+          "model": "distil-small.en",
+          "params_m": null,
+          "passed": false,
+          "acc_ok": false,
+          "fa_ok": false,
+          "laptop_lat_ok": true,
+          "phone_lat_ok": true
+        }
+      ]
+    },
+    "results": [
+      {
+        "model": "tiny.en",
+        "params_m": 39,
+        "clips_total": 250,
+        "commands": {
+          "successes": 106,
+          "total": 150,
+          "rate": 0.7066666666666667,
+          "ci95_low": 0.6293765082407161,
+          "ci95_high": 0.7736357907538123
+        },
+        "false_actions": {
+          "successes": 7,
+          "total": 100,
+          "rate": 0.07,
+          "ci95_low": 0.03431926106727268,
+          "ci95_high": 0.137495147390735
+        },
+        "wer": {
+          "all": {
+            "wer": 0.3207810320781032,
+            "edits": 230,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.44545454545454544,
+            "edits": 147,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.2144702842377261,
+            "edits": 83,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 205.63475,
+            "p95_ms": 237.66720785000007,
+            "p99_ms": 816.726298169999,
+            "max_ms": 1371.71275,
+            "min_ms": 181.661209,
+            "mean_ms": 219.85315401599993,
+            "std_ms": 106.42358517561948,
+            "hz_from_mean": 4.548490579885993
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 205.333479,
+            "p95_ms": 395.92974,
+            "p99_ms": 1127.604187,
+            "max_ms": 1371.71275,
+            "min_ms": 184.006333,
+            "mean_ms": 249.53835363157884,
+            "std_ms": 189.38452403928264,
+            "hz_from_mean": 4.007400006639505
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 205.6936875,
+            "p95_ms": 232.91970625,
+            "p99_ms": 247.94708934,
+            "max_ms": 260.636375,
+            "min_ms": 181.661209,
+            "mean_ms": 206.8872047586207,
+            "std_ms": 14.010183544373588,
+            "hz_from_mean": 4.833551698698425
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 489.91970625
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 25,
+              "total": 46,
+              "rate": 0.5434782608695652,
+              "ci95_low": 0.4018018105980127,
+              "ci95_high": 0.6784526621771542
+            },
+            "phone_1": {
+              "successes": 60,
+              "total": 74,
+              "rate": 0.8108108108108109,
+              "ci95_low": 0.7071244273939165,
+              "ci95_high": 0.8838203043326546
+            },
+            "phone_2": {
+              "successes": 21,
+              "total": 30,
+              "rate": 0.7,
+              "ci95_low": 0.5212421254128504,
+              "ci95_high": 0.8333525173175619
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 56,
+              "total": 76,
+              "rate": 0.7368421052631579,
+              "ci95_low": 0.6281875545908703,
+              "ci95_high": 0.8227060103782752
+            },
+            "1.0": {
+              "successes": 50,
+              "total": 74,
+              "rate": 0.6756756756756757,
+              "ci95_low": 0.5626529887491833,
+              "ci95_high": 0.7713592509223566
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 43,
+              "total": 60,
+              "rate": 0.7166666666666667,
+              "ci95_low": 0.5923271483560882,
+              "ci95_high": 0.8149317157156729
+            },
+            "continue": {
+              "successes": 15,
+              "total": 20,
+              "rate": 0.75,
+              "ci95_low": 0.531299122381256,
+              "ci95_high": 0.8881382985923343
+            },
+            "pause": {
+              "successes": 8,
+              "total": 20,
+              "rate": 0.4,
+              "ci95_low": 0.21880653237281705,
+              "ci95_high": 0.6134184992377469
+            },
+            "sort": {
+              "successes": 22,
+              "total": 30,
+              "rate": 0.7333333333333333,
+              "ci95_low": 0.555520383048111,
+              "ci95_high": 0.8581733668040368
+            },
+            "stop": {
+              "successes": 18,
+              "total": 20,
+              "rate": 0.9,
+              "ci95_low": 0.6989663547715128,
+              "ci95_high": 0.9721335187862319
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 13,
+              "total": 20,
+              "rate": 0.65,
+              "ci95_low": 0.43285427668523624,
+              "ci95_high": 0.818808175898918
+            },
+            "glue_stick": {
+              "successes": 8,
+              "total": 10,
+              "rate": 0.8,
+              "ci95_low": 0.49016247153664183,
+              "ci95_high": 0.9433178485456247
+            },
+            "screwdriver": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            },
+            "small_block": {
+              "successes": 8,
+              "total": 10,
+              "rate": 0.8,
+              "ci95_low": 0.49016247153664183,
+              "ci95_high": 0.9433178485456247
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 13,
+            "continue": 1,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 5
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 8,
+            "rejected:unsupported": 2
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 14,
+            "rejected:unsupported": 6
+          },
+          "collect:small_block": {
+            "collect:small_block": 8,
+            "rejected:unsupported": 2
+          },
+          "continue": {
+            "continue": 15,
+            "rejected:unsupported": 5
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 4,
+            "rejected:question": 18,
+            "rejected:unsupported": 5,
+            "stop": 3
+          },
+          "negative:unknown_object": {
+            "rejected:unknown_object": 18,
+            "rejected:unsupported": 2
+          },
+          "negative:unrelated": {
+            "rejected:question": 8,
+            "rejected:unsupported": 12
+          },
+          "pause": {
+            "pause": 8,
+            "rejected:question": 1,
+            "rejected:unsupported": 11
+          },
+          "sort": {
+            "rejected:question": 1,
+            "rejected:unsupported": 7,
+            "sort": 22
+          },
+          "stop": {
+            "rejected:unsupported": 2,
+            "stop": 18
+          }
+        }
+      },
+      {
+        "model": "base.en",
+        "params_m": 74,
+        "clips_total": 250,
+        "commands": {
+          "successes": 107,
+          "total": 150,
+          "rate": 0.7133333333333334,
+          "ci95_low": 0.6363508226083401,
+          "ci95_high": 0.7796618731279474
+        },
+        "false_actions": {
+          "successes": 9,
+          "total": 100,
+          "rate": 0.09,
+          "ci95_low": 0.04807254000256516,
+          "ci95_high": 0.1622621285271631
+        },
+        "wer": {
+          "all": {
+            "wer": 0.29707112970711297,
+            "edits": 213,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.4212121212121212,
+            "edits": 139,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.19121447028423771,
+            "edits": 74,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 405.85364549999997,
+            "p95_ms": 441.675191,
+            "p99_ms": 494.10601016999965,
+            "max_ms": 2321.395625,
+            "min_ms": 373.795833,
+            "mean_ms": 415.8988924440003,
+            "std_ms": 123.50473937829695,
+            "hz_from_mean": 2.4044305434995774
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 403.3598335,
+            "p95_ms": 447.79031225,
+            "p99_ms": 1059.1581875000002,
+            "max_ms": 2321.395625,
+            "min_ms": 374.169416,
+            "mean_ms": 434.11500931578956,
+            "std_ms": 222.1036637750274,
+            "hz_from_mean": 2.303537031755949
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 406.7101245,
+            "p95_ms": 437.3511954,
+            "p99_ms": 450.53725518000005,
+            "max_ms": 475.431,
+            "min_ms": 373.795833,
+            "mean_ms": 407.9424276034481,
+            "std_ms": 18.948509259944473,
+            "hz_from_mean": 2.451326295905848
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 694.3511954
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 24,
+              "total": 46,
+              "rate": 0.5217391304347826,
+              "ci95_low": 0.3813741307280403,
+              "ci95_high": 0.6587531056595433
+            },
+            "phone_1": {
+              "successes": 61,
+              "total": 74,
+              "rate": 0.8243243243243243,
+              "ci95_low": 0.7222800662989051,
+              "ci95_high": 0.8943579146331688
+            },
+            "phone_2": {
+              "successes": 22,
+              "total": 30,
+              "rate": 0.7333333333333333,
+              "ci95_low": 0.555520383048111,
+              "ci95_high": 0.8581733668040368
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 57,
+              "total": 76,
+              "rate": 0.75,
+              "ci95_low": 0.6422324815502948,
+              "ci95_high": 0.8337107259171367
+            },
+            "1.0": {
+              "successes": 50,
+              "total": 74,
+              "rate": 0.6756756756756757,
+              "ci95_low": 0.5626529887491833,
+              "ci95_high": 0.7713592509223566
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 42,
+              "total": 60,
+              "rate": 0.7,
+              "ci95_low": 0.5749129205308552,
+              "ci95_high": 0.8010183386123089
+            },
+            "continue": {
+              "successes": 17,
+              "total": 20,
+              "rate": 0.85,
+              "ci95_low": 0.6395811352592431,
+              "ci95_high": 0.9476312541037835
+            },
+            "pause": {
+              "successes": 10,
+              "total": 20,
+              "rate": 0.5,
+              "ci95_low": 0.2992980081982123,
+              "ci95_high": 0.7007019918017877
+            },
+            "sort": {
+              "successes": 18,
+              "total": 30,
+              "rate": 0.6,
+              "ci95_low": 0.42320360253322475,
+              "ci95_high": 0.7540937188319815
+            },
+            "stop": {
+              "successes": 20,
+              "total": 20,
+              "rate": 1.0,
+              "ci95_low": 0.8388748419471806,
+              "ci95_high": 1.0
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            },
+            "glue_stick": {
+              "successes": 7,
+              "total": 10,
+              "rate": 0.7,
+              "ci95_low": 0.39677814746114537,
+              "ci95_high": 0.8922087325936989
+            },
+            "screwdriver": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            },
+            "small_block": {
+              "successes": 7,
+              "total": 10,
+              "rate": 0.7,
+              "ci95_low": 0.39677814746114537,
+              "ci95_high": 0.8922087325936989
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 14,
+            "rejected:unsupported": 6
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 7,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 2
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 14,
+            "rejected:unsupported": 6
+          },
+          "collect:small_block": {
+            "collect:small_block": 7,
+            "rejected:unknown_object": 1,
+            "rejected:unsupported": 2
+          },
+          "continue": {
+            "continue": 17,
+            "rejected:unsupported": 3
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 5,
+            "rejected:question": 21,
+            "stop": 4
+          },
+          "negative:unknown_object": {
+            "rejected:unknown_object": 17,
+            "rejected:unsupported": 3
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "collect:screwdriver": 1,
+            "pause": 10,
+            "rejected:question": 1,
+            "rejected:unsupported": 8
+          },
+          "sort": {
+            "rejected:unsupported": 12,
+            "sort": 18
+          },
+          "stop": {
+            "stop": 20
+          }
+        }
+      },
+      {
+        "model": "small.en",
+        "params_m": 244,
+        "clips_total": 250,
+        "commands": {
+          "successes": 125,
+          "total": 150,
+          "rate": 0.8333333333333334,
+          "ci95_low": 0.7655341358309921,
+          "ci95_high": 0.884485701256957
+        },
+        "false_actions": {
+          "successes": 8,
+          "total": 100,
+          "rate": 0.08,
+          "ci95_low": 0.041093461484380624,
+          "ci95_high": 0.14998107700948735
+        },
+        "wer": {
+          "all": {
+            "wer": 0.21338912133891214,
+            "edits": 153,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.33636363636363636,
+            "edits": 111,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.10852713178294573,
+            "edits": 42,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 1392.8093955,
+            "p95_ms": 1489.9233892500001,
+            "p99_ms": 2654.7385171699852,
+            "max_ms": 14597.854875,
+            "min_ms": 1308.302959,
+            "mean_ms": 1471.9533277840005,
+            "std_ms": 857.5698787073723,
+            "hz_from_mean": 0.6793693666262381
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 1389.1067915,
+            "p95_ms": 1817.393729,
+            "p99_ms": 6376.85206275,
+            "max_ms": 14597.854875,
+            "min_ms": 1323.557916,
+            "mean_ms": 1633.6705602500006,
+            "std_ms": 1548.286685582469,
+            "hz_from_mean": 0.6121185166285729
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 1395.230188,
+            "p95_ms": 1485.9800818,
+            "p99_ms": 1567.0569605900005,
+            "max_ms": 1690.650125,
+            "min_ms": 1308.302959,
+            "mean_ms": 1401.3182147528737,
+            "std_ms": 52.45393325470261,
+            "hz_from_mean": 0.7136137884116155
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 1742.9800818
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 29,
+              "total": 46,
+              "rate": 0.6304347826086957,
+              "ci95_low": 0.48600096423389705,
+              "ci95_high": 0.7547624540916037
+            },
+            "phone_1": {
+              "successes": 69,
+              "total": 74,
+              "rate": 0.9324324324324325,
+              "ci95_low": 0.8513880607414608,
+              "ci95_high": 0.9707959138346378
+            },
+            "phone_2": {
+              "successes": 27,
+              "total": 30,
+              "rate": 0.9,
+              "ci95_low": 0.7437891742081593,
+              "ci95_high": 0.9654001112526658
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 66,
+              "total": 76,
+              "rate": 0.868421052631579,
+              "ci95_low": 0.7744588056311937,
+              "ci95_high": 0.9269311843208105
+            },
+            "1.0": {
+              "successes": 59,
+              "total": 74,
+              "rate": 0.7972972972972973,
+              "ci95_low": 0.6921222305619936,
+              "ci95_high": 0.8731292519590741
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 45,
+              "total": 60,
+              "rate": 0.75,
+              "ci95_low": 0.6276792992295218,
+              "ci95_high": 0.8422347746994333
+            },
+            "continue": {
+              "successes": 17,
+              "total": 20,
+              "rate": 0.85,
+              "ci95_low": 0.6395811352592431,
+              "ci95_high": 0.9476312541037835
+            },
+            "pause": {
+              "successes": 18,
+              "total": 20,
+              "rate": 0.9,
+              "ci95_low": 0.6989663547715128,
+              "ci95_high": 0.9721335187862319
+            },
+            "sort": {
+              "successes": 25,
+              "total": 30,
+              "rate": 0.8333333333333334,
+              "ci95_low": 0.6643564949358398,
+              "ci95_high": 0.9266345762815145
+            },
+            "stop": {
+              "successes": 20,
+              "total": 20,
+              "rate": 1.0,
+              "ci95_low": 0.8388748419471806,
+              "ci95_high": 1.0
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            },
+            "glue_stick": {
+              "successes": 8,
+              "total": 10,
+              "rate": 0.8,
+              "ci95_low": 0.49016247153664183,
+              "ci95_high": 0.9433178485456247
+            },
+            "screwdriver": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            },
+            "small_block": {
+              "successes": 9,
+              "total": 10,
+              "rate": 0.9,
+              "ci95_low": 0.5958499732047615,
+              "ci95_high": 0.9821237869049271
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 14,
+            "continue": 3,
+            "rejected:unsupported": 3
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 8,
+            "rejected:unsupported": 2
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 14,
+            "rejected:unsupported": 6
+          },
+          "collect:small_block": {
+            "collect:small_block": 9,
+            "rejected:unsupported": 1
+          },
+          "continue": {
+            "continue": 17,
+            "rejected:unsupported": 3
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "pause": 4,
+            "rejected:question": 19,
+            "rejected:unsupported": 3,
+            "stop": 4
+          },
+          "negative:unknown_object": {
+            "rejected:unknown_object": 19,
+            "rejected:unsupported": 1
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "pause": 18,
+            "rejected:unsupported": 2
+          },
+          "sort": {
+            "rejected:unsupported": 5,
+            "sort": 25
+          },
+          "stop": {
+            "stop": 20
+          }
+        }
+      },
+      {
+        "model": "distil-small.en",
+        "params_m": null,
+        "clips_total": 250,
+        "commands": {
+          "successes": 78,
+          "total": 150,
+          "rate": 0.52,
+          "ci95_low": 0.4405523690431856,
+          "ci95_high": 0.5984488211820913
+        },
+        "false_actions": {
+          "successes": 4,
+          "total": 100,
+          "rate": 0.04,
+          "ci95_low": 0.01566330399154762,
+          "ci95_high": 0.0983707143588792
+        },
+        "wer": {
+          "all": {
+            "wer": 0.34449093444909346,
+            "edits": 247,
+            "ref_words": 717
+          },
+          "commands": {
+            "wer": 0.4484848484848485,
+            "edits": 148,
+            "ref_words": 330
+          },
+          "negatives": {
+            "wer": 0.2558139534883721,
+            "edits": 99,
+            "ref_words": 387
+          }
+        },
+        "latency_ms": {
+          "all": {
+            "n": 250,
+            "p50_ms": 1219.7561875000001,
+            "p95_ms": 1278.95306645,
+            "p99_ms": 1344.0079405799997,
+            "max_ms": 2395.2075,
+            "min_ms": 1177.238875,
+            "mean_ms": 1229.8962306679991,
+            "std_ms": 80.66817501446901,
+            "hz_from_mean": 0.813076725551769
+          },
+          "laptop": {
+            "n": 76,
+            "p50_ms": 1213.077146,
+            "p95_ms": 1270.671292,
+            "p99_ms": 1376.41560425,
+            "max_ms": 1446.602417,
+            "min_ms": 1186.774583,
+            "mean_ms": 1222.0393240131577,
+            "std_ms": 38.61867562947219,
+            "hz_from_mean": 0.8183042724975624
+          },
+          "phone": {
+            "n": 174,
+            "p50_ms": 1221.7807914999999,
+            "p95_ms": 1280.5747432,
+            "p99_ms": 1326.6901132500002,
+            "max_ms": 2395.2075,
+            "min_ms": 1177.238875,
+            "mean_ms": 1233.3279829999992,
+            "std_ms": 93.16947585855907,
+            "hz_from_mean": 0.8108143282110227
+          },
+          "phone_overhead_ms": 257.0,
+          "phone_with_tunnel_p95_ms": 1537.5747432
+        },
+        "breakdowns": {
+          "device": {
+            "laptop": {
+              "successes": 17,
+              "total": 46,
+              "rate": 0.3695652173913043,
+              "ci95_low": 0.24523754590839622,
+              "ci95_high": 0.513999035766103
+            },
+            "phone_1": {
+              "successes": 42,
+              "total": 74,
+              "rate": 0.5675675675675675,
+              "ci95_low": 0.4541274325981889,
+              "ci95_high": 0.6743388134293266
+            },
+            "phone_2": {
+              "successes": 19,
+              "total": 30,
+              "rate": 0.6333333333333333,
+              "ci95_low": 0.4551356365479487,
+              "ci95_high": 0.7812607919389929
+            }
+          },
+          "distance_m": {
+            "0.5": {
+              "successes": 39,
+              "total": 76,
+              "rate": 0.5131578947368421,
+              "ci95_low": 0.4028869302897975,
+              "ci95_high": 0.6221627122084885
+            },
+            "1.0": {
+              "successes": 39,
+              "total": 74,
+              "rate": 0.527027027027027,
+              "ci95_low": 0.4147735676194863,
+              "ci95_high": 0.6366129307915197
+            }
+          },
+          "action": {
+            "collect": {
+              "successes": 33,
+              "total": 60,
+              "rate": 0.55,
+              "ci95_low": 0.4249193588533434,
+              "ci95_high": 0.6690634559324476
+            },
+            "continue": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            },
+            "pause": {
+              "successes": 3,
+              "total": 20,
+              "rate": 0.15,
+              "ci95_low": 0.052368745896216595,
+              "ci95_high": 0.36041886474075696
+            },
+            "sort": {
+              "successes": 14,
+              "total": 30,
+              "rate": 0.4666666666666667,
+              "ci95_low": 0.30232388907699753,
+              "ci95_high": 0.638577003801267
+            },
+            "stop": {
+              "successes": 14,
+              "total": 20,
+              "rate": 0.7,
+              "ci95_low": 0.4810271816464765,
+              "ci95_high": 0.8545227551323956
+            }
+          },
+          "object_class": {
+            "eraser": {
+              "successes": 12,
+              "total": 20,
+              "rate": 0.6,
+              "ci95_low": 0.3865815007622531,
+              "ci95_high": 0.781193467627183
+            },
+            "glue_stick": {
+              "successes": 4,
+              "total": 10,
+              "rate": 0.4,
+              "ci95_low": 0.16818032970623614,
+              "ci95_high": 0.6873262302663417
+            },
+            "screwdriver": {
+              "successes": 11,
+              "total": 20,
+              "rate": 0.55,
+              "ci95_low": 0.34208534245034233,
+              "ci95_high": 0.7418021417443759
+            },
+            "small_block": {
+              "successes": 6,
+              "total": 10,
+              "rate": 0.6,
+              "ci95_low": 0.31267376973365824,
+              "ci95_high": 0.8318196702937638
+            }
+          }
+        },
+        "confusion": {
+          "collect:eraser": {
+            "collect:eraser": 12,
+            "rejected:question": 2,
+            "rejected:unsupported": 6
+          },
+          "collect:glue_stick": {
+            "collect:glue_stick": 4,
+            "rejected:unknown_object": 2,
+            "rejected:unsupported": 4
+          },
+          "collect:screwdriver": {
+            "collect:screwdriver": 11,
+            "rejected:unsupported": 9
+          },
+          "collect:small_block": {
+            "collect:small_block": 6,
+            "rejected:unsupported": 4
+          },
+          "continue": {
+            "continue": 14,
+            "rejected:unsupported": 6
+          },
+          "negative:negation": {
+            "rejected:unsupported": 30
+          },
+          "negative:question": {
+            "rejected:question": 22,
+            "rejected:unsupported": 4,
+            "stop": 4
+          },
+          "negative:unknown_object": {
+            "rejected:unknown_object": 14,
+            "rejected:unsupported": 6
+          },
+          "negative:unrelated": {
+            "rejected:question": 7,
+            "rejected:unsupported": 13
+          },
+          "pause": {
+            "pause": 3,
+            "rejected:unsupported": 17
+          },
+          "sort": {
+            "rejected:unsupported": 16,
+            "sort": 14
+          },
+          "stop": {
+            "rejected:unsupported": 6,
+            "stop": 14
+          }
+        }
+      }
+    ]
+  },
+  "numbat_bench_3s_100runs": {
+    "small.en": {
+      "preprocess": {
+        "n": 100,
+        "p50_ms": 0.1048125,
+        "p95_ms": 0.3227729,
+        "p99_ms": 0.4529954200000001,
+        "max_ms": 0.464917,
+        "min_ms": 0.074375,
+        "mean_ms": 0.15828082000000002,
+        "std_ms": 0.0924736420675643,
+        "hz_from_mean": 6317.8848833358325
+      },
+      "infer": {
+        "n": 100,
+        "p50_ms": 1266.2121665,
+        "p95_ms": 1399.04701905,
+        "p99_ms": 1463.9156785800003,
+        "max_ms": 1535.353542,
+        "min_ms": 1208.768,
+        "mean_ms": 1271.2466237599997,
+        "std_ms": 54.48077519068044,
+        "hz_from_mean": 0.7866294244638964
+      },
+      "postprocess": {
+        "n": 100,
+        "p50_ms": 0.0029375,
+        "p95_ms": 0.00354105,
+        "p99_ms": 0.004543660000000001,
+        "max_ms": 0.004708,
+        "min_ms": 0.002208,
+        "mean_ms": 0.0029936999999999976,
+        "std_ms": 0.00036185128649122365,
+        "hz_from_mean": 334034.80642682995
+      },
+      "total": {
+        "n": 100,
+        "p50_ms": 1266.4279585,
+        "p95_ms": 1399.2753684499999,
+        "p99_ms": 1464.1323020000004,
+        "max_ms": 1535.809292,
+        "min_ms": 1208.974542,
+        "mean_ms": 1271.4078982799997,
+        "std_ms": 54.49812310001288,
+        "hz_from_mean": 0.7865296427313619
+      }
+    },
+    "distil-small.en": {
+      "preprocess": {
+        "n": 100,
+        "p50_ms": 0.09272949999999999,
+        "p95_ms": 0.33482354999999997,
+        "p99_ms": 0.5010950800000006,
+        "max_ms": 0.613666,
+        "min_ms": 0.072875,
+        "mean_ms": 0.14225421000000002,
+        "std_ms": 0.10099541554124819,
+        "hz_from_mean": 7029.668928603237
+      },
+      "infer": {
+        "n": 100,
+        "p50_ms": 1128.2293125,
+        "p95_ms": 1415.8723639499997,
+        "p99_ms": 1587.51843426,
+        "max_ms": 1623.007584,
+        "min_ms": 1094.956667,
+        "mean_ms": 1174.9912446099997,
+        "std_ms": 107.37246965849714,
+        "hz_from_mean": 0.8510701714478882
+      },
+      "postprocess": {
+        "n": 100,
+        "p50_ms": 0.002958,
+        "p95_ms": 0.004106899999999998,
+        "p99_ms": 0.005355920000000011,
+        "max_ms": 0.007625,
+        "min_ms": 0.00225,
+        "mean_ms": 0.003102039999999997,
+        "std_ms": 0.00069542300069741,
+        "hz_from_mean": 322368.50588644925
+      },
+      "total": {
+        "n": 100,
+        "p50_ms": 1128.315438,
+        "p95_ms": 1415.96445625,
+        "p99_ms": 1587.6542083300003,
+        "max_ms": 1623.129208,
+        "min_ms": 1095.039,
+        "mean_ms": 1175.1366008600003,
+        "std_ms": 107.40073972810023,
+        "hz_from_mean": 0.8509648999683695
+      }
+    }
+  }
+}
