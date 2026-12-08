@@ -223,3 +223,28 @@ def test_ptt_server_rejects_bad_settings():
         create_server("127.0.0.1", 0, access_code="")
     with pytest.raises(ValueError):
         create_server("127.0.0.1", 0, max_upload_bytes=0)
+
+
+def test_make_faster_whisper_transcriber_enables_vad_filter(monkeypatch):
+    from types import SimpleNamespace
+    from numbat_laptop import ptt_server
+
+    calls = []
+
+    class _FakeModel:
+        def __init__(self, model_name, device, compute_type):
+            self.args = (model_name, device, compute_type)
+
+        def transcribe(self, audio, **kwargs):
+            calls.append(kwargs)
+            return [SimpleNamespace(text=" pause ")], None
+
+    fake_fw = SimpleNamespace(WhisperModel=_FakeModel)
+    monkeypatch.setattr(ptt_server.importlib, "import_module", lambda name: fake_fw)
+
+    fn = ptt_server.make_faster_whisper_transcriber("base.en", "int8")
+    out = fn([0.0, 0.1])
+    assert out == "pause"
+    assert calls[0]["vad_filter"] is True
+    assert calls[0]["condition_on_previous_text"] is False
+
