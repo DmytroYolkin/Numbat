@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import torch
@@ -13,6 +14,7 @@ from optimize.knob_sweep import (  # noqa: E402
     FlowMatchingVLAProxy,
     KnobBenchPlugin,
     async_effective_metrics,
+    run_sweep,
 )
 
 
@@ -50,3 +52,16 @@ def test_knob_bench_plugin_and_default_sweep():
     post = plugin.postprocess(y)
     assert post["shape"] == [1, 25, 7]
     assert post["finite"] is True
+
+
+def test_sweep_reports_peak_rss_and_reuses_async_measurement(tmp_path):
+    baseline = DEFAULT_SWEEP[0]
+    async_variant = replace(baseline, name="async", async_threshold=0.5)
+    shorter_chunk = replace(baseline, name="shorter", chunk_len=25)
+    result = run_sweep((baseline, async_variant, shorter_chunk), tmp_path, runs=2, warmup=1)
+    sync, prefetch, shorter = result["results"]
+
+    if sys.platform in ("linux", "darwin"):
+        assert all(row["peak_rss_mib"] > 0 for row in (sync, prefetch, shorter))
+    for metric in ("peak_rss_mib", "p50_ms", "p95_ms", "p99_ms"):
+        assert prefetch[metric] == sync[metric]

@@ -6,7 +6,10 @@ import argparse
 import json
 import math
 import platform
+import sys
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
+from multiprocessing import get_context
 from pathlib import Path
 from typing import Any
 
@@ -133,11 +136,16 @@ def async_effective_metrics(
 
 def _peak_rss_mib() -> float | None:
     try:
-        import psutil  # noqa: PLC0415
-
-        return round(psutil.Process().memory_info().peak_wset / (1024 * 1024), 2)
-    except Exception:
-        return None
+        import resource
+    except ImportError:
+        try:
+            import psutil
+        except ImportError:
+            return None
+        peak_bytes = getattr(psutil.Process().memory_info(), "peak_wset", None)
+        return None if peak_bytes is None else round(peak_bytes / 2**20, 2)
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(peak / (2**20 if sys.platform == "darwin" else 2**10), 2)
 
 
 class KnobBenchPlugin(ModelPlugin):
@@ -212,6 +220,26 @@ def _plot_sweep(rows: list[dict[str, Any]], out_png: Path) -> None:
     plt.close(fig)
 
 
+def _measure_proxy(cfg: KnobConfig, runs: int, warmup: int) -> dict[str, Any]:
+    plugin = KnobBenchPlugin(
+        model_name=cfg.name,
+        tokens_per_cam=cfg.tokens_per_cam,
+        num_cameras=cfg.num_cameras,
+        flow_steps=cfg.flow_steps,
+        chunk_len=cfg.chunk_len,
+    )
+    result = run_benchmark(plugin, runs=runs, warmup=warmup, allow_short=(runs < 100))
+    total = result.summary["total"]
+    return {
+        "p50_ms": round(total["p50_ms"], 3),
+        "p95_ms": round(total["p95_ms"], 3),
+        "p99_ms": round(total["p99_ms"], 3),
+        "max_ms": round(total["max_ms"], 3),
+        "achieved_hz": round(result.achieved_hz, 2),
+        "peak_rss_mib": _peak_rss_mib(),
+    }
+
+
 def run_sweep(
     configs: tuple[KnobConfig, ...] = DEFAULT_SWEEP,
     out_dir: Path = Path("reports/assets/80"),
@@ -224,27 +252,14 @@ def run_sweep(
     out_dir.mkdir(parents=True, exist_ok=True)
     cached_bench: dict[tuple[int, int, int, int], dict[str, Any]] = {}
     rows: list[dict[str, Any]] = []
+    spawn = get_context("spawn")
 
     for cfg in configs:
         key = cfg.model_key()
         if key not in cached_bench:
-            plugin = KnobBenchPlugin(
-                model_name=cfg.name,
-                tokens_per_cam=cfg.tokens_per_cam,
-                num_cameras=cfg.num_cameras,
-                flow_steps=cfg.flow_steps,
-                chunk_len=cfg.chunk_len,
-            )
-            res = run_benchmark(plugin, runs=runs, warmup=warmup, allow_short=(runs < 100))
-            tot = res.summary["total"]
-            cached_bench[key] = {
-                "p50_ms": round(tot["p50_ms"], 3),
-                "p95_ms": round(tot["p95_ms"], 3),
-                "p99_ms": round(tot["p99_ms"], 3),
-                "max_ms": round(tot["max_ms"], 3),
-                "achieved_hz": round(res.achieved_hz, 2),
-                "peak_rss_mib": _peak_rss_mib(),
-            }
+            # A process high-water mark cannot be reset between settings.
+            with ProcessPoolExecutor(max_workers=1, mp_context=spawn) as worker:
+                cached_bench[key] = worker.submit(_measure_proxy, cfg, runs, warmup).result()
 
         b = cached_bench[key]
         async_stats = async_effective_metrics(b["p95_ms"], cfg.chunk_len, cfg.async_threshold, cfg.control_hz)
