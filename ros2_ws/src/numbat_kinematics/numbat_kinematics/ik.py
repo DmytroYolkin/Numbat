@@ -77,16 +77,26 @@ class IKLimits:
     min_flange_height_m: float = DEFAULT_MIN_FLANGE_HEIGHT_M   # flange above the floor (arm frame)
     shoulder_margin_m: float = DEFAULT_SHOULDER_MARGIN_M       # J5 origin away from the J1 axis plane
     elbow_margin_rad: float = math.radians(DEFAULT_ELBOW_MARGIN_DEG)  # elbow not straight / folded
+    # arm.workspace_box_m (VLA-06, base_footprint): ((x, y, z) min, (x, y, z) max); None while TBD.
+    # The arm driver rejects a TCP outside it, so the IK refuses such targets first, with the reason.
+    workspace_box_m: tuple | None = None
 
     @classmethod
     def from_robot_config(cls, robot: dict) -> "IKLimits":
         arm = robot["arm"]
         limits = arm["joint_limits_deg"]
         ik = (arm.get("kinematics") or {}).get("ik") or {}
+        box = arm.get("workspace_box_m") or {}
+        try:
+            lo = tuple(float(box["min"][a]) for a in "xyz")
+            hi = tuple(float(box["max"][a]) for a in "xyz")
+            workspace = (lo, hi)
+        except (KeyError, TypeError, ValueError):   # TBD or missing: the driver refuses hardware anyway
+            workspace = None
         return cls(tuple(math.radians(j["min"]) for j in limits), tuple(math.radians(j["max"]) for j in limits),
                    float(ik.get("min_flange_height_m", DEFAULT_MIN_FLANGE_HEIGHT_M)),
                    float(ik.get("shoulder_margin_m", DEFAULT_SHOULDER_MARGIN_M)),
-                   math.radians(float(ik.get("elbow_margin_deg", DEFAULT_ELBOW_MARGIN_DEG))))
+                   math.radians(float(ik.get("elbow_margin_deg", DEFAULT_ELBOW_MARGIN_DEG))), workspace)
 
 
 @dataclass(frozen=True)
@@ -160,6 +170,12 @@ class TopDownIK:
         for name, v in (("x_m", x_m), ("y_m", y_m), ("z_m", z_m), ("yaw_rad", yaw_rad)):
             if isinstance(v, bool) or not math.isfinite(float(v)):
                 raise ValueError(f"{name} must be a finite number, got {v!r}")
+        box = self.limits.workspace_box_m
+        if box is not None:
+            p = self.kin.mount.matrix() @ np.array([x_m, y_m, z_m + self._floor_z_ab, 1.0])   # → base_footprint
+            if not all(lo - 1e-9 <= v <= hi + 1e-9 for v, lo, hi in zip(p[:3], box[0], box[1])):
+                return [], [f"TCP ({p[0]:.3f}, {p[1]:.3f}, {p[2]:.3f}) m in base_footprint is outside "
+                            f"arm.workspace_box_m {box[0]}..{box[1]} (VLA-06)"]
         bearing = math.atan2(y_m, x_m)
         gripper_yaw = wrap_half_pi(yaw_rad - bearing)
         yaw_abs = wrap_pi(bearing + gripper_yaw)

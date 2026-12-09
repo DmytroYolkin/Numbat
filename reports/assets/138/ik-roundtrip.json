@@ -13,47 +13,47 @@
     "unreachable": 0,
     "max_position_error_mm": 3.713442931002523e-13,
     "max_yaw_error_deg": 5.088887490341627e-14,
-    "max_tilt_deg": 1.043402145302433e-13,
+    "max_tilt_deg": 1.0443512151039982e-13,
     "solve_time_ms": {
-      "p50": 0.486200035084039,
-      "p99": 0.9153999853879213
+      "p50": 0.4630000000815926,
+      "p99": 0.9681000000227868
     },
     "branches": {
-      "front/elbow-up/wrist+": 913,
-      "front/elbow-down/wrist+": 38,
-      "back/elbow-up/wrist+": 49
+      "front/elbow-up/wrist+": 910,
+      "front/elbow-down/wrist+": 44,
+      "back/elbow-up/wrist+": 46
     },
     "failure_reasons": {}
   },
   "uniform": {
     "targets": 1000,
-    "solved": 573,
-    "unreachable": 427,
-    "max_position_error_mm": 3.6363048241908455e-13,
-    "max_yaw_error_deg": 1.0177774980683254e-13,
-    "max_tilt_deg": 1.2104411832845607e-13,
+    "solved": 333,
+    "unreachable": 667,
+    "max_position_error_mm": 3.9882420757473956e-13,
+    "max_yaw_error_deg": 5.088887490341627e-14,
+    "max_tilt_deg": 1.033483643377757e-13,
     "solve_time_ms": {
-      "p50": 0.35310001112520695,
-      "p99": 1.2304999982006848
+      "p50": 0.020999999946980097,
+      "p99": 0.6653000000369502
     },
     "branches": {
-      "front/elbow-up/wrist+": 509,
-      "front/elbow-down/wrist+": 20,
-      "back/elbow-up/wrist+": 36,
-      "back/elbow-down/wrist+": 8
+      "front/elbow-up/wrist+": 295,
+      "front/elbow-down/wrist+": 16,
+      "back/elbow-up/wrist+": 22
     },
     "failure_reasons": {
-      "inside J4 offset": 176,
-      "out of reach": 206,
-      "joint limit": 37,
-      "shoulder singularity": 2,
-      "flange": 6
+      "inside J4 offset": 184,
+      "workspace_box": 428,
+      "flange": 3,
+      "out of reach": 43,
+      "joint limit": 4,
+      "shoulder singularity": 5
     }
   },
   "map": {
     "z_m": 0.02,
-    "area_all_yaws_m2": 0.19107500000000036,
-    "area_any_yaw_m2": 0.19107500000000036,
+    "area_all_yaws_m2": 0.12187500000000022,
+    "area_any_yaw_m2": 0.12187500000000022,
     "r_all_yaws_m": [
       0.0667083203206314,
       0.26405491853021845

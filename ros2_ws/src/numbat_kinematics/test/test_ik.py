@@ -24,6 +24,14 @@ def ik():
     return TopDownIK.from_robot_config(_robot())
 
 
+@pytest.fixture(scope="module")
+def ik_nobox():
+    """Without arm.workspace_box_m: the IK's own limits alone."""
+    robot = _robot()
+    robot["arm"]["workspace_box_m"] = {"min": {a: "TBD" for a in "xyz"}, "max": {a: "TBD" for a in "xyz"}}
+    return TopDownIK.from_robot_config(robot)
+
+
 def test_round_trip_1000_joint_sampled_targets(ik):
     """Acceptance: FK(IK(p)) on >= 1,000 random reachable targets."""
     targets = ik_check._top_down_joint_targets(ik, 1000, random.Random(138))
@@ -58,10 +66,21 @@ def test_uniform_targets_solve_exactly_or_fail_with_reason(ik):
     ((0.18, 0.0, -0.02), "flange"),               # below the floor
     ((0.18, 0.0, 0.0), "flange"),                 # TCP on the floor: flange 117.6 mm < 120 mm
 ])
-def test_unreachable_targets_raise_never_clip(ik, target, reason):
+def test_unreachable_targets_raise_never_clip(ik_nobox, target, reason):
     with pytest.raises(Unreachable) as e:
-        ik.solve(*target, 0.0)
+        ik_nobox.solve(*target, 0.0)
     assert reason in str(e.value)
+
+
+def test_workspace_box_is_enforced(ik, ik_nobox):
+    """VLA-06: a target the arm could reach but outside arm.workspace_box_m (#21) is refused with that reason."""
+    box = ik.limits.workspace_box_m
+    assert box == ((-0.05, -0.25, -0.01), (0.28, 0.25, 0.5))
+    ik_nobox.solve(0.285, 0.0, 0.12, 0.0)                     # kinematically fine (reach 288 mm at 0.12 m)
+    for target in ((0.285, 0.0, 0.12), (-0.12, 0.10, 0.05), (0.18, 0.0, -0.02)):
+        with pytest.raises(Unreachable, match="workspace_box_m"):
+            ik.solve(*target, 0.0)
+    ik.solve(0.27, 0.0, 0.05, 0.0)                            # inside the box
 
 
 def test_no_clipping_just_outside_reach(ik):

@@ -85,7 +85,8 @@ def _first_reason(e: Unreachable) -> str:
     """Group failures by the kind of reason of the closest branch (front/wrist+ when present)."""
     reasons = e.reasons or (str(e),)
     best = next((r for r in reasons if r.startswith("front") and "wrist+" in r), reasons[0])
-    for key in ("out of reach", "inside the", "flange", "shoulder singularity", "elbow singularity", "outside ["):
+    for key in ("workspace_box", "out of reach", "inside the", "flange", "shoulder singularity", "elbow singularity",
+                "outside ["):
         if key in best:
             return {"outside [": "joint limit", "inside the": "inside J4 offset"}.get(key, key)
     return "other"
@@ -153,7 +154,7 @@ def main(argv=None) -> int:
         ax.set_xlabel("x (m, arm frame, forward)")
         ax.set_ylabel("y (m, arm frame, left)")
         ax.set_title(f"Top-down grasp IK: share of yaws solvable at z = {args.map_z * 1000:.0f} mm\n"
-                     "(joint limits + margins only; no collision check, see #139)", fontsize=9)
+                     "(joint limits, margins and arm.workspace_box_m; no collision check, see #139)", fontsize=9)
         fig.colorbar(im, ax=ax, label="share of 12 gripper yaws")
         fig.tight_layout()
         args.map.parent.mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,7 @@
 ## Report
 
 **Goal / acceptance:** joint targets for a top-down grasp at (r, θ, z, gripper yaw) in the arm frame, for the scripted expert (DEC-018, `docs/vla-scripted-collection.md` §3, §5; VLA-06). Acceptance: (1) FK(IK(p)) round trip on ≥ 1,000 random reachable targets, with the maximum position error (mm) and yaw error (°) reported; (2) an unreachable target returns a clear failure, never a clipped pose; (3) unit tests in CI.
-**Result:** pass. On 1,000 joint-sampled reachable targets all 1,000 were solved, with a maximum position error of 3.7 × 10⁻¹³ mm, a maximum yaw error of 5.1 × 10⁻¹⁴ ° and a maximum tool tilt of 1.0 × 10⁻¹³ °. Of 1,000 uniform workspace targets, 573 were solved, with the same error bounds. The other 427 raised `Unreachable` with one reason per branch, and none was clipped. Nineteen tests in `numbat_kinematics/test/test_ik.py` run in the colcon CI job.
+**Result:** pass. On 1,000 joint-sampled reachable targets all 1,000 were solved, with a maximum position error of 3.7 × 10⁻¹³ mm, a maximum yaw error of 5.1 × 10⁻¹⁴ ° and a maximum tool tilt of 1.0 × 10⁻¹³ °. Of 1,000 uniform workspace targets, 333 were solved, with the same error bounds. The other 667 raised `Unreachable` with their reasons (428 of them only because the TCP is outside the measured `arm.workspace_box_m` of #21), and none was clipped. Twenty tests in `numbat_kinematics/test/test_ik.py` run in the colcon CI job.
 
 ### What we did
 - Added `ros2_ws/src/numbat_kinematics/numbat_kinematics/ik.py` (`TopDownIK`, `IKLimits`, `IKSolution`, `Unreachable`). It is the same package as the #134 FK, in pure Python plus NumPy (SYS-03).
@@ -26,7 +26,8 @@
     - joints outside `arm.joint_limits_deg`;
     - flange below `min_flange_height_m`;
     - J5 origin closer than `shoulder_margin_m` to the J1 plane (shoulder singularity);
-    - elbow within `elbow_margin_deg` of straight or fully folded (elbow singularity).
+    - elbow within `elbow_margin_deg` of straight or fully folded (elbow singularity);
+    - TCP outside `arm.workspace_box_m` in `base_footprint` (VLA-06), checked first, because the arm driver rejects such a target anyway. This was added after rebasing on `main`, where #21 (PR #179) measured the box. While the box is TBD there is no check.
   - `seed_rad` picks the branch closest to the current joints. Without a seed the preference is forward, then elbow up, then the smallest joint angles.
 - Added `numbat_kinematics/ik_check.py`, with the `numbat_ik_check` console script. It runs the round trip on two target sets and draws the reach map.
 - Config:
@@ -41,14 +42,15 @@
 | # | Setup / change | Result (numbers, units) | Observation |
 |---|---|---|---|
 | 1 | First version on 6 hand-picked targets | 3 solved, with errors ≤ 1.3 × 10⁻¹³ mm. Failures were correct: r 0.35 m was out of reach, r 0.05 m was inside the 63.4 mm J4 offset, and TCP at z 0 put the flange at 117.6 mm, below the 120 mm minimum | Both elbow answers got the same label, because the label came from the elbow height compared with the shoulder. Fixed: the two answers are now sorted by elbow height. |
-| 2 | Round trip, `joint` set: 1,000 random joint angles inside the limits, turned top-down (J4 from J2 + J3, J5 = 0), seed 138 | 1,000 of 1,000 solved. Max position error 3.7 × 10⁻¹³ mm, max yaw error 5.1 × 10⁻¹⁴ °, max tilt 1.0 × 10⁻¹³ °. Solve time p50 0.49 ms, p99 0.92 ms | Branches: front/elbow-up 913, front/elbow-down 38, back/elbow-up 49. |
+| 2 | Round trip, `joint` set: 1,000 random joint angles inside the limits, turned top-down (J4 from J2 + J3, J5 = 0), seed 138 | 1,000 of 1,000 solved. Max position error 3.7 × 10⁻¹³ mm, max yaw error 5.1 × 10⁻¹⁴ °, max tilt 1.0 × 10⁻¹³ °. Solve time p50 0.49 ms, p99 0.92 ms. With the workspace box (trial 10): p50 0.46 ms, p99 1.04 ms | Branches: front/elbow-up 913, front/elbow-down 38, back/elbow-up 49 (with the box: 910 / 44 / 46). |
 | 3 | Round trip, `uniform` set: r 0–0.35 m, θ ±180°, z 0–0.25 m, any yaw | 573 solved with the same error bounds. 427 unreachable: 206 out of reach, 176 inside the J4 offset, 37 joint limit, 6 flange too low, 2 shoulder singularity | Every failure came with reasons, and no target was clipped (tests `test_unreachable_targets_raise_never_clip` and `test_no_clipping_just_outside_reach`). |
 | 4 | Tool tilt measured with `acos` | 1.2 × 10⁻⁶ ° | That value is a rounding artefact of `acos` near 1. Switched to `atan2`, which gives 1.0 × 10⁻¹³ °. |
-| 5 | Reach map at z = 20 mm, 12 gripper yaws, 5 mm grid | Valid for every yaw over 0.191 m². r from 67 to 264 mm, with a 30° gap behind the arm on the left caused by the J1 ±165° limit | Yaw never limits reach, because J6 stays inside ±179° everywhere ([map](assets/138/reach-map-z20mm.png)). |
+| 5 | Reach map at z = 20 mm, 12 gripper yaws, 5 mm grid, before the workspace box | Valid for every yaw over 0.191 m². r from 67 to 264 mm, with a 30° gap behind the arm on the left caused by the J1 ±165° limit | Yaw never limits reach, because J6 stays inside ±179° everywhere. Superseded by trial 10. |
 | 6 | Radial range straight ahead (θ = 0, yaw 0) vs grasp height | z 3 mm: r 67–254 mm. z 20 mm: 67–264. z 50 mm: 67–277. z 80 mm: 67–284 | The lower bound is the shoulder margin; the upper bound is the link reach. Collisions with the body or the camera holder aren't checked here (#139). |
 | 7 | URDF limit J3 ±140° instead of the configured ±165° | Same area at z = 20 mm: 0.192 m² on a 10 mm grid | When one elbow answer is outside J3 ±140°, the other is chosen. |
 | 8 | J6 over the zone, at r 0.10–0.25 m, θ ±150° and yaw −85…+85° (forward branch) | J6 between −165° and +39°. At a fixed (r, θ), J6 follows the gripper yaw 1:1 with no jump | Matches J6 = asin(d4/R) − 90° − gripper_yaw. |
 | 9 | Test sweep starting exactly at gripper yaw −90° | Failed once: the first sample normalised to +89.999…° | This is the expected boundary of a symmetric gripper (−90° and +90° are the same grasp). The test now samples off the boundary, at −85…+85°. |
+| 10 | Rebased on `main` (2026-12-09), where #21 set `workspace_box_m` to x −0.05…0.28, y ±0.25, z −0.01…0.50 m. The IK now refuses a TCP outside it | `joint` set: still 1,000 of 1,000 with the same errors. `uniform` set: 333 solved, 667 unreachable (428 workspace box, 184 inside the J4 offset, 43 out of reach, 5 shoulder singularity, 4 joint limit, 3 flange). Reach map at z = 20 mm: 0.122 m², the half-disc in front (x ≥ −0.05 m), r 67–264 mm ([map](assets/138/reach-map-z20mm.png)) | Targets straight ahead beyond x = 0.28 m (reachable up to 288 mm at z 0.12 m) are now refused with the box as the reason, instead of being rejected later by the driver's guard. |
 
 ### Errors and fixes
 | Problem | Cause (found / suspected) | Fix or workaround |
@@ -74,7 +76,7 @@
 ### Evidence
 - Round-trip results (both sets, branches, failure reasons, timing): [assets/138/ik-roundtrip.json](assets/138/ik-roundtrip.json)
 - Reach map at z = 20 mm: ![reach map](assets/138/reach-map-z20mm.png)
-- Tests: `ros2_ws/src/numbat_kinematics/test/test_ik.py` (19 tests). Run locally with `pytest ros2_ws/src/numbat_kinematics/test config/tests`: 80 passed.
+- Tests: `ros2_ws/src/numbat_kinematics/test/test_ik.py` (20 tests). Run locally with `pytest ros2_ws/src/numbat_kinematics/test config/tests`: 81 passed.
 - Measurement setup:
   - laptop with an AMD Ryzen 9 7940HX;
   - Windows 11, Python 3.12.3, NumPy 2.5.4, float64, single thread;
