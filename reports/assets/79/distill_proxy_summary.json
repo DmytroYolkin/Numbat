@@ -1,0 +1,144 @@
+{
+  "mode": "proxy",
+  "python": "3.12.4",
+  "torch": "2.7.0+cpu",
+  "teacher_params": 796167,
+  "student_params": 675735,
+  "config": {
+    "steps": 80,
+    "lr": 0.0001,
+    "alpha_action_kd": 1.0,
+    "beta_feat_kd": 0.2,
+    "seed": 0
+  },
+  "no_kd_baseline": {
+    "mode": "no_kd_baseline",
+    "steps": 80,
+    "train_time_s": 5.794,
+    "val_task_mse_before": 0.001428396659237998,
+    "val_task_mse_after": 0.0009725062176585197,
+    "val_teacher_mse_before": 0.001318380492074149,
+    "val_teacher_mse_after": 0.0008681887973632131,
+    "loss_curve": [
+      {
+        "step": 1,
+        "train_loss": 0.002463,
+        "val_task_mse": 0.002849,
+        "val_teacher_mse": 0.002754
+      },
+      {
+        "step": 10,
+        "train_loss": 0.017086,
+        "val_task_mse": 0.00484,
+        "val_teacher_mse": 0.004731
+      },
+      {
+        "step": 20,
+        "train_loss": 0.004027,
+        "val_task_mse": 0.00123,
+        "val_teacher_mse": 0.001119
+      },
+      {
+        "step": 30,
+        "train_loss": 0.001218,
+        "val_task_mse": 0.001341,
+        "val_teacher_mse": 0.001223
+      },
+      {
+        "step": 40,
+        "train_loss": 0.000501,
+        "val_task_mse": 0.000884,
+        "val_teacher_mse": 0.000773
+      },
+      {
+        "step": 50,
+        "train_loss": 0.000275,
+        "val_task_mse": 0.000896,
+        "val_teacher_mse": 0.000787
+      },
+      {
+        "step": 60,
+        "train_loss": 0.000274,
+        "val_task_mse": 0.000826,
+        "val_teacher_mse": 0.000723
+      },
+      {
+        "step": 70,
+        "train_loss": 0.000319,
+        "val_task_mse": 0.000887,
+        "val_teacher_mse": 0.000783
+      },
+      {
+        "step": 80,
+        "train_loss": 0.00061,
+        "val_task_mse": 0.000973,
+        "val_teacher_mse": 0.000868
+      }
+    ]
+  },
+  "kd_student": {
+    "mode": "kd",
+    "steps": 80,
+    "train_time_s": 8.816,
+    "val_task_mse_before": 0.001428396659237998,
+    "val_task_mse_after": 0.0008752212620207242,
+    "val_teacher_mse_before": 0.001318380492074149,
+    "val_teacher_mse_after": 0.0007786272226699762,
+    "loss_curve": [
+      {
+        "step": 1,
+        "train_loss": 0.003699,
+        "val_task_mse": 0.002857,
+        "val_teacher_mse": 0.002768
+      },
+      {
+        "step": 10,
+        "train_loss": 0.015195,
+        "val_task_mse": 0.004602,
+        "val_teacher_mse": 0.004494
+      },
+      {
+        "step": 20,
+        "train_loss": 0.007747,
+        "val_task_mse": 0.002156,
+        "val_teacher_mse": 0.002033
+      },
+      {
+        "step": 30,
+        "train_loss": 0.00658,
+        "val_task_mse": 0.001936,
+        "val_teacher_mse": 0.001844
+      },
+      {
+        "step": 40,
+        "train_loss": 0.002146,
+        "val_task_mse": 0.001092,
+        "val_teacher_mse": 0.000991
+      },
+      {
+        "step": 50,
+        "train_loss": 0.001706,
+        "val_task_mse": 0.00093,
+        "val_teacher_mse": 0.000824
+      },
+      {
+        "step": 60,
+        "train_loss": 0.000983,
+        "val_task_mse": 0.000959,
+        "val_teacher_mse": 0.000861
+      },
+      {
+        "step": 70,
+        "train_loss": 0.001528,
+        "val_task_mse": 0.000788,
+        "val_teacher_mse": 0.000688
+      },
+      {
+        "step": 80,
+        "train_loss": 0.000724,
+        "val_task_mse": 0.000875,
+        "val_teacher_mse": 0.000779
+      }
+    ]
+  }
+}
