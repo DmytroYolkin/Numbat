@@ -84,10 +84,10 @@ def test_helpers():
 
 def test_tbd_listed_and_required_values_fail():
     cfg = load_config(REPO_CONFIG)
-    assert "robot.yaml: arm.pick_zone_polygon_m" in cfg.tbd_paths()
+    assert "robot.yaml: base.max_angular_speed_radps" in cfg.tbd_paths()
     assert "arena.yaml: stations[0].tag_id" in cfg.tbd_paths()
-    with pytest.raises(ConfigError, match="still TBD: robot.yaml: arm.pick_zone_polygon_m"):
-        cfg.require("robot", "arm", "pick_zone_polygon_m")
+    with pytest.raises(ConfigError, match="still TBD: robot.yaml: base.max_angular_speed_radps"):
+        cfg.require("robot", "base", "max_angular_speed_radps")
     assert cfg.require("robot", "base", "max_linear_speed_mps") == 0.3
 
 
@@ -105,7 +105,7 @@ def test_tbd_value_filled_in_is_accepted(cfg_dir):
 
 def test_cli(cfg_dir, capsys):
     assert cli_main(["--dir", str(cfg_dir), "--tbd"]) == 0
-    assert "TBD  robot.yaml: arm.pick_zone_polygon_m" in capsys.readouterr().out
+    assert "TBD  robot.yaml: base.max_angular_speed_radps" in capsys.readouterr().out
     mutate(cfg_dir, "robot", lambda d: d["base"].update(max_linear_speed_mps=0.5))
     assert cli_main(["--dir", str(cfg_dir)]) == 1
     assert "max_linear_speed_mps" in capsys.readouterr().err
