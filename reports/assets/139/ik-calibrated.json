@@ -1,0 +1,53 @@
+{
+  "config": {
+    "mount_z_m": 0.15,
+    "tcp_length_m": 0.1176,
+    "min_flange_height_m": 0.12,
+    "shoulder_margin_m": 0.02,
+    "elbow_margin_deg": 5.0
+  },
+  "seed": 139,
+  "joint": {
+    "targets": 1000,
+    "solved": 1000,
+    "unreachable": 0,
+    "max_position_error_mm": 3.764949453935611e-13,
+    "max_yaw_error_deg": 5.088887490341627e-14,
+    "max_tilt_deg": 1.0298261861966169e-13,
+    "solve_time_ms": {
+      "p50": 0.26575000083539635,
+      "p99": 0.3413749946048483
+    },
+    "branches": {
+      "front/elbow-up/wrist+": 907,
+      "front/elbow-down/wrist+": 63,
+      "back/elbow-up/wrist+": 30
+    },
+    "failure_reasons": {}
+  },
+  "uniform": {
+    "targets": 1000,
+    "solved": 349,
+    "unreachable": 651,
+    "max_position_error_mm": 3.3429341157592287e-13,
+    "max_yaw_error_deg": 5.088887490341627e-14,
+    "max_tilt_deg": 1.0700994460247221e-13,
+    "solve_time_ms": {
+      "p50": 0.011208001524209976,
+      "p99": 0.32795801234897226
+    },
+    "branches": {
+      "front/elbow-up/wrist+": 304,
+      "front/elbow-down/wrist+": 18,
+      "back/elbow-up/wrist+": 27
+    },
+    "failure_reasons": {
+      "workspace_box": 452,
+      "inside J4 offset": 151,
+      "out of reach": 36,
+      "joint limit": 3,
+      "flange": 5,
+      "shoulder singularity": 4
+    }
+  }
+}

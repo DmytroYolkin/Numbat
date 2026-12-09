@@ -9,4 +9,5 @@ setup(name=name, version="0.1.0", packages=[name],
       description="myCobot 280 M5 forward kinematics, fk_provider for the arm driver, gate G1 tool, top-down grasp IK",
       license="MIT", tests_require=["pytest"],
       entry_points={"console_scripts": ["numbat_g1_check = numbat_kinematics.g1_check:main",
-                                      "numbat_ik_check = numbat_kinematics.ik_check:main"]})
+                                      "numbat_ik_check = numbat_kinematics.ik_check:main",
+                                      "numbat_feasibility = numbat_kinematics.feasibility:main"]})
