@@ -98,13 +98,13 @@ def test_joint_read_loop_rate_and_guarded_command(ros):
     print(f"Mock joint state observed rate: {rate:.3f} Hz")
 
 
-def test_carry_tbd_and_pick_result_are_explicit(ros):
+def test_carry_interlock_and_pick_result_are_explicit(ros):
     driver, client = ros
     service = client.create_client(Trigger, "arm/carry_pose")
     assert service.wait_for_service(timeout_sec=3)
     future = service.call_async(Trigger.Request())
     assert wait(future.done)
-    assert not future.result().success and "TBD" in future.result().message
+    assert not future.result().success and "Base-stopped" in future.result().message
     action = ActionClient(client, Manipulate, "arm/manipulate")
     client.test_actions.append(action)
     assert action.wait_for_server(timeout_sec=3)

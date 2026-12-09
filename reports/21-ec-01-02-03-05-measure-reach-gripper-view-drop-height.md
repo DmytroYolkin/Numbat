@@ -1,6 +1,6 @@
 # #21 — EC-01/02/03/05 Measure reach, gripper, view and drop height
 
-Status: interim, 2026-12-07. Acceptance remains open.
+Status: interim, 2026-12-08. Acceptance remains open (`arm.pick_zone_polygon_m` is still `TBD`).
 
 | Trial / measurement | Result | Method and limitations |
 |---|---|---|
@@ -106,3 +106,15 @@ Hand-guided closed-gripper tip (`gripper = 13–17`, `release_all_servos()`) ont
 
 - `P3 → P4` lateral span measured `98.0 mm` vs `100 mm` tape (`2.0 mm` agreement).
 - Closed-tip floor Z: `median = -24.3 mm` (`-27.4..-20.6 mm`) → implies closed-gripper TCP length **`~117.6 mm`** (`150.0 - 24.3 - 8.14 mm` DH offset). Median lateral offset `dy ≈ +19.6 mm` relative to the bumper centerline (`~4°` J1/mount yaw or lateral shift) is noted for `#134`.
+
+## Safe carry pose and `config/robot.yaml` update, 2026-12-08
+
+- **Hand-guided safe carry pose** (`robot-captures/2026-12-08_12-06-30-carry-pose-21/carry-pose.json`): raw `[10.01, 30.93, -62.05, -91.4, -15.9, -90.0]` deg, controller coords `(45.2, -69.0, 238.9)` mm, gripper `13`, `error_info = 0`. `J5 = -15.9°` replaces the earlier `171.47°` J5 carry pose and keeps the base DaBai camera unobstructed.
+- **`config/robot.yaml` values updated:**
+  - `arm.serial.port: /dev/ttyACM0`
+  - `arm.gripper_max_opening_mm: 42`
+  - `arm.carry_pose_deg: [10.0, 30.9, -62.1, -91.4, -15.9, -90.0]`
+  - `arm.workspace_box_m: min {-0.05, -0.25, -0.01}, max {0.28, 0.25, 0.50}`
+- **Config tests:** Updated `config/tests/test_config.py` (`test_tbd_listed_and_required_values_fail`) to check the remaining `TBD` field `arm.pick_zone_polygon_m`; `PYTHONPATH=config pytest config/tests/test_config.py` passed (`51/51`).
+- **Live hardware-mode verification on Jetson** (`agilex@10.32.4.57`, `numbat_arm_driver` with `backend:=hardware enable_hardware_motion:=true`): `/joint_states` published at `19.98 Hz`, and an out-of-workspace target was cleanly rejected (`Workspace limit exceeded`, `points_executed=0`).
+- **Remaining open item for `#21`:** `arm.pick_zone_polygon_m` remains `TBD`.
