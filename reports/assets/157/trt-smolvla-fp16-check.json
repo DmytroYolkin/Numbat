@@ -1,0 +1,94 @@
+{
+  "model_repo": null,
+  "model_revision": null,
+  "trt_version": "8.5.2.2",
+  "torch_version": "2.1.0a0+41361538.nv23.06",
+  "engines": {
+    "vision": {
+      "file": "vision_encoder_fp16.engine",
+      "size_mb": 189.86
+    },
+    "prefix": {
+      "file": "vlm_prefix_fp16.engine",
+      "size_mb": 383.15
+    },
+    "denoise": {
+      "file": "denoise_step_fp16.engine",
+      "size_mb": 193.81
+    }
+  },
+  "engine_load_s": 5.6167,
+  "warmup": 2,
+  "runs": 5,
+  "accuracy_vs_cpu_fp32": {
+    "vision": {
+      "cam_0": {
+        "finite": true,
+        "max_abs_diff": 41.11532211303711,
+        "mean_abs_diff": 0.8885604433204298,
+        "rmse": 1.4636419664280977
+      },
+      "cam_1": {
+        "finite": true,
+        "max_abs_diff": 41.1356201171875,
+        "mean_abs_diff": 0.8065421221261225,
+        "rmse": 1.3758151888626333
+      },
+      "cam_2": {
+        "finite": true,
+        "max_abs_diff": 33.12879943847656,
+        "mean_abs_diff": 0.7568374881961476,
+        "rmse": 1.2570715177778287
+      }
+    },
+    "prefix": {
+      "prefix_pad_masks_exact": true,
+      "kv_finite": true,
+      "kv_max_abs_diff": 16.959259033203125,
+      "kv_mean_abs_diff": 0.7689433474868644
+    },
+    "denoise_step0": {
+      "finite": true,
+      "max_abs_diff": 1.4214222431182861,
+      "mean_abs_diff": 0.2847618519183379,
+      "rmse": 0.36287158130544406
+    },
+    "x_t_final": {
+      "finite": true,
+      "max_abs_diff": 0.7409341335296631,
+      "mean_abs_diff": 0.06681904179899903,
+      "rmse": 0.14530169399276882
+    },
+    "actions": {
+      "finite": true,
+      "max_abs_diff": 0.7409341335296631,
+      "mean_abs_diff": 0.28425696789645977,
+      "rmse": 0.33272618451210917
+    }
+  },
+  "total_latency": {
+    "count": 5,
+    "min_ms": 441.6089730002568,
+    "p50_ms": 442.2539010001856,
+    "p95_ms": 442.66854300039995,
+    "p99_ms": 442.7227222003421,
+    "max_ms": 442.73626700032764,
+    "mean_ms": 442.19796900033543,
+    "hz": 2.261430558490967
+  },
+  "stage_latency_sample": {
+    "vision_3cams_mean_ms": 190.7751439994172,
+    "prefix_mean_ms": 53.33874400002969,
+    "denoise_10steps_mean_ms": 198.00032100010867
+  },
+  "peak_rss_mb": 3056.83,
+  "peak_cuda_allocated_mb": 31.82,
+  "peak_cuda_reserved_mb": 44.0,
+  "raw_latencies_ms": [
+    442.254,
+    441.609,
+    442.736,
+    442.398,
+    441.993
+  ]
+}
