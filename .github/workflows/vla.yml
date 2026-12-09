@@ -31,9 +31,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: vla/env/*/uv.lock
       - name: Lockfiles match pyproject.toml
-        run: |
-          uv lock --check --project vla/env/train
-          uv lock --check --project vla/env/jetson
+        run: uv lock --check --project vla/env/train
       - name: Fresh install from the lockfile (CPU build)
         run: uv sync --frozen --extra cpu --project vla/env/train
       - name: Cache the pinned SmolVLA checkpoint

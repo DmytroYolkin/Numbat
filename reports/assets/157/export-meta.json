@@ -1,0 +1,38 @@
+{
+  "repo": "lerobot/smolvla_base",
+  "revision": "5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6",
+  "opset": 17,
+  "seed": 42,
+  "num_cams": 3,
+  "num_layers": 16,
+  "num_steps": 10,
+  "chunk_size": 50,
+  "action_dim": 6,
+  "max_action_dim": 32,
+  "action_bias": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "action_scale": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "export_s": {
+    "vision_encoder": 7.18,
+    "vlm_prefix": 15.63,
+    "denoise_step": 11.02
+  },
+  "sizes_mb": {
+    "vision_encoder.onnx": 374.95,
+    "vlm_prefix.onnx": 764.15,
+    "denoise_step.onnx": 384.73
+  }
+}
