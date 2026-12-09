@@ -85,3 +85,26 @@ Benchmarking `faster-whisper` (`int8`, CPU) on the 250-clip `#52` dataset showed
 ### Follow-ups
 - `#174` — Enable `vad_filter=True` in `faster-whisper` runtime to prevent `> 2 s` tail latency spikes.
 - Team decision on `#52`/`#53`: (a) re-record clipped laptop clips (`spk06`/`spk09`/`spk10`) and review single-word `"Stop?"`/`"Pause?"` negatives (which lack prosodic `?` in text-only ASR), and/or (b) test `medium.en` or `small.en` with `vad_filter=True` + tuned parser/prompt before finalizing `speech.selected`.
+
+## Update 2026-12-09
+
+### Tuned medium.en on the original corpus
+
+Replayed the full #52 corpus: 150 command clips and 100 negatives. Used `medium.en` with INT8, beam size 5, VAD enabled, previous-text conditioning disabled, and the same domain prompt as the tuned `small.en` run above. The harness warmed up on 10 clips before recording timings.
+
+| Model | Params (M) | Commands | Acc (95% Wilson CI) | False Actions (95% CI) | WER (Cmd / All) | Laptop p50 / p95 / p99 (ms) | Phone+Tunnel p95 (ms) | Pass |
+|---|---:|---:|---|---:|---:|---:|---:|:---:|
+| `medium.en` | — | 125/150 | 83.3% [76.6%, 88.4%] | 10/100 [5.5%, 17.4%] | 25.5% / 17.4% | 4100.8 / 4423.4 / 5854.0 | 4549.1 | FAIL |
+
+The tuned `medium.en` run matched the previous tuned `small.en` total of 125/150 correct. It lowered command WER from 33.6% to 25.5%, increased false actions from 8 to 10, and exceeded the 2,000 ms p95 budget on both clip groups. The laptop recording group scored 30/46 and the phone groups scored 95/104 combined. All 10 false actions came from questions: 6 predicted `pause` and 4 predicted `stop`. Of these, 8 used single-word questions and 2 used multi-word questions.
+
+### Evidence and limitations
+
+- [Aggregate results and confusion table](assets/53/medium-en-summary.json) contain no clips, speaker IDs, or per-clip transcripts.
+- Measurement setup: Apple M4 with 24 GB RAM and AC power (Low Power Mode off), macOS 27.2.1, Python 3.10.11, faster-whisper 1.2.1, CTranslate2 4.9.1, INT8 CPU. The laptop also ran development tasks during replay.
+- The harness measures clip decode, inference and command parsing. Phone p95 is 4,292.1 ms for replay plus 257.0 ms tunnel/decode overhead from #18, giving an estimated 4,549.1 ms. The raw replay p95 alone exceeds the threshold.
+- NumPy emitted runtime warnings during feature extraction. Evaluation returned results for all 250 clips.
+
+### Result and follow-ups
+
+`medium.en` fails SPE-01 and SPE-02. Keep `speech.selected: TBD` while the three speakers' clipped laptop recordings and the policy for ambiguous single-word questions are resolved. The original recordings and labels are preserved.

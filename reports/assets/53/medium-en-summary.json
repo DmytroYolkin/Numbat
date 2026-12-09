@@ -1,0 +1,279 @@
+{
+  "runtime": {
+    "faster_whisper": "1.2.1",
+    "ctranslate2": "4.9.1",
+    "compute_type": "int8",
+    "beam_size": 5,
+    "vad_filter": true,
+    "initial_prompt": "Collect all screwdrivers, erasers, glue sticks, small blocks. Sort everything. Pause. Continue. Resume. Stop. Cancel.",
+    "condition_on_previous_text": false,
+    "warmup": 10
+  },
+  "selection": {
+    "rule": "smallest_passing",
+    "selected": null,
+    "thresholds": {
+      "min_command_accuracy": 0.95,
+      "max_false_actions": 0,
+      "max_p95_speech_to_command_ms": 2000.0
+    },
+    "evaluations": [
+      {
+        "model": "medium.en",
+        "params_m": null,
+        "passed": false,
+        "acc_ok": false,
+        "fa_ok": false,
+        "laptop_lat_ok": false,
+        "phone_lat_ok": false
+      }
+    ]
+  },
+  "results": [
+    {
+      "model": "medium.en",
+      "params_m": null,
+      "clips_total": 250,
+      "commands": {
+        "successes": 125,
+        "total": 150,
+        "rate": 0.8333333333333334,
+        "ci95_low": 0.7655341358309921,
+        "ci95_high": 0.884485701256957
+      },
+      "false_actions": {
+        "successes": 10,
+        "total": 100,
+        "rate": 0.1,
+        "ci95_low": 0.0552291370606751,
+        "ci95_high": 0.17436566150491345
+      },
+      "wer": {
+        "all": {
+          "wer": 0.17433751743375175,
+          "edits": 125,
+          "ref_words": 717
+        },
+        "commands": {
+          "wer": 0.2545454545454545,
+          "edits": 84,
+          "ref_words": 330
+        },
+        "negatives": {
+          "wer": 0.10594315245478036,
+          "edits": 41,
+          "ref_words": 387
+        }
+      },
+      "latency_ms": {
+        "all": {
+          "n": 250,
+          "p50_ms": 4003.2644375,
+          "p95_ms": 4348.77830845,
+          "p99_ms": 4458.78302733,
+          "max_ms": 10064.353041,
+          "min_ms": 3414.325875,
+          "mean_ms": 4007.5525346919994,
+          "std_ms": 559.4531796429887,
+          "hz_from_mean": 0.24952885616429107
+        },
+        "laptop": {
+          "n": 76,
+          "p50_ms": 4100.752708,
+          "p95_ms": 4423.38531225,
+          "p99_ms": 5853.98913525,
+          "max_ms": 10064.353041,
+          "min_ms": 3786.780375,
+          "mean_ms": 4200.587215000004,
+          "std_ms": 698.4191999735801,
+          "hz_from_mean": 0.23806195391660234
+        },
+        "phone": {
+          "n": 174,
+          "p50_ms": 3876.4873335,
+          "p95_ms": 4292.057255799999,
+          "p99_ms": 4438.02924241,
+          "max_ms": 9061.263958,
+          "min_ms": 3414.325875,
+          "mean_ms": 3923.2385363965536,
+          "std_ms": 464.2159923668239,
+          "hz_from_mean": 0.2548914603898869
+        },
+        "phone_overhead_ms": 257.0,
+        "phone_with_tunnel_p95_ms": 4549.057255799999
+      },
+      "breakdowns": {
+        "device": {
+          "laptop": {
+            "successes": 30,
+            "total": 46,
+            "rate": 0.6521739130434783,
+            "ci95_low": 0.5077005884206276,
+            "ci95_high": 0.7731900662924567
+          },
+          "phone_1": {
+            "successes": 68,
+            "total": 74,
+            "rate": 0.918918918918919,
+            "ci95_low": 0.8341805755644218,
+            "ci95_high": 0.9623101498061737
+          },
+          "phone_2": {
+            "successes": 27,
+            "total": 30,
+            "rate": 0.9,
+            "ci95_low": 0.7437891742081593,
+            "ci95_high": 0.9654001112526658
+          }
+        },
+        "distance_m": {
+          "0.5": {
+            "successes": 65,
+            "total": 76,
+            "rate": 0.8552631578947368,
+            "ci95_low": 0.7591255101452948,
+            "ci95_high": 0.9172148373084233
+          },
+          "1.0": {
+            "successes": 60,
+            "total": 74,
+            "rate": 0.8108108108108109,
+            "ci95_low": 0.7071244273939165,
+            "ci95_high": 0.8838203043326546
+          }
+        },
+        "action": {
+          "collect": {
+            "successes": 45,
+            "total": 60,
+            "rate": 0.75,
+            "ci95_low": 0.6276792992295218,
+            "ci95_high": 0.8422347746994333
+          },
+          "continue": {
+            "successes": 17,
+            "total": 20,
+            "rate": 0.85,
+            "ci95_low": 0.6395811352592431,
+            "ci95_high": 0.9476312541037835
+          },
+          "pause": {
+            "successes": 19,
+            "total": 20,
+            "rate": 0.95,
+            "ci95_low": 0.763868806553258,
+            "ci95_high": 0.9911185511992047
+          },
+          "sort": {
+            "successes": 24,
+            "total": 30,
+            "rate": 0.8,
+            "ci95_low": 0.6269430358685175,
+            "ci95_high": 0.9049489282271013
+          },
+          "stop": {
+            "successes": 20,
+            "total": 20,
+            "rate": 1.0,
+            "ci95_low": 0.8388748419471806,
+            "ci95_high": 1.0
+          }
+        },
+        "object_class": {
+          "eraser": {
+            "successes": 14,
+            "total": 20,
+            "rate": 0.7,
+            "ci95_low": 0.4810271816464765,
+            "ci95_high": 0.8545227551323956
+          },
+          "glue_stick": {
+            "successes": 8,
+            "total": 10,
+            "rate": 0.8,
+            "ci95_low": 0.49016247153664183,
+            "ci95_high": 0.9433178485456247
+          },
+          "screwdriver": {
+            "successes": 14,
+            "total": 20,
+            "rate": 0.7,
+            "ci95_low": 0.4810271816464765,
+            "ci95_high": 0.8545227551323956
+          },
+          "small_block": {
+            "successes": 9,
+            "total": 10,
+            "rate": 0.9,
+            "ci95_low": 0.5958499732047615,
+            "ci95_high": 0.9821237869049271
+          }
+        }
+      },
+      "confusion": {
+        "collect:eraser": {
+          "collect:eraser": 14,
+          "continue": 1,
+          "pause": 1,
+          "rejected:unsupported": 4
+        },
+        "collect:glue_stick": {
+          "collect:glue_stick": 8,
+          "rejected:unsupported": 2
+        },
+        "collect:screwdriver": {
+          "collect:screwdriver": 14,
+          "pause": 1,
+          "rejected:unsupported": 5
+        },
+        "collect:small_block": {
+          "collect:small_block": 9,
+          "rejected:unsupported": 1
+        },
+        "continue": {
+          "continue": 17,
+          "rejected:unsupported": 2,
+          "stop": 1
+        },
+        "negative:negation": {
+          "rejected:unsupported": 30
+        },
+        "negative:question": {
+          "pause": 6,
+          "rejected:question": 20,
+          "stop": 4
+        },
+        "negative:unknown_object": {
+          "rejected:unknown_object": 19,
+          "rejected:unsupported": 1
+        },
+        "negative:unrelated": {
+          "rejected:question": 7,
+          "rejected:unsupported": 13
+        },
+        "pause": {
+          "pause": 19,
+          "rejected:unsupported": 1
+        },
+        "sort": {
+          "pause": 1,
+          "rejected:unsupported": 4,
+          "sort": 24,
+          "stop": 1
+        },
+        "stop": {
+          "stop": 20
+        }
+      },
+      "role": "optional"
+    }
+  ],
+  "negative_error_summary": {
+    "by_predicted_action": {
+      "stop": 4,
+      "pause": 6
+    },
+    "single_word": 8,
+    "multi_word": 2
+  }
+}
