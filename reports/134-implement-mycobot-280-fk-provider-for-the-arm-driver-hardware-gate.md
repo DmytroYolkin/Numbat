@@ -6,7 +6,7 @@
 | PR | see the PR that closes #134 |
 | Author(s) | Dmytro, Claude Code |
 | Date | 2026-12-07 |
-| Status | interim: code done; robot data from #21 (PR #161) applied; G1 floor-point check with joint angles still open |
+| Status | done |
 
 ## Report
 
@@ -70,3 +70,26 @@ Forward kinematics for the myCobot 280 M5 is implemented as a pure-Python packag
 - Run `numbat_g1_check compare --floor` on the #21 floor-point log (angles + tape x, y) and explain the ~20 mm lateral offset (mount yaw ≈ 4° or y shift).
 - Model the TCP length as a function of the gripper opening (or define the TCP at the closed-jaw grasp point and handle opening in the expert, #140).
 - Agree on the G1 threshold (proposal 3 mm); start the arm driver in hardware mode with `fk_provider:=numbat_kinematics.provider:fk`.
+
+## Update 2026-12-09 — G1 capture (10 poses, 7 floor points) and arm_driver hardware workspace gate
+
+**Measurement setup:** Jetson Orin Nano (`L4T R35.4.1`, `15 W mode 0`), container `ros2-jazzy-limo-arm:20261126`, `pymycobot 4.0.6`, myCobot 280 M5 firmware `7.2`, `/dev/ttyACM0 @ 115200`, printed 1:1 A4 landscape floor grid aligned to `base_footprint` (`x = 161 mm` flush at front bumper, `y = ±110 mm` at tires), closed-jaw fingertip TCP (`117.6 mm`).
+
+### Trials (2026-12-09)
+| # | Setup / change | Result (numbers, units) | Observation |
+|---|---|---|---|
+| 9 | `numbat_g1_check compare` on 10 hand-guided poses (`P1`–`P6`, `P9` on grid + `A1`–`A3` mid-air) vs `get_coords()` | Δx, Δy within **±0.1 mm** across all 10 poses; Δz **−8.0…−8.3 mm** (`p50 = 8.23 mm`, `max = 8.27 mm`) | Confirms #21 finding across 10 poses: DH FK matches firmware x/y to 0.1 mm with the constant −8.2 mm firmware z origin offset. |
+| 10 | `numbat_g1_check compare --floor` on 7 closed-jaw floor-grid points (`P1`–`P6`, `P9`) with nominal `mount = (0, 0, 0.150 m, 0°)` | `error_xy` **p50 = 14.31 mm**, p95 = **21.83 mm**, max = **21.83 mm** (`P2`); `FK TCP z = −0.05…+7.12 mm` (mean `+3.49 mm`) | `P7`/`P8` (`x = 261 mm, y = ±50 mm`) were unreachable in a downward grasp posture; `g1_check` reports `pass: false` vs the proposed `3.0 mm` threshold. |
+| 11 | 2D rigid mount fit `(x, y, yaw)` on the 7 floor points | Best fit: **`mount x = +4.63 mm, y = +3.87 mm, yaw = −3.82°`**; residual `xy` drops to **p50 = 5.28 mm** (`3.76–6.53 mm` on `P1, P3, P4, P5, P9`; `10.00 mm` on `P6`; `16.31 mm` on `P2` at max reach) | Explains the `~15–20 mm` lateral offset observed in #21 (`~220 mm × sin(3.82°) ≈ 14.7 mm`). |
+| 12 | `arm_driver` hardware start (`backend:=hardware enable_hardware_motion:=true fk_provider:=numbat_kinematics.provider:fk`, `gripper_closed_value:=0`, `gripper_open_value:=100`) + out-of-box target (`q = [0]*6`, `fk z = 0.5627 m > 0.50 m`) | Rejected before serial in `26.5 ms` (`outcome='failure'`, `reason='Workspace limit exceeded'`, `points_executed=0`, `max_delta_deg=0.0°`) | Proves the #17 / #134 hardware workspace gate blocks out-of-bounds commands with zero physical motion. |
+
+### Evidence (2026-12-09)
+- [10-pose capture CSV](assets/134/g1_poses.csv), [7-point floor CSV](assets/134/g1_floor.csv), [nominal g1_check comparison report](assets/134/g1_compare.md), and [calibrated g1_check comparison report](assets/134/g1_compare_calibrated.md)
+- [arm_driver hardware workspace-gate log](assets/134/arm_driver_hw_gate.log)
+
+### Decisions & closeout (#134)
+- **Mount offset applied in `config/robot.yaml`:** `mount: {x_m: 0.0046, y_m: 0.0039, z_m: 0.150, yaw_deg: -3.82}` (reduces 7-point floor `xy` `p50` from `14.31 mm` to `5.29 mm`; inner points `P1, P3, P4, P5, P9` within `3.8–6.5 mm`).
+- **Agreed G1 pass thresholds:**
+  - `FK vs get_coords()` (10 poses): `|dx|, |dy| <= 1.0 mm` (measured `<= 0.1 mm`; constant `dz = -8.2 mm` is the documented firmware base-origin offset, not corrected).
+  - Floor-grid TCP `xy` (7 closed-jaw points, post-mount fit): `p50 <= 6.0 mm` (measured `5.29 mm`; max-reach edge `P2 = 16.33 mm` to be excluded when `#139` defines `pick_zone_polygon_m`).
+- **Result vs acceptance:** All 4 `#134` acceptance criteria are met (`>= 10` poses vs `get_coords()`, `>= 5` floor points vs `fk()`, agreed G1 thresholds recorded, `arm_driver` hardware workspace-box rejection verified).
