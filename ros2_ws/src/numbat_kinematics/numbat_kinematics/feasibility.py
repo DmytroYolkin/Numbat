@@ -44,12 +44,102 @@ def _bf_to_arm_frame_matrix(ik: TopDownIK) -> np.ndarray:
     return np.linalg.inv(T_bf_arm)
 
 
+def _collides_with_orbbec(
+    ik: TopDownIK,
+    joints_rad: Iterable[float],
+    *,
+    x_max_m: float = 0.137,
+    half_y_m: float = 0.065,
+    z_max_m: float = 0.215,
+) -> bool:
+    """Return True if J3/J4 arm links enter the Orbbec depth-camera keep-out box."""
+    q = list(joints_rad)
+    t_mat = ik.kin.arm_base_in_base_footprint()
+    t1 = t_mat @ ik.kin.dh[0].matrix(q[0])
+    t2 = t1 @ ik.kin.dh[1].matrix(q[1])  # J3 origin
+    t3 = t2 @ ik.kin.dh[2].matrix(q[2])  # J4 origin
+    p3 = t2[:3, 3]
+    p4 = t3[:3, 3]
+    pmid = 0.5 * (p3 + p4)
+    for pt in (p3, p4, pmid):
+        if float(pt[0]) <= x_max_m and abs(float(pt[1])) <= half_y_m and float(pt[2]) <= z_max_m:
+            return True
+    return False
+
+
+def _collides_with_corpus(
+    ik: TopDownIK,
+    joints_rad: Iterable[float],
+    *,
+    bumper_x_m: float = 0.161,
+    half_width_m: float = 0.110,
+    chassis_z_m: float = 0.165,
+    wrist_radius_m: float = 0.055,
+) -> bool:
+    """Return True if wrist/gripper/links enter the LIMO chassis + wrist-camera envelope."""
+    q = list(joints_rad)
+    t_mat = ik.kin.arm_base_in_base_footprint()
+    t1 = t_mat @ ik.kin.dh[0].matrix(q[0])
+    t2 = t1 @ ik.kin.dh[1].matrix(q[1])  # J3
+    t3 = t2 @ ik.kin.dh[2].matrix(q[2])  # J4
+    t_flange = t_mat @ ik.kin.flange_in_arm_base(q)
+    t_tcp = ik.kin.tcp_in_base_footprint(q)
+    for pt in (t2[:3, 3], t3[:3, 3]):
+        if float(pt[0]) <= bumper_x_m and abs(float(pt[1])) <= half_width_m and float(pt[2]) <= chassis_z_m:
+            return True
+    for pt in (t_flange[:3, 3], t_tcp[:3, 3]):
+        if (
+            float(pt[0]) <= bumper_x_m + wrist_radius_m
+            and abs(float(pt[1])) <= half_width_m + wrist_radius_m
+            and float(pt[2]) <= chassis_z_m
+        ):
+            return True
+    return False
+
+
+def check_trajectory_collision_free(
+    ik: TopDownIK,
+    waypoints_rad: list[Iterable[float]],
+    *,
+    step_deg: float = 5.0,
+    max_j5_abs_deg: float = 155.0,
+) -> tuple[bool, str]:
+    """Validate 5-deg interpolated joint trajectory against Orbbec, corpus, J5, and USB wrap."""
+    if not waypoints_rad:
+        return False, "Empty trajectory"
+    pts = [list(w) for w in waypoints_rad]
+    max_j5_rad = math.radians(max_j5_abs_deg)
+    step_rad = math.radians(step_deg)
+
+    for idx in range(len(pts)):
+        q_a = pts[idx]
+        if idx > 0:
+            q_prev = pts[idx - 1]
+            for j_idx in (3, 5):
+                if abs(math.degrees(q_a[j_idx] - q_prev[j_idx])) >= 180.0:
+                    return False, f"Waypoint {idx}: J{j_idx + 1} jump >= 180 deg"
+            max_diff = max(abs(a - b) for a, b in zip(q_prev, q_a))
+            n_steps = max(1, math.ceil(max_diff / step_rad))
+            seg = [[b + (a - b) * k / n_steps for a, b in zip(q_a, q_prev)] for k in range(n_steps + 1)]
+        else:
+            seg = [q_a]
+
+        for q in seg:
+            if abs(q[4]) > max_j5_rad:
+                return False, f"Segment to wp {idx}: J5={math.degrees(q[4]):.1f} deg exceeds ±{max_j5_abs_deg}"
+            if _collides_with_orbbec(ik, q):
+                return False, f"Segment to wp {idx}: Orbbec camera collision"
+            if _collides_with_corpus(ik, q):
+                return False, f"Segment to wp {idx}: LIMO corpus / wrist-camera collision"
+    return True, "ok"
+
+
 def sweep_class_grid(
     ik: TopDownIK,
     z_m: float,
     *,
     bumper_x_m: float,
-    bumper_clearance_m: float = 0.020,
+    bumper_clearance_m: float = 0.055,
     step_m: float = 0.005,
     x_bounds: tuple[float, float] = (0.16, 0.30),
     y_bounds: tuple[float, float] = (-0.25, 0.25),
@@ -77,7 +167,10 @@ def sweep_class_grid(
             ok = 0
             for w_rel in yaws_rel:
                 sols, _ = ik.candidates(x_a, y_a, z_a, bearing + w_rel)
-                if any(abs(s.joints_rad[4]) <= max_j5_rad for s in sols):
+                if any(
+                    abs(s.joints_rad[4]) <= max_j5_rad and not _collides_with_orbbec(ik, s.joints_rad)
+                    for s in sols
+                ):
                     ok += 1
             frac = ok / len(yaws_rel)
             fraction[iy, ix] = frac
@@ -130,6 +223,60 @@ def _point_in_poly(x: float, y: float, poly: np.ndarray) -> bool:
     return inside
 
 
+def _poly_area(poly: np.ndarray) -> float:
+    x, y = poly[:, 0], poly[:, 1]
+    return 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+
+
+def _poly_interior_valid(
+    rounded: list[list[float]],
+    xs: np.ndarray,
+    ys: np.ndarray,
+    combined_mask: np.ndarray,
+) -> bool:
+    arr = np.array(rounded, dtype=float)
+    for vx, vy in rounded:
+        ix = int(np.argmin(np.abs(xs - vx)))
+        iy = int(np.argmin(np.abs(ys - vy)))
+        if not combined_mask[iy, ix]:
+            return False
+    x_min, y_min = arr.min(axis=0)
+    x_max, y_max = arr.max(axis=0)
+    for ix, x_val in enumerate(xs):
+        if not (x_min <= x_val <= x_max):
+            continue
+        for iy, y_val in enumerate(ys):
+            if y_min <= y_val <= y_max and _point_in_poly(float(x_val), float(y_val), arr):
+                if not combined_mask[iy, ix]:
+                    return False
+    return True
+
+
+def _connected_components(mask: np.ndarray) -> list[np.ndarray]:
+    """Return 4-connected boolean component masks sorted largest-first."""
+    ny, nx = mask.shape
+    visited = np.zeros_like(mask, dtype=bool)
+    comps: list[np.ndarray] = []
+    for sy in range(ny):
+        for sx in range(nx):
+            if not mask[sy, sx] or visited[sy, sx]:
+                continue
+            comp = np.zeros_like(mask, dtype=bool)
+            stack = [(sy, sx)]
+            visited[sy, sx] = True
+            while stack:
+                cy, cx = stack.pop()
+                comp[cy, cx] = True
+                for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    ny_, nx_ = cy + dy, cx + dx
+                    if 0 <= ny_ < ny and 0 <= nx_ < nx and mask[ny_, nx_] and not visited[ny_, nx_]:
+                        visited[ny_, nx_] = True
+                        stack.append((ny_, nx_))
+            comps.append(comp)
+    comps.sort(key=lambda c: int(np.sum(c)), reverse=True)
+    return comps
+
+
 def extract_conservative_polygon(
     xs: np.ndarray,
     ys: np.ndarray,
@@ -138,12 +285,11 @@ def extract_conservative_polygon(
     margin_m: float = 0.005,
     max_vertices: int = 8,
 ) -> list[list[float]]:
-    """Build a conservative convex polygon (base_footprint m) strictly inside combined_mask."""
-    iy_idx, ix_idx = np.where(combined_mask)
-    if len(ix_idx) < 3:
+    """Build the largest convex polygon (base_footprint m) 100% inside combined_mask."""
+    if np.sum(combined_mask) < 3:
         raise RuntimeError("Fewer than 3 all-yaw feasible cells; cannot build pick_zone_polygon_m")
 
-    # Erode by 1 grid cell when margin_m > 0 so boundary points stay strictly feasible.
+    work_mask = combined_mask
     if margin_m > 0.0:
         eroded = combined_mask.copy()
         ny, nx = combined_mask.shape
@@ -156,33 +302,39 @@ def extract_conservative_polygon(
                 if not np.all(combined_mask[y0:y1, x0:x1]):
                     eroded[iy, ix] = False
         if np.sum(eroded) >= 3:
-            iy_idx, ix_idx = np.where(eroded)
+            work_mask = eroded
 
-    pts = np.column_stack([xs[ix_idx], ys[iy_idx]])
-    hull = _convex_hull_2d(pts)
-    centroid = hull.mean(axis=0)
-
-    # Simplify hull to <= max_vertices by keeping the most spread-out vertices around centroid,
-    # then shrink slightly toward centroid until every vertex is inside combined_mask.
-    if len(hull) > max_vertices:
-        idx = np.linspace(0, len(hull) - 1, max_vertices, dtype=int)
-        hull = hull[idx]
-
-    for scale in (0.98, 0.95, 0.92, 0.88):
-        shrunk = centroid + scale * (hull - centroid)
-        # Snap to 1 mm
-        rounded = [[round(float(x), 3), round(float(y), 3)] for x, y in shrunk]
-        # Ensure all vertices lie inside combined_mask (nearest cell)
-        ok = True
-        for vx, vy in rounded:
-            ix = int(np.argmin(np.abs(xs - vx)))
-            iy = int(np.argmin(np.abs(ys - vy)))
-            if not combined_mask[iy, ix]:
-                ok = False
-                break
-        if ok:
-            return rounded
-    return [[round(float(x), 3), round(float(y), 3)] for x, y in hull]
+    best_poly: list[list[float]] | None = None
+    best_area = -1.0
+    for comp in _connected_components(work_mask):
+        if int(np.sum(comp)) < 3:
+            continue
+        for x_cut in xs:
+            sub_mask = comp.copy()
+            sub_mask[:, xs < x_cut - 1e-9] = False
+            iy_idx, ix_idx = np.where(sub_mask)
+            if len(ix_idx) < 3:
+                continue
+            pts = np.column_stack([xs[ix_idx], ys[iy_idx]])
+            hull = _convex_hull_2d(pts)
+            if len(hull) < 3:
+                continue
+            if len(hull) > max_vertices:
+                idx = np.linspace(0, len(hull) - 1, max_vertices, dtype=int)
+                hull = hull[idx]
+            centroid = hull.mean(axis=0)
+            for scale in (0.98, 0.94, 0.90):
+                shrunk = centroid + scale * (hull - centroid)
+                rounded = [[round(float(x), 3), round(float(y), 3)] for x, y in shrunk]
+                if _poly_interior_valid(rounded, xs, ys, combined_mask):
+                    area = _poly_area(np.array(rounded, dtype=float))
+                    if area > best_area:
+                        best_area = area
+                        best_poly = rounded
+                    break
+    if best_poly is not None:
+        return best_poly
+    raise RuntimeError("Could not extract a convex polygon inside combined_mask")
 
 
 def select_robot_test_regions(
@@ -197,7 +349,8 @@ def select_robot_test_regions(
     x_min, y_min = arr.min(axis=0)
     x_max, y_max = arr.max(axis=0)
     # 3 x-bands, 3 y-bands inside the polygon
-    x_targets = np.linspace(x_min + 0.008, x_max - 0.008, 3)
+    margin_x = min(0.004, 0.15 * (x_max - x_min))
+    x_targets = np.linspace(x_min + margin_x, x_max - margin_x, 3)
     regions: list[dict] = []
     idx = 1
     for tx in x_targets:
@@ -275,7 +428,7 @@ def run_feasibility(
     config_dir: Path | str | None = None,
     *,
     out_dir: Path,
-    bumper_clearance_m: float = 0.020,
+    bumper_clearance_m: float = 0.055,
     step_m: float = 0.005,
 ) -> dict:
     from numbat_config import load_file
@@ -320,6 +473,7 @@ def run_feasibility(
         "bumper_x_m": bumper_x_m,
         "bumper_clearance_m": bumper_clearance_m,
         "min_x_m": bumper_x_m + bumper_clearance_m,
+        "orbbec_keepout_m": {"x_max_m": 0.137, "half_y_m": 0.065, "z_max_m": 0.215},
         "step_m": step_m,
         "class_grasp_heights_m": heights,
         "per_class_area_cm2": {
@@ -338,7 +492,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Compute per-class grasp feasibility maps (#139).")
     ap.add_argument("--config-dir", default=None)
     ap.add_argument("--out-dir", type=Path, required=True)
-    ap.add_argument("--bumper-clearance-m", type=float, default=0.020)
+    ap.add_argument("--bumper-clearance-m", type=float, default=0.055)
     ap.add_argument("--step-m", type=float, default=0.005)
     args = ap.parse_args(argv)
     summary = run_feasibility(

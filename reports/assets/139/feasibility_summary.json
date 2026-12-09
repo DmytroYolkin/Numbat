@@ -1,7 +1,12 @@
 {
   "bumper_x_m": 0.161,
-  "bumper_clearance_m": 0.02,
-  "min_x_m": 0.181,
+  "bumper_clearance_m": 0.055,
+  "min_x_m": 0.216,
+  "orbbec_keepout_m": {
+    "x_max_m": 0.137,
+    "half_y_m": 0.065,
+    "z_max_m": 0.215
+  },
   "step_m": 0.005,
   "class_grasp_heights_m": {
     "screwdriver": 0.0065,
@@ -11,102 +16,90 @@
   },
   "per_class_area_cm2": {
     "screwdriver": {
-      "all_yaw_cm2": 201.0,
-      "any_yaw_cm2": 201.0
+      "all_yaw_cm2": 36.0,
+      "any_yaw_cm2": 36.0
     },
     "eraser": {
-      "all_yaw_cm2": 203.0,
-      "any_yaw_cm2": 203.0
+      "all_yaw_cm2": 43.75,
+      "any_yaw_cm2": 43.75
     },
     "glue_stick": {
-      "all_yaw_cm2": 214.5,
-      "any_yaw_cm2": 214.5
+      "all_yaw_cm2": 78.0,
+      "any_yaw_cm2": 78.0
     },
     "small_block": {
-      "all_yaw_cm2": 221.25,
-      "any_yaw_cm2": 221.25
+      "all_yaw_cm2": 87.75,
+      "any_yaw_cm2": 87.75
     }
   },
-  "combined_all_yaw_cm2": 201.0,
+  "combined_all_yaw_cm2": 36.0,
   "pick_zone_polygon_m": [
     [
-      0.191,
-      -0.157
-    ],
-    [
-      0.201,
-      -0.147
-    ],
-    [
-      0.24,
-      -0.078
-    ],
-    [
-      0.25,
-      -0.044
-    ],
-    [
-      0.254,
-      0.02
+      0.225,
+      0.06
     ],
     [
       0.245,
-      0.069
+      0.065
     ],
     [
-      0.22,
-      0.127
+      0.245,
+      0.07
     ],
     [
-      0.191,
-      0.167
+      0.235,
+      0.1
+    ],
+    [
+      0.225,
+      0.119
     ]
   ],
   "test_regions": [
     {
       "label": "R1",
-      "x_m": 0.2,
-      "y_m": -0.101
+      "x_m": 0.23,
+      "y_m": 0.071
     },
     {
       "label": "R2",
-      "x_m": 0.2,
-      "y_m": 0.003
+      "x_m": 0.23,
+      "y_m": 0.085
     },
     {
       "label": "R3",
-      "x_m": 0.2,
-      "y_m": 0.106
+      "x_m": 0.23,
+      "y_m": 0.099
     },
     {
       "label": "R4",
-      "x_m": 0.22,
-      "y_m": -0.075
+      "x_m": 0.235,
+      "y_m": 0.07
     },
     {
       "label": "R5",
-      "x_m": 0.22,
-      "y_m": 0.008
+      "x_m": 0.235,
+      "y_m": 0.083
     },
     {
       "label": "R6",
-      "x_m": 0.22,
-      "y_m": 0.09
+      "x_m": 0.235,
+      "y_m": 0.095
     },
     {
       "label": "R7",
-      "x_m": 0.245,
-      "y_m": -0.041
+      "x_m": 0.24,
+      "y_m": 0.067
     },
     {
       "label": "R8",
-      "x_m": 0.245,
-      "y_m": 0.003
+      "x_m": 0.24,
+      "y_m": 0.073
     },
     {
       "label": "R9",
-      "x_m": 0.245,
-      "y_m": 0.046
+      "x_m": 0.24,
+      "y_m": 0.078
     }
   ]
 }

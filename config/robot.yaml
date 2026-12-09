@@ -45,15 +45,12 @@ arm:
     max: {x: 0.28, y: 0.25, z: 0.50}
   # Fixed area in front of the gripper where all demos are recorded (§6 phase 3, NAV-11);
   # polygon of [x, y] points, set after EC-01/EC-03 (#21).
-  pick_zone_polygon_m:           # #139 (2026-12-09): all-class all-yaw feasible zone (20 mm bumper clearance, base_footprint)
-    - [0.191, -0.157]
-    - [0.201, -0.147]
-    - [0.24, -0.078]
-    - [0.25, -0.044]
-    - [0.254, 0.02]
-    - [0.245, 0.069]
-    - [0.22, 0.127]
-    - [0.191, 0.167]
+  pick_zone_polygon_m:           # #139 (2026-12-09): Orbbec + 55 mm wrist-camera safe all-class zone (base_footprint)
+    - [0.225, 0.06]
+    - [0.245, 0.065]
+    - [0.245, 0.07]
+    - [0.235, 0.1]
+    - [0.225, 0.119]
   # Look pose before every pick (#144; DEC-018 §4 step 2, §9): gripper straight down, TCP this high above the
   # target's estimated floor point, J1 aimed at its bearing, gripper open. The scripted expert (#140) and the
   # coordinator use the same values (numbat_kinematics.look). Proposal: height to be checked with the wrist-camera
