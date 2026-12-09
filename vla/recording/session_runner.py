@@ -123,6 +123,23 @@ def _anti_clump_order(items, rng, max_run=2):
     return ordered
 
 
+def _redraw_inside(contains, zone, rb, tb, r_step, t_step, rng, *, bin_tries=50, zone_tries=5000):
+    """A pose inside ``contains``: first in bin (rb, tb), then anywhere in ``zone``; returns (r, theta, rb, tb)."""
+    for _ in range(bin_tries):
+        r_mm = round(zone.r_min_mm + (rb + rng.random()) * r_step, 2)
+        theta_deg = round(zone.theta_min_deg + (tb + rng.random()) * t_step, 2)
+        if contains(r_mm, theta_deg):
+            return r_mm, theta_deg, rb, tb
+    for _ in range(zone_tries):
+        r_mm = round(rng.uniform(zone.r_min_mm, zone.r_max_mm), 2)
+        theta_deg = round(rng.uniform(zone.theta_min_deg, zone.theta_max_deg), 2)
+        if contains(r_mm, theta_deg):
+            rb_new = min(int((r_mm - zone.r_min_mm) / r_step), round((zone.r_max_mm - zone.r_min_mm) / r_step) - 1)
+            tb_new = min(int((theta_deg - zone.theta_min_deg) / t_step), round((zone.theta_max_deg - zone.theta_min_deg) / t_step) - 1)
+            return r_mm, theta_deg, rb_new, tb_new
+    raise ValueError("No pose inside the pick zone found; check pick_zone_polygon_m against the schedule zone")
+
+
 def generate_schedule(
     config: SessionConfig,
     *,
@@ -130,8 +147,13 @@ def generate_schedule(
     episodes_per_class=None,
     zone: FeasibleZone = FeasibleZone(),
     objects_catalog=None,
+    contains: Callable[[float, float], bool] | None = None,
 ):
-    """Generate a seeded, stratified, anti-clumped episode schedule."""
+    """Generate a seeded, stratified, anti-clumped episode schedule.
+
+    ``contains(r_mm, theta_deg)`` (optional, #140) restricts poses to the measured pick zone: a pose outside it is
+    re-drawn in its (r, theta) bin, then anywhere in ``zone``. Without it the schedule is unchanged.
+    """
     if config.task_type not in ("pick", "place"):
         raise ValueError("task_type must be 'pick' or 'place'")
     if config.split == "test":
@@ -232,6 +254,9 @@ def generate_schedule(
         else:
             r_mm = round(zone.r_min_mm + (rb + rng.random()) * r_step, 2)
             theta_deg = round(zone.theta_min_deg + (tb + rng.random()) * t_step, 2)
+        if contains is not None and not contains(r_mm, theta_deg):
+            r_mm, theta_deg, rb, tb = _redraw_inside(contains, zone, rb, tb, r_step, t_step, rng)
+            is_edge = rb in (0, r_bins - 1) or tb in (0, t_bins - 1)
 
         cls = item["class_id"]
         obj_info = catalog[cls]
@@ -401,6 +426,9 @@ class SessionRunner:
                     return summary
                 self.arm.reset_for_episode(ep)
                 meta = build_episode_metadata(self.config, ep, success=True)
+                updates = getattr(self.arm, "episode_metadata_updates", None)
+                if callable(updates):
+                    meta.update(updates())   # values the arm actually used (#140: adjusted look pose)
                 self.arm.start_recording(meta)
                 ok, reason = self.arm.execute_expert(ep)
                 if ok:

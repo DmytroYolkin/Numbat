@@ -110,6 +110,31 @@ export. Keep them for diagnosis or remove them explicitly after review. Discard 
 deletes previously committed episodes. Do not mix independent recorders into one source
 directory while exporting; export after recording has stopped.
 
+## Scripted pick expert (#140)
+
+`pick_expert.py` is the `SessionRunner` arm backend for scripted pick demos (DEC-018).
+It reads everything from `config/robot.yaml` and **does not move** while any of it is `TBD`:
+
+| Value | Key | Source |
+|---|---|---|
+| Pick zone (object poses) | `arm.pick_zone_polygon_m` | #139 |
+| Staging pose (way in / out of the zone) | `arm.staging_tcp_m` | #139 robot check |
+| Grasp values per class | `arm.grasp_by_class` | EC-02, #21 |
+| Look pose | `arm.look_pose` | #144 |
+
+Every command passes `numbat_kinematics.feasibility.check_trajectory_collision_free`
+(Orbbec, LIMO body and wrist-camera keep-outs, #139) before it is sent; a failure raises
+`CollisionRisk` and sends nothing. Near the zone edge, look-pose errors, recovery shifts and
+DART pushes are reduced instead; the look-pose values actually used go into the episode metadata.
+Build schedules with `schedule_zone_from_polygon()` and `generate_schedule(..., contains=...)`.
+
+```bash
+python vla/recording/pick_expert.py --mock-g2 --out reports/assets/140   # 324-trial mock sweep, no robot
+```
+
+The mock fills the `TBD` gripper values with `MOCK_GRASP_OVERRIDES` (mock transport only).
+A mock pass is not gate G2: G2 runs on the robot.
+
 ## Export and train
 
 ```bash
