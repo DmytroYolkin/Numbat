@@ -10,7 +10,7 @@
 
 **Goal / acceptance:** Load SmolVLA on the lab Jetson and time at least 100 warmed-up forward passes. Record p50/p95/p99, peak RAM, power mode and the working runtime versions. Use the resulting evidence to propose the runtime pins.
 
-**Result:** Preflight and measurement preparation only. SSH reached the robot address, but the client stopped at host-key verification. No Jetson inference timings or runtime selection are available.
+**Result:** Preflight and measurement preparation only. The robot terminal confirmed the ED25519 fingerprint. Key-only SSH authentication was rejected, so the hardware audit awaits an authenticated session. Jetson inference timings and runtime selection are pending.
 
 ### What we did
 
@@ -26,6 +26,7 @@
 | 2 | CPU smoke and benchmark control flow using a stub policy and real Torch tensors | Default 1 pass preserved. The 10-warmup / 100-run case performed 110 forwards and returned 100 samples with ordered percentiles. |
 | 3 | VLA lock tests, Python 3.12 in network-isolated Jazzy dev container | 11 passed. The pretrained-model smoke suite requires a separate LeRobot environment. |
 | 4 | VLA lock tests, existing macOS Python 3.10 environment | Collection failed because the suite imports the Python 3.11+ standard library module `tomllib`. Trial 3 used the supported interpreter. |
+| 5 | Compared the fingerprint from the physical Jetson terminal with the network key and retried SSH | Fingerprint matched. The SSH server rejected key-only authentication and offered password authentication. |
 
 ### Candidate paths
 
@@ -46,9 +47,9 @@ Retain the existing runtime pins while compatibility is measured. Benchmarks use
 
 ### Report-ready summary
 
-The documented Jetson host cannot install the pinned LeRobot package with its system Python. The smoke harness can now capture comparable forward-pass timings when a compatible runtime is available. The lab test is pending SSH host identity verification.
+The documented Jetson host cannot install the pinned LeRobot package with its system Python. The smoke harness can now capture comparable forward-pass timings when a compatible runtime is available. The lab test is pending an authenticated SSH session.
 
 ### Follow-ups
 
-- Verify the SSH fingerprint independently and inventory the parked Jetson.
+- Inventory the parked Jetson through an authenticated SSH session.
 - Run one warmed forward pass in each viable runtime before scheduling the 100-run measurement.
