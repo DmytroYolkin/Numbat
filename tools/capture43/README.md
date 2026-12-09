@@ -19,3 +19,16 @@ They are lab tooling, not ROS packages: there is no colcon build and nothing is 
 | `arm_release.py` | Releases all servos, so **support the arm first**. |
 
 All motion goes through `web_teleop.py`, so its caps, deadman and E-STOP always apply.
+
+## #44 labelling and pilot training (run on a dev PC with a GPU)
+
+These scripts turn the captured sessions into reviewed labels and a pilot model (see [`reports/44-label-and-split-own-frames-parent-batch-sub-issues.md`](../../reports/44-label-and-split-own-frames-parent-batch-sub-issues.md)). All outputs go under the dataset folder (`robot-captures/…`), never into git. Weights (`yolov8x-worldv2.pt`, `sam2.1_b.pt`, `yolo11n-seg.pt`) live in a folder passed as `--weights`.
+
+| Script | What it does |
+|---|---|
+| `prepare_labelling.py <captures> <out>` | Runs `numbat-dataset extract` per session, applies `qa/exclude.json`, writes `manifest.json` and CVAT batches. Run it in `numbat-dev:jazzy` because it needs rosbag2. |
+| `prelabel.py <out> --weights DIR` | Writes draft polygons: blob and YOLO-World proposals, SAM 2.1 masks, CLIP class or background. Output is `cvat/batch-N-prelabels-coco.json`. These are drafts only. |
+| `depth_filter.py <out>` | Drops drafts whose 90th-percentile height is more than 0.14 m above the RANSAC floor plane from registered depth. |
+| `review_sheets.py <out>` | Writes numbered review sheets (8 frames each) and defines the `review/edits.txt` format: `n=c` changes the class, `n=x` deletes, `a=c` accepts a candidate, `+c(x1,y1,x2,y2)` adds an object with SAM. |
+| `apply_review.py <out> --weights DIR` | Applies `edits.txt` and writes `review/final.json`, `cvat/batch-N-reviewed-coco.json` (for the human pass) and the Ultralytics `yolo/` dataset split by session. |
+| `train_pilot.py <out> --weights yolo11n-seg.pt` | Trains YOLO-seg into `runs/<name>/`, then scores the test split with Ultralytics val and `numbat-detection-eval` (PER-01). Use `--eval-only` to score again without training. |
