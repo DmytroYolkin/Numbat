@@ -50,7 +50,7 @@
 | Wrist camera (icSpring) | `/dev/video0`, `/dev/video1` (`usb-icSpring_icspring_camera_20240307110322-video-index0/1`, USB `2993:0858`) | Present on USB; FPS & calibration under `#14`/`#22` | **OPEN_OK** without `sudo` (`video` group) |
 | Arm serial (myCobot 280 M5) | `/dev/ttyACM0` (CH `1a86:55d4`) | `pymycobot 4.0.6`, firmware `7.2`, `19.97 Hz` polling (`#20`) | **OPEN_OK** without `sudo` (`dialout` group) |
 | Base motor UART (`limo_base`) | `/dev/ttyTHS0`; `/odom`, `/imu`, `/limo_status`, `/cmd_vel` | `/odom` `49.97 Hz`, `/imu` `100.14 Hz`, `/limo_status` `2.00 Hz` (`12.3 V`) | **OPEN_OK** without `sudo` (`dialout` group) |
-| LiDAR (YDLidar) | `/dev/ttyUSB0` (CP210x `10c4:ea60`); `/limo_cobot_3363/scan` | `0 Hz` in 5 s isolated probe (startup/config to verify in `#23`/`#136`) | **OPEN_OK** without `sudo` (`dialout` group) |
+| LiDAR (YDLidar) | `/dev/ttyUSB0` (CP210x `10c4:ea60`) → `/dev/ydlidar`; `/limo_cobot_3363/scan` | **`6.19 Hz`** (`31` scans / `5.0 s`, `664` beams, `430` valid, `0.105–5.125 m`, `frame_id = limo_cobot_3363/laser_frame`; requires `--device /dev/ttyUSB0:/dev/ydlidar` because `ydlidar.yaml` binds `/dev/ydlidar`) | **OPEN_OK** without `sudo` (`dialout` group) |
 | Gamepad | `/dev/input/js*` | Absent (no gamepad attached on robot) | N/A |
 | Group storage | `/group`, `/group/bags` | **Absent** on host and in audited images | N/A |
 | Fallback NVMe storage | `/home/agilex` (`/dev/nvme0n1p1`) | **`18 GiB` free** (`98G` total, `76G` used, `82%`), **`600 MB/s`** write speed (`256 MiB`, `conv=fdatasync`, `0.447 s`) — >32× the `18.4 MB/s` VLA staging budget | **Writable** by `agilex` |
@@ -60,7 +60,9 @@
 |---|---|---|---|
 | 1 | `tools/ec06_env_check.py --json --skip-venv --group-dir /group` in `ros2-jazzy-limo-arm:20261126` | Exit `0`; Jazzy, Python `3.12.3`, `slam_toolbox 2.8.5`, `pymycobot 4.0.6`; `/group` absent | Isolated container lacked `usb_cam`, `joy`, `nav2_*`, CUDA/Torch. |
 | 2 | Host ML + non-root `/dev` + `dd` write-speed + `limo-lab:jazzy-cam` audit | CUDA `11.4`, TRT `8.5.2.2`, PyTorch `2.1.0` (`cuda=True`), Docker `nvidia` default runtime; `OPEN_OK` on all 5 `/dev/*` nodes; `600 MB/s` write speed; `limo-lab:jazzy-cam` has `usb_cam` + `nav2_*` + `robot_localization` | Closed ML, device-access, disk-speed, and missing-ROS-package inventory gaps. |
-| 3 | 5 s stationary `limo_base` + `lidar.launch.py` rate probe (`ROS_DOMAIN_ID=91`) | `/odom` `49.97 Hz`, `/imu` `100.14 Hz`, `/limo_status` `2.00 Hz` (`12.3 V`), `/scan` `0.00 Hz` | Base telemetry solid; LiDAR launch needs dedicated check in `#23`. |
+| 3 | 5 s stationary `limo_base` + `lidar.launch.py` rate probe (`ROS_DOMAIN_ID=91`) | `/odom` `49.97 Hz`, `/imu` `100.14 Hz`, `/limo_status` `2.00 Hz` (`12.3 V`), `/scan` `0.00 Hz` | Base telemetry solid; `/scan` failed because `ydlidar.yaml` expects `/dev/ydlidar`. |
+| 4 | `lidar.launch.py` with `--device /dev/ttyUSB0:/dev/ydlidar` | **`6.19 Hz`** (`31` scans / `5.0 s`, `664` beams, `430` valid, `0.105–5.125 m`) | Confirmed within `6–12 Hz` spec. |
+| 5 | Lab safety-layer probe on `limo_base` (`296` `/odom` msgs; local `robot-captures/2026-12-07_15-34-02-safety-layer-check/safety-summary.json`) | `cmd = 0.60 m/s` → **`0.665 m/s`** (**NO `0.4 m/s` clamp**); `cmd = 2.0 rad/s` → **`2.045 rad/s`** (**NO `1.5 rad/s` clamp**); watchdog stop after silence **`0.761 s`** linear / **`0.621 s`** angular | Watchdog timeout works (~`0.5 s` + decel), but `limo_base` does **not** enforce speed caps. |
 
 ### Errors and fixes
 | Problem | Cause (found / suspected) | Fix or workaround |
@@ -77,7 +79,7 @@
 
 ### Adjustments
 - Lab camera launch (`#135`, `#136`, `docs/topics.md`): `limo_jazzy_bringup/launch/camera.launch.py` defaults to `depth_registration:=false` under `/limo_cobot_3363/limo_camera/*`; perception/capture must override `depth_registration:=true` and map topics explicitly.
-- Lab safety-layer numeric clamp verification (`0.4 m/s`, `1.5 rad/s`, `0.5 s` timeout) remains deferred to live driving tests under `#23`/`#54` (no unsupervised base motion in `#19`).
+- Lab safety-layer (`G-10`, `#23`, `#54`, `SAF-01`): `limo_base` enforces the `cmd_vel` watchdog timeout (`0.761 s` linear / `0.621 s` angular to full stop after silence), **but does NOT enforce `0.4 m/s` or `1.5 rad/s` speed caps** (`0.665 m/s` and `2.045 rad/s` measured). Numbat must enforce `SAF-01` (`≤ 0.3 m/s`) in its own Nav2, velocity-smoother, and teleop layers.
 
 ### Evidence
 - Raw EC-06 checker output: local ignored folder `robot-captures/2026-12-07-ec06/`.
@@ -89,5 +91,9 @@ EC-06 (`#19`) audited the robot's installed ROS 2 Jazzy images (`ros2-jazzy-limo
 
 ### Follow-ups
 - `#136` Reconcile lab namespace `/limo_cobot_3363/*` and `docs/topics.md` (and verify `/scan` startup).
-- `#23` / `#24` Verify LiDAR `/scan` rate, lab safety-layer limits, and `apriltag_ros` / `explore_lite` source builds.
+- `#23` / `#24` Verify `apriltag_ros` / `explore_lite` source builds.
 - `#14` / `#22` Wrist camera FPS (`YUY2`/`MJPG` with base camera active) and fisheye calibration.
+
+## Update 2026-12-09
+
+Imported Nazar’s December 7 measurements from commit `d735d8b`. Trials 3–5 preserve the failed LiDAR launch, the successful device mapping, and the measured driver watchdog and lack of speed clamping. The device table and adjustments reflect the same session and setup above. The raw capture is stored outside Git and was unavailable for this report integration.
