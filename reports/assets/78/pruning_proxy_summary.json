@@ -1,0 +1,264 @@
+{
+  "mode": "proxy",
+  "model": "SwiGLUProxyVLA",
+  "python": "3.12.4",
+  "torch": "2.7.0+cpu",
+  "baseline_params": 6323975,
+  "baseline_fp16_mib": 12.062,
+  "baseline_latency_cpu": {
+    "runs": 100,
+    "p50_ms": 35.632,
+    "p95_ms": 47.335,
+    "p99_ms": 57.541,
+    "max_ms": 57.541,
+    "hz_from_mean": 28.14
+  },
+  "sensitivity": [
+    {
+      "block": "blocks.0",
+      "intermediate_size": 1024,
+      "ratios": {
+        "0.10": {
+          "mse": 0.000376527908125094,
+          "max_abs_diff": 0.07897764444351196,
+          "kept_channels": 920
+        },
+        "0.20": {
+          "mse": 0.000695290065237454,
+          "max_abs_diff": 0.08434301614761353,
+          "kept_channels": 816
+        }
+      }
+    },
+    {
+      "block": "blocks.1",
+      "intermediate_size": 1024,
+      "ratios": {
+        "0.10": {
+          "mse": 0.00033439162320324353,
+          "max_abs_diff": 0.06774628162384033,
+          "kept_channels": 920
+        },
+        "0.20": {
+          "mse": 0.0006227566062339715,
+          "max_abs_diff": 0.09123528003692627,
+          "kept_channels": 816
+        }
+      }
+    },
+    {
+      "block": "blocks.2",
+      "intermediate_size": 1024,
+      "ratios": {
+        "0.10": {
+          "mse": 0.000275357360286372,
+          "max_abs_diff": 0.06364792585372925,
+          "kept_channels": 920
+        },
+        "0.20": {
+          "mse": 0.0005299461047564234,
+          "max_abs_diff": 0.09627336263656616,
+          "kept_channels": 816
+        }
+      }
+    },
+    {
+      "block": "blocks.3",
+      "intermediate_size": 1024,
+      "ratios": {
+        "0.10": {
+          "mse": 0.00036075461389763013,
+          "max_abs_diff": 0.07199239730834961,
+          "kept_channels": 920
+        },
+        "0.20": {
+          "mse": 0.0007437369812812124,
+          "max_abs_diff": 0.11542391777038574,
+          "kept_channels": 816
+        }
+      }
+    },
+    {
+      "block": "blocks.4",
+      "intermediate_size": 1024,
+      "ratios": {
+        "0.10": {
+          "mse": 0.0002286331940974508,
+          "max_abs_diff": 0.0570908784866333,
+          "kept_channels": 920
+        },
+        "0.20": {
+          "mse": 0.0006544964627495834,
+          "max_abs_diff": 0.10114908218383789,
+          "kept_channels": 816
+        }
+      }
+    },
+    {
+      "block": "blocks.5",
+      "intermediate_size": 1024,
+      "ratios": {
+        "0.10": {
+          "mse": 0.00020056458722267833,
+          "max_abs_diff": 0.056289076805114746,
+          "kept_channels": 920
+        },
+        "0.20": {
+          "mse": 0.00040998618517603194,
+          "max_abs_diff": 0.08146047592163086,
+          "kept_channels": 816
+        }
+      }
+    }
+  ],
+  "variants": {
+    "prune_10pct": {
+      "chosen_ratios": {
+        "blocks.0": 0.0923,
+        "blocks.1": 0.0975,
+        "blocks.2": 0.1057,
+        "blocks.3": 0.0892,
+        "blocks.4": 0.0951,
+        "blocks.5": 0.1202
+      },
+      "pruning": {
+        "params_before": 6323975,
+        "params_after": 5855815,
+        "param_reduction_pct": 7.4,
+        "fp16_mib_before": 12.062,
+        "fp16_mib_after": 11.1691,
+        "blocks": [
+          {
+            "name": "blocks.0",
+            "before": 1024,
+            "after": 928,
+            "actual_ratio": 0.0938
+          },
+          {
+            "name": "blocks.1",
+            "before": 1024,
+            "after": 928,
+            "actual_ratio": 0.0938
+          },
+          {
+            "name": "blocks.2",
+            "before": 1024,
+            "after": 912,
+            "actual_ratio": 0.1094
+          },
+          {
+            "name": "blocks.3",
+            "before": 1024,
+            "after": 936,
+            "actual_ratio": 0.0859
+          },
+          {
+            "name": "blocks.4",
+            "before": 1024,
+            "after": 928,
+            "actual_ratio": 0.0938
+          },
+          {
+            "name": "blocks.5",
+            "before": 1024,
+            "after": 904,
+            "actual_ratio": 0.1172
+          }
+        ]
+      },
+      "recovery": {
+        "lr": 5e-05,
+        "lr_divisor": 20.0,
+        "steps": 15,
+        "mse_before": 0.001308170865689005,
+        "mse_after": 0.002069689780473709,
+        "max_abs_before": 0.15134736895561218,
+        "max_abs_after": 0.15608087182044983,
+        "recovery_pct": -58.21
+      },
+      "latency_cpu": {
+        "runs": 100,
+        "p50_ms": 35.054,
+        "p95_ms": 52.755,
+        "p99_ms": 59.147,
+        "max_ms": 59.147,
+        "hz_from_mean": 28.18
+      },
+      "p50_speedup": 1.016
+    },
+    "prune_20pct": {
+      "chosen_ratios": {
+        "blocks.0": 0.1846,
+        "blocks.1": 0.195,
+        "blocks.2": 0.2114,
+        "blocks.3": 0.1784,
+        "blocks.4": 0.1902,
+        "blocks.5": 0.2403
+      },
+      "pruning": {
+        "params_before": 6323975,
+        "params_after": 5375335,
+        "param_reduction_pct": 15.0,
+        "fp16_mib_before": 12.062,
+        "fp16_mib_after": 10.2526,
+        "blocks": [
+          {
+            "name": "blocks.0",
+            "before": 1024,
+            "after": 832,
+            "actual_ratio": 0.1875
+          },
+          {
+            "name": "blocks.1",
+            "before": 1024,
+            "after": 824,
+            "actual_ratio": 0.1953
+          },
+          {
+            "name": "blocks.2",
+            "before": 1024,
+            "after": 808,
+            "actual_ratio": 0.2109
+          },
+          {
+            "name": "blocks.3",
+            "before": 1024,
+            "after": 840,
+            "actual_ratio": 0.1797
+          },
+          {
+            "name": "blocks.4",
+            "before": 1024,
+            "after": 832,
+            "actual_ratio": 0.1875
+          },
+          {
+            "name": "blocks.5",
+            "before": 1024,
+            "after": 776,
+            "actual_ratio": 0.2422
+          }
+        ]
+      },
+      "recovery": {
+        "lr": 5e-05,
+        "lr_divisor": 20.0,
+        "steps": 15,
+        "mse_before": 0.0031430073508194514,
+        "mse_after": 0.0020877809662904058,
+        "max_abs_before": 0.22789372503757477,
+        "max_abs_after": 0.12440536916255951,
+        "recovery_pct": 33.57
+      },
+      "latency_cpu": {
+        "runs": 100,
+        "p50_ms": 33.869,
+        "p95_ms": 56.294,
+        "p99_ms": 79.948,
+        "max_ms": 79.948,
+        "hz_from_mean": 28.35
+      },
+      "p50_speedup": 1.052
+    }
+  }
+}
