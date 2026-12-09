@@ -5,6 +5,7 @@ Runs inside a VLA environment (vla/env/train or vla/env/jetson), never in the RO
 
     python vla/env/smoke.py                      # CPU, pinned lerobot/smolvla_base revision
     python vla/env/smoke.py --device cuda --json smoke.json
+    python vla/env/smoke.py --device cuda --warmup 10 --runs 100 --json benchmark.json
 
 Steps: print the versions, load the SmolVLA config, load the policy weights, build the
 pre/post-processors, feed one synthetic observation (3 cameras, 6 joint values, instruction)
@@ -19,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -80,7 +82,9 @@ def synthetic_batch(config, torch) -> dict:
     return batch
 
 
-def run(repo: str, revision: str, device: str) -> dict:
+def run(repo: str, revision: str, device: str, *, warmup: int = 0, runs: int = 1) -> dict:
+    if warmup < 0 or runs < 1:
+        raise ValueError("warmup must be nonnegative and runs must be positive")
     timings: dict[str, float] = {}
     result: dict = {"repo": repo, "revision": revision, "device": device, "versions": versions()}
 
@@ -120,12 +124,33 @@ def run(repo: str, revision: str, device: str) -> dict:
     result["params_m"] = round(sum(p.numel() for p in policy.parameters()) / 1e6, 1)
 
     batch = preprocess(synthetic_batch(config, torch))
-    t0 = time.perf_counter()
+    cuda = device.startswith("cuda")
+    forward_ms = []
     with torch.inference_mode():
-        chunk = policy.predict_action_chunk(batch)
-    if device.startswith("cuda"):
-        torch.cuda.synchronize()
-    timings["forward_s"] = time.perf_counter() - t0
+        for _ in range(warmup):
+            policy.predict_action_chunk(batch)
+        if cuda:
+            torch.cuda.synchronize(device)
+        for _ in range(runs):
+            t0 = time.perf_counter()
+            chunk = policy.predict_action_chunk(batch)
+            if cuda:
+                torch.cuda.synchronize(device)
+            forward_ms.append((time.perf_counter() - t0) * 1000)
+    timings["forward_s"] = forward_ms[0] / 1000
+    if warmup or runs > 1:
+        p50 = p95 = p99 = forward_ms[0]
+        if runs > 1:
+            cuts = statistics.quantiles(forward_ms, n=100, method="inclusive")
+            p50, p95, p99 = cuts[49], cuts[94], cuts[98]
+        result["benchmark"] = {
+            "warmup": warmup,
+            "runs": runs,
+            "p50_ms": p50,
+            "p95_ms": p95,
+            "p99_ms": p99,
+            "forward_ms": forward_ms,
+        }
     actions = postprocess(chunk)
 
     action_dim = config.output_features["action"].shape[0]
@@ -134,8 +159,8 @@ def run(repo: str, revision: str, device: str) -> dict:
     result["finite"] = bool(torch.isfinite(actions).all())
     result["timings_s"] = {k: round(v, 2) for k, v in timings.items()}
     result["peak_rss_mb"] = None if (rss := peak_rss_mb()) is None else round(rss)
-    if device.startswith("cuda"):
-        result["peak_cuda_mb"] = round(torch.cuda.max_memory_allocated() / 2**20)
+    if cuda:
+        result["peak_cuda_mb"] = round(torch.cuda.max_memory_allocated(device) / 2**20)
     result["passed"] = tuple(actions.shape) == expected and result["finite"]
     if not result["passed"]:
         result["error"] = f"expected a finite action chunk of shape {expected}"
@@ -147,10 +172,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=MODEL_REPO, help="Hugging Face repo of a SmolVLA policy")
     parser.add_argument("--revision", default=MODEL_REVISION, help="commit of the repo (pinned)")
     parser.add_argument("--device", default="cpu", help="cpu | cuda | cuda:N")
+    parser.add_argument("--warmup", type=int, default=0, help="untimed forward passes")
+    parser.add_argument("--runs", type=int, default=1, help="timed forward passes")
     parser.add_argument("--json", type=Path, help="write the result here")
     args = parser.parse_args(argv)
 
-    result = run(args.repo, args.revision, args.device)
+    if args.warmup < 0 or args.runs < 1:
+        parser.error("--warmup must be nonnegative and --runs must be positive")
+    result = run(args.repo, args.revision, args.device, warmup=args.warmup, runs=args.runs)
     text = json.dumps(result, indent=2)
     print(text)
     if args.json:
