@@ -1,95 +1,165 @@
 {
-  "mode": "mock_g2",
-  "g2": {
-    "total_trials": 108,
-    "successes": 108,
+  "mode": "mock_sweep",
+  "polygon_source": "DEFAULT_SAFE_POLYGON_BF (#139)",
+  "look_pose_height_m": 0.12,
+  "regions_base_footprint_m": [
+    [
+      0.2162,
+      -0.0015
+    ],
+    [
+      0.1935,
+      0.154
+    ],
+    [
+      0.1935,
+      -0.144
+    ],
+    [
+      0.2414,
+      0.0763
+    ],
+    [
+      0.2389,
+      -0.0792
+    ],
+    [
+      0.1935,
+      0.0504
+    ],
+    [
+      0.1935,
+      -0.0533
+    ],
+    [
+      0.196,
+      0.1022
+    ],
+    [
+      0.2515,
+      0.0244
+    ]
+  ],
+  "mock_eval": {
+    "total_trials": 324,
+    "successes": 324,
     "overall_rate": 1.0,
     "wilson_95_ci": [
-      0.9657,
+      0.9883,
       1.0
     ],
     "min_region_rate": 1.0,
-    "g2_proposal_pass": true,
-    "cycle_time_p50_s": 5.6,
+    "min_class_rate": 1.0,
+    "mock_criteria_met": true,
+    "cycle_time_p50_s": 5.2,
+    "classes": {
+      "eraser": {
+        "trials": 108,
+        "successes": 108,
+        "rate": 1.0,
+        "wilson_95_ci": [
+          0.9657,
+          1.0
+        ]
+      },
+      "glue_stick": {
+        "trials": 108,
+        "successes": 108,
+        "rate": 1.0,
+        "wilson_95_ci": [
+          0.9657,
+          1.0
+        ]
+      },
+      "screwdriver": {
+        "trials": 108,
+        "successes": 108,
+        "rate": 1.0,
+        "wilson_95_ci": [
+          0.9657,
+          1.0
+        ]
+      }
+    },
     "regions": {
-      "r0_t0": {
-        "trials": 12,
-        "successes": 12,
+      "R1": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       },
-      "r0_t1": {
-        "trials": 12,
-        "successes": 12,
+      "R2": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       },
-      "r0_t2": {
-        "trials": 12,
-        "successes": 12,
+      "R3": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       },
-      "r1_t0": {
-        "trials": 12,
-        "successes": 12,
+      "R4": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       },
-      "r1_t1": {
-        "trials": 12,
-        "successes": 12,
+      "R5": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       },
-      "r1_t2": {
-        "trials": 12,
-        "successes": 12,
+      "R6": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       },
-      "r2_t0": {
-        "trials": 12,
-        "successes": 12,
+      "R7": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       },
-      "r2_t1": {
-        "trials": 12,
-        "successes": 12,
+      "R8": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       },
-      "r2_t2": {
-        "trials": 12,
-        "successes": 12,
+      "R9": {
+        "trials": 36,
+        "successes": 36,
         "rate": 1.0,
         "wilson_95_ci": [
-          0.7575,
+          0.9036,
           1.0
         ]
       }
@@ -99,6 +169,6 @@
     "completed": 6,
     "successes": 6,
     "saved_episodes": 6,
-    "published_labels": 352
+    "published_labels": 316
   }
 }
