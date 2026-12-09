@@ -18,7 +18,7 @@ from pathlib import Path
 import random
 import sys
 import time
-from typing import Any, Protocol, Sequence
+from typing import Any, Callable, Protocol, Sequence
 
 import numpy as np
 
@@ -27,8 +27,9 @@ for _extra in (_REPO_ROOT / "config", _REPO_ROOT / "ros2_ws" / "src" / "numbat_k
     if _extra.exists() and str(_extra) not in sys.path:
         sys.path.insert(0, str(_extra))
 
-from numbat_config import load_config  # noqa: E402
+from numbat_config import ConfigError, is_tbd, load_config  # noqa: E402
 from numbat_kinematics.core import ArmKinematics, Mount  # noqa: E402
+from numbat_kinematics.feasibility import check_trajectory_collision_free, class_grasp_heights_m  # noqa: E402
 from numbat_kinematics.ik import TopDownIK, Unreachable, wrap_pi  # noqa: E402
 from numbat_kinematics.look import LookPlanner, LookPoseConfig  # noqa: E402
 
@@ -38,23 +39,23 @@ except ImportError:
     from session_runner import FeasibleZone, ScheduledEpisode, SessionConfig, SessionRunner, generate_schedule  # type: ignore[no-redef]
 
 
-# Safe all-class all-yaw polygon in base_footprint (20 mm bumper clearance, #139 / PR #200).
-# Used in mock G2 runs when config/robot.yaml still has arm.pick_zone_polygon_m: TBD.
-DEFAULT_SAFE_POLYGON_BF: tuple[tuple[float, float], ...] = (
-    (0.191, -0.157),
-    (0.201, -0.147),
-    (0.240, -0.078),
-    (0.250, -0.044),
-    (0.254, 0.020),
-    (0.245, 0.069),
-    (0.220, 0.127),
-    (0.191, 0.167),
-)
+def _floor_shift(z_m: float) -> np.ndarray:
+    """``arm_base`` -> arm frame (same axes, origin moved down to the floor), as in ``numbat_kinematics``."""
+    m = np.eye(4, dtype=float)
+    m[2, 3] = -float(z_m)
+    return m
+
+
+GRASP_KEYS = ("pre_grasp_offset_m", "open_value", "close_value", "holding_threshold", "yaw_symmetry_deg", "handle_offset_m")
+
+
+class CollisionRisk(RuntimeError):
+    """A planned arm move fails ``check_trajectory_collision_free`` (#139 keep-outs); nothing was sent."""
 
 
 @dataclass(frozen=True)
 class GraspParams:
-    """Per-class grasp parameters derived from ``config/objects.yaml`` and ``config/robot.yaml``."""
+    """Per-class grasp parameters from ``config/robot.yaml`` ``arm.grasp_by_class`` (DEC-010)."""
 
     grasp_height_m: float
     pre_grasp_offset_m: float
@@ -63,76 +64,55 @@ class GraspParams:
     holding_threshold: float
     yaw_symmetry_deg: float
     handle_offset_m: float = 0.0
-    calibration_source: str = "objects.yaml"
-
-
-def _infer_vertical_mm(size_mm: dict[str, Any]) -> float:
-    if "height" in size_mm and "min" in size_mm["height"]:
-        return float(size_mm["height"]["min"])
-    if "diameter" in size_mm and "min" in size_mm["diameter"]:
-        return float(size_mm["diameter"]["min"])
-    if "longest_side" in size_mm and "max" in size_mm["longest_side"]:
-        return float(size_mm["longest_side"]["max"]) * 0.75
-    if "handle_width" in size_mm and "min" in size_mm["handle_width"]:
-        return float(size_mm["handle_width"]["min"])
-    raise ValueError(f"Cannot infer vertical grasp dimension from size_mm: {size_mm}")
-
-
-def _infer_width_mm(size_mm: dict[str, Any]) -> float:
-    for key in ("width", "handle_width", "diameter"):
-        if key in size_mm and isinstance(size_mm[key], dict):
-            if "max" in size_mm[key]:
-                return float(size_mm[key]["max"])
-            if "min" in size_mm[key]:
-                return float(size_mm[key]["min"])
-    if "longest_side" in size_mm and "max" in size_mm["longest_side"]:
-        return float(size_mm["longest_side"]["max"]) * 0.75
-    return 25.0
+    calibration_source: str = "robot.yaml"
 
 
 def grasp_params_from_config(
     class_id: str,
     config_dir: Path | None = None,
     *,
-    min_height_m: float = 0.006,
-    close_override: float | None = None,
-    holding_override: float | None = None,
+    overrides: dict[str, float] | None = None,
 ) -> GraspParams:
-    """Derive grasp parameters from ``config/objects.yaml`` + ``config/robot.yaml`` (#139 / DEC-010)."""
+    """Grasp parameters for ``class_id`` from ``robot.yaml`` ``arm.grasp_by_class`` (#140, DEC-010).
+
+    They live in robot.yaml, not objects.yaml, so the frozen object spec (DEC-019) is untouched (as DEC-017 did for
+    detection ranges).
+
+    The grasp height is the one the #139 feasibility map was computed for (``class_grasp_heights_m``), so the
+    expert never grasps at a height the pick zone was not checked for. ``overrides`` replaces values that are
+    still TBD (mock runs only); a TBD value without an override raises ``ConfigError`` instead of being guessed.
+    """
     cfg = load_config(config_dir or (_REPO_ROOT / "config"))
-    obj_cfg = cfg.object_class(class_id)
-    size_mm = obj_cfg["size_mm"]
-    grasp_cfg = obj_cfg.get("grasp") if isinstance(obj_cfg.get("grasp"), dict) else {}
-
-    if "grasp_height_m" in grasp_cfg and grasp_cfg["grasp_height_m"] != "TBD":
-        grasp_height_m = float(grasp_cfg["grasp_height_m"])
-    else:
-        grasp_height_m = max(min_height_m, round((_infer_vertical_mm(size_mm) * 0.5) / 1000.0, 4))
-
-    max_open_mm = cfg.robot["arm"].get("gripper_max_opening_mm")
-    max_open_val = float(max_open_mm) if isinstance(max_open_mm, (int, float)) else 42.0
-    width_mm = _infer_width_mm(size_mm)
-    open_value = round(max(0.35, min(0.98, (width_mm + 10.0) / max_open_val)), 3)
-
-    default_sym = 360.0 if class_id == "screwdriver" else (90.0 if class_id == "small_block" else 180.0)
-    yaw_sym = float(grasp_cfg["yaw_symmetry_deg"]) if ("yaw_symmetry_deg" in grasp_cfg and grasp_cfg["yaw_symmetry_deg"] != "TBD") else default_sym
-
-    has_close = "close_value" in grasp_cfg and grasp_cfg["close_value"] != "TBD"
-    has_hold = "holding_threshold" in grasp_cfg and grasp_cfg["holding_threshold"] != "TBD"
-    close_value = float(grasp_cfg["close_value"]) if has_close else (float(close_override) if close_override is not None else 0.35)
-    holding_threshold = float(grasp_cfg["holding_threshold"]) if has_hold else (float(holding_override) if holding_override is not None else 0.15)
-    pre_grasp_offset_m = float(grasp_cfg["pre_grasp_offset_m"]) if ("pre_grasp_offset_m" in grasp_cfg and grasp_cfg["pre_grasp_offset_m"] != "TBD") else 0.065
-    handle_offset_m = float(grasp_cfg["handle_offset_m"]) if ("handle_offset_m" in grasp_cfg and grasp_cfg["handle_offset_m"] != "TBD") else 0.0
-
-    source = "objects.yaml" if (has_close and has_hold) else "objects.yaml+tbd_close_fallback"
+    cfg.object_class(class_id)   # unknown class -> KeyError
+    by_class = cfg.robot["arm"].get("grasp_by_class") or {}
+    grasp_cfg = by_class.get(class_id)
+    if not isinstance(grasp_cfg, dict):
+        raise ConfigError([f"robot.yaml: arm.grasp_by_class has no entry for {class_id!r} (#140)"])
+    overrides = dict(overrides or {})
+    values: dict[str, float] = {}
+    missing: list[str] = []
+    used_overrides: list[str] = []
+    for key in GRASP_KEYS:
+        raw = grasp_cfg[key]
+        if is_tbd(raw):
+            if key in overrides:
+                values[key] = float(overrides[key])
+                used_overrides.append(key)
+            else:
+                missing.append(f"robot.yaml: arm.grasp_by_class.{class_id}.{key}")
+        else:
+            values[key] = float(raw)
+    if missing:
+        raise ConfigError([f"Value needed but still TBD (measure in #21 / EC-02): {', '.join(missing)}"])
+    source = "robot.yaml: arm.grasp_by_class" + (f" + overrides for TBD: {', '.join(used_overrides)}" if used_overrides else "")
     return GraspParams(
-        grasp_height_m=grasp_height_m,
-        pre_grasp_offset_m=pre_grasp_offset_m,
-        open_value=open_value,
-        close_value=close_value,
-        holding_threshold=holding_threshold,
-        yaw_symmetry_deg=yaw_sym,
-        handle_offset_m=handle_offset_m,
+        grasp_height_m=class_grasp_heights_m(cfg.objects)[class_id],
+        pre_grasp_offset_m=values["pre_grasp_offset_m"],
+        open_value=values["open_value"],
+        close_value=values["close_value"],
+        holding_threshold=values["holding_threshold"],
+        yaw_symmetry_deg=values["yaw_symmetry_deg"],
+        handle_offset_m=values["handle_offset_m"],
         calibration_source=source,
     )
 
@@ -184,6 +164,48 @@ def arm_to_base_footprint_xy(ax: float, ay: float, mount: Mount | None) -> tuple
     return mount.x_m + cm * float(ax) - sm * float(ay), mount.y_m + sm * float(ax) + cm * float(ay)
 
 
+def require_pick_zone_polygon(robot_cfg: dict[str, Any]) -> tuple[tuple[float, float], ...]:
+    """``arm.pick_zone_polygon_m`` (#139); raises ``ConfigError`` while it is TBD, so nothing moves outside it."""
+    poly = load_pick_zone_polygon(robot_cfg)
+    if poly is None or len(poly) < 3:
+        raise ConfigError(["Value needed but still TBD: robot.yaml: arm.pick_zone_polygon_m (#139)"])
+    return poly
+
+
+def schedule_zone_from_polygon(
+    polygon_bf: Sequence[Sequence[float]], mount: Mount | None, *, grid_m: float = 0.002
+) -> tuple[FeasibleZone, Callable[[float, float], bool]]:
+    """Polar bounds (arm frame) around ``polygon_bf`` plus a ``contains(r_mm, theta_deg)`` test for ``generate_schedule``.
+
+    The schedule samples (r, theta) in the arm frame; the polygon is in ``base_footprint``. The bounds come from the
+    polygon interior on a ``grid_m`` grid, so sampling wastes few draws; ``contains`` makes every pose exact.
+    """
+    poly = tuple((float(p[0]), float(p[1])) for p in polygon_bf)
+    xs = np.arange(min(p[0] for p in poly), max(p[0] for p in poly) + 1e-9, grid_m)
+    ys = np.arange(min(p[1] for p in poly), max(p[1] for p in poly) + 1e-9, grid_m)
+    rs: list[float] = []
+    ts: list[float] = []
+    for bx in xs:
+        for by in ys:
+            if point_in_polygon(float(bx), float(by), poly):
+                ax, ay = base_footprint_to_arm_xy(float(bx), float(by), mount)
+                rs.append(math.hypot(ax, ay) * 1000.0)
+                ts.append(math.degrees(math.atan2(ay, ax)))
+    if not rs:
+        raise ValueError("pick_zone_polygon_m has no interior points on the sampling grid")
+    zone = FeasibleZone(
+        r_min_mm=round(min(rs), 1), r_max_mm=round(max(rs), 1),
+        theta_min_deg=round(min(ts), 1), theta_max_deg=round(max(ts), 1),
+    )
+
+    def contains(r_mm: float, theta_deg: float) -> bool:
+        ax = r_mm / 1000.0 * math.cos(math.radians(theta_deg))
+        ay = r_mm / 1000.0 * math.sin(math.radians(theta_deg))
+        return point_in_polygon(*arm_to_base_footprint_xy(ax, ay, mount), poly)
+
+    return zone, contains
+
+
 def select_polygon_regions(polygon_bf: Sequence[Sequence[float]], n_regions: int = 9) -> list[tuple[float, float]]:
     """Select ``n_regions`` well-spaced interior points inside ``polygon_bf`` (base_footprint)."""
     xs = [float(p[0]) for p in polygon_bf]
@@ -228,6 +250,7 @@ class PickControllerConfig:
     dart_yaw_range_deg: tuple[float, float] = (5.0, 10.0)
     dart_duration_s: tuple[float, float] = (0.5, 1.0)
     max_waypoint_ticks: int = 80
+    max_joint_step_deg: float = 5.0   # joint-space moves (carry <-> staging) per tick = #139 collision-check step
 
 
 @dataclass(frozen=True)
@@ -445,6 +468,7 @@ class ScriptedPickExpert:
         ctrl_cfg: PickControllerConfig | None = None,
         look_planner: LookPlanner | None = None,
         polygon_bf: Sequence[Sequence[float]] | None = None,
+        grasp_overrides: dict[str, float] | None = None,
     ) -> None:
         self.kin = kin
         self.ik = ik
@@ -454,8 +478,17 @@ class ScriptedPickExpert:
         self.dt_s = 1.0 / self.cfg.rate_hz
         cfg = load_config(self.config_dir)
         self.look_planner = look_planner or LookPlanner(ik, LookPoseConfig.from_robot_config(cfg.robot))
-        self.polygon_bf = tuple((float(p[0]), float(p[1])) for p in polygon_bf) if polygon_bf else load_pick_zone_polygon(cfg.robot)
+        # Fail closed: no pick zone (#139) or no staging pose = no motion at all.
+        self.polygon_bf = (
+            tuple((float(p[0]), float(p[1])) for p in polygon_bf) if polygon_bf else require_pick_zone_polygon(cfg.robot)
+        )
+        staging = cfg.require("robot", "arm", "staging_tcp_m")
+        self.staging_bf = np.array([float(staging["x"]), float(staging["y"]), float(staging["z"])], dtype=float)
+        self.carry_pose_rad = tuple(math.radians(float(d)) for d in cfg.require("robot", "arm", "carry_pose_deg"))
+        self.grasp_overrides = dict(grasp_overrides or {})
         self.last_cycle_durations_s: list[float] = []
+        self.last_look: dict[str, Any] = {}
+        self.dart_stats = {"ticks": 0, "halved": 0, "dropped": 0}   # pushes limited by the zone / keep-outs
 
     @classmethod
     def from_config(
@@ -465,6 +498,7 @@ class ScriptedPickExpert:
         config_dir: Path | None = None,
         ctrl_cfg: PickControllerConfig | None = None,
         polygon_bf: Sequence[Sequence[float]] | None = None,
+        grasp_overrides: dict[str, float] | None = None,
     ) -> "ScriptedPickExpert":
         cfg_dir = config_dir or (_REPO_ROOT / "config")
         cfg = load_config(cfg_dir)
@@ -478,6 +512,7 @@ class ScriptedPickExpert:
             ctrl_cfg=ctrl_cfg,
             look_planner=LookPlanner(ik, LookPoseConfig.from_robot_config(cfg.robot)),
             polygon_bf=polygon_bf,
+            grasp_overrides=grasp_overrides,
         )
 
     def _fk_pose(self, joints_rad: Sequence[float]) -> tuple[np.ndarray, float]:
@@ -485,6 +520,47 @@ class ScriptedPickExpert:
         pos = m[:3, 3].copy()
         yaw = math.atan2(float(m[1, 0]), float(m[0, 0]))
         return pos, yaw
+
+    def _grasp(self, class_id: str) -> GraspParams:
+        return grasp_params_from_config(class_id, self.config_dir, overrides=self.grasp_overrides)
+
+    def _guard(self, from_rad: Sequence[float], to_rad: Sequence[float]) -> None:
+        """Raise ``CollisionRisk`` unless the joint move passes the #139 keep-outs (Orbbec, LIMO body, wrist camera)."""
+        ok, why = check_trajectory_collision_free(
+            self.ik, [list(from_rad), list(to_rad)], step_deg=self.cfg.max_joint_step_deg
+        )
+        if not ok:
+            raise CollisionRisk(why)
+
+    def tcp_in_pick_zone(self, joints_rad: Sequence[float]) -> bool:
+        """True when the TCP is above ``pick_zone_polygon_m`` (xy in ``base_footprint``)."""
+        p = self.kin.tcp_in_base_footprint(joints_rad)[:3, 3]
+        return point_in_polygon(float(p[0]), float(p[1]), self.polygon_bf)
+
+    def _move_joint_path(self, target_rad: Sequence[float], gripper: float) -> None:
+        """Joint-space move, checked as a whole before the first command, then <= max_joint_step_deg per tick."""
+        cur, _ = self.transport.read_joints()
+        self._guard(cur, target_rad)
+        step = math.radians(self.cfg.max_joint_step_deg)
+        n = max(1, math.ceil(max(abs(float(a) - float(b)) for a, b in zip(target_rad, cur)) / step))
+        for k in range(1, n + 1):
+            q = [float(b) + (float(a) - float(b)) * k / n for a, b in zip(target_rad, cur)]
+            self.transport.send_joint_target(q, gripper)
+            self.transport.sleep_tick(self.dt_s)
+
+    def move_to_staging(self, gripper: float) -> None:
+        """Go to ``arm.staging_tcp_m`` (gripper down) in joint space: the only way into or out of the pick zone (#139)."""
+        cur, _ = self.transport.read_joints()
+        floor_to_arm = np.linalg.inv(self.kin.mount.matrix() @ _floor_shift(self.kin.mount.z_m))
+        p = floor_to_arm @ np.append(self.staging_bf, 1.0)
+        bearing = math.atan2(float(p[1]), float(p[0]))
+        sol = self.ik.solve(float(p[0]), float(p[1]), float(p[2]), bearing, seed_rad=cur)
+        self._move_joint_path(sol.joints_rad, gripper)
+
+    def park(self, gripper: float = 0.0) -> None:
+        """Leave the pick zone: staging, then ``carry_pose_deg`` (arm in carry pose while driving)."""
+        self.move_to_staging(gripper)
+        self._move_joint_path(self.carry_pose_rad, gripper)
 
     def step_toward_waypoint(
         self,
@@ -518,24 +594,47 @@ class ScriptedPickExpert:
         if publish_label:
             self.transport.publish_action_label(clean_sol.joints_rad, gripper)
 
-        exec_joints = clean_sol.joints_rad
-        dx, dy, dyaw = dart_offset
-        if dx != 0.0 or dy != 0.0 or dyaw != 0.0:
-            try:
-                noisy_sol = self.ik.solve(
-                    float(next_xyz[0] + dx),
-                    float(next_xyz[1] + dy),
-                    float(next_xyz[2]),
-                    wrap_pi(next_yaw + dyaw),
-                    seed_rad=cur_joints,
-                )
-                exec_joints = noisy_sol.joints_rad
-            except Unreachable:
-                exec_joints = clean_sol.joints_rad
-
+        exec_joints = self._dart_joints(next_xyz, next_yaw, cur_joints, dart_offset)
+        if exec_joints is None:
+            self._guard(cur_joints, clean_sol.joints_rad)   # raises CollisionRisk: nothing is sent
+            exec_joints = clean_sol.joints_rad
         self.transport.send_joint_target(exec_joints, gripper)
         self.transport.sleep_tick(self.dt_s)
         return (dist <= self.cfg.pos_tol_m and abs(yaw_diff) <= self.cfg.yaw_tol_rad), dist, abs(yaw_diff)
+
+    def _dart_joints(
+        self,
+        next_xyz: np.ndarray,
+        next_yaw: float,
+        cur_joints: Sequence[float],
+        dart_offset: tuple[float, float, float],
+    ) -> Sequence[float] | None:
+        """Executed joints with the DART push, kept inside the pick zone and the #139 keep-outs.
+
+        The zone (#139) is small, so a full 10-20 mm push near its edge can leave it and bring the elbow into the
+        Orbbec keep-out. The push is halved once, then dropped (``None`` -> the clean step). Labels never change.
+        """
+        dx, dy, dyaw = dart_offset
+        pushed = dx != 0.0 or dy != 0.0 or dyaw != 0.0
+        if pushed:
+            self.dart_stats["ticks"] += 1
+        for scale in (1.0, 0.5):
+            if not pushed:
+                break
+            px, py = float(next_xyz[0] + scale * dx), float(next_xyz[1] + scale * dy)
+            if not point_in_polygon(*arm_to_base_footprint_xy(px, py, self.kin.mount), self.polygon_bf):
+                continue
+            try:
+                sol = self.ik.solve(px, py, float(next_xyz[2]), wrap_pi(next_yaw + scale * dyaw), seed_rad=cur_joints)
+                self._guard(cur_joints, sol.joints_rad)
+            except (Unreachable, CollisionRisk):
+                continue
+            if scale < 1.0:
+                self.dart_stats["halved"] += 1
+            return sol.joints_rad
+        if pushed:
+            self.dart_stats["dropped"] += 1
+        return None
 
     def _move_to_waypoint(
         self,
@@ -563,19 +662,22 @@ class ScriptedPickExpert:
         theta_rad = math.radians(ep.theta_deg)
         x_m = r_m * math.cos(theta_rad)
         y_m = r_m * math.sin(theta_rad)
-        if self.polygon_bf is not None:
-            bx, by = arm_to_base_footprint_xy(x_m, y_m, self.kin.mount)
-            if not point_in_polygon(bx, by, self.polygon_bf):
-                raise ValueError(
-                    f"Episode {ep.episode_index} target ({bx:.3f}, {by:.3f}) m in base_footprint is outside pick_zone_polygon_m"
-                )
+        bx, by = arm_to_base_footprint_xy(x_m, y_m, self.kin.mount)
+        if not point_in_polygon(bx, by, self.polygon_bf):
+            raise ValueError(
+                f"Episode {ep.episode_index} target ({bx:.3f}, {by:.3f}) m in base_footprint is outside pick_zone_polygon_m"
+            )
         yaw_rad = math.radians(ep.gripper_yaw_deg)
         return x_m, y_m, yaw_rad
 
     def reset_for_episode(self, ep: ScheduledEpisode) -> None:
-        """Self-reset (not recorded): put down at ``(r, θ, yaw)`` and move to ``LookPlanner`` pose."""
-        params = grasp_params_from_config(ep.class_id, self.config_dir)
+        """Self-reset (not recorded): put down at ``(r, θ, yaw)`` and move to a safe ``LookPlanner`` pose."""
+        params = self._grasp(ep.class_id)
         tx, ty, tyaw = self._episode_target(ep)
+
+        cur_j, _ = self.transport.read_joints()
+        if not self.tcp_in_pick_zone(cur_j):
+            self.move_to_staging(params.close_value)   # e.g. session start from carry_pose_deg
 
         pre_place = np.array([tx, ty, params.grasp_height_m + params.pre_grasp_offset_m], dtype=float)
         place = np.array([tx, ty, params.grasp_height_m], dtype=float)
@@ -586,23 +688,57 @@ class ScriptedPickExpert:
         self.transport.send_joint_target(cur_j, params.open_value)
         self.transport.sleep_tick(self.dt_s)
 
-        lx, ly = tx, ty
+        shift_m, shift_ang = 0.0, 0.0
         if ep.recovery:
             rng = random.Random(ep.episode_index * 97 + 13)
-            shift = rng.uniform(*self.cfg.recovery_shift_range_m)
-            ang = math.radians(ep.theta_deg) + rng.choice((-math.pi / 2.0, math.pi / 2.0))
-            lx += shift * math.cos(ang)
-            ly += shift * math.sin(ang)
+            shift_m = rng.uniform(*self.cfg.recovery_shift_range_m)
+            shift_ang = math.radians(ep.theta_deg) + rng.choice((-math.pi / 2.0, math.pi / 2.0))
 
         cur_j, _ = self.transport.read_joints()
-        aim_err = math.radians(ep.look_pose_error_deg)
-        try:
-            look_sol = self.look_planner.for_arm_point(lx, ly, aim_error_rad=aim_err, seed_rad=cur_j)
-        except Unreachable:
-            look_sol = self.look_planner.for_arm_point(tx, ty, aim_error_rad=aim_err, seed_rad=cur_j)
-
+        look_sol, used = self._safe_look_pose(tx, ty, ep.look_pose_error_deg, shift_m, shift_ang, cur_j)
+        self.last_look = used
         look_xyz, look_yaw = self._fk_pose(look_sol.joints_rad)
         self._move_to_waypoint(look_xyz, look_yaw, params.open_value, publish_label=False)
+
+    def _safe_look_pose(
+        self, tx: float, ty: float, aim_err_deg: float, shift_m: float, shift_ang: float, cur_j: Sequence[float]
+    ) -> tuple[Any, dict[str, Any]]:
+        """Look pose with the scheduled aim error / recovery shift, or the nearest variant that is safe (#139).
+
+        Near the edge of the small #139 zone a 12-14 deg aim error or a 30-60 mm shift can put the wrist camera over
+        the LIMO bumper. Order: as scheduled -> mirrored -> half -> none. The used values go into the episode metadata.
+        """
+        candidates = [
+            (aim_err_deg, shift_m, shift_ang),
+            (-aim_err_deg, shift_m, shift_ang + math.pi),
+            (aim_err_deg / 2.0, shift_m / 2.0, shift_ang),
+            (-aim_err_deg / 2.0, shift_m / 2.0, shift_ang + math.pi),
+            (0.0, 0.0, 0.0),
+        ]
+        reasons: list[str] = []
+        for err_deg, sh, ang in candidates:
+            lx, ly = tx + sh * math.cos(ang), ty + sh * math.sin(ang)
+            try:
+                sol = self.look_planner.for_arm_point(lx, ly, aim_error_rad=math.radians(err_deg), seed_rad=cur_j)
+            except Unreachable as exc:
+                reasons.append(f"err {err_deg:+.1f} deg, shift {sh * 1000:.0f} mm: unreachable ({exc})")
+                continue
+            ok, why = check_trajectory_collision_free(
+                self.ik, [list(cur_j), list(sol.joints_rad)], step_deg=self.cfg.max_joint_step_deg
+            )
+            if ok:
+                adjusted = abs(err_deg - aim_err_deg) > 1e-9 or abs(sh - shift_m) > 1e-9
+                return sol, {
+                    "look_pose_error_deg": round(err_deg, 2),
+                    "recovery_shift_mm": round(sh * 1000.0, 1),
+                    "look_pose_adjusted": adjusted,
+                }
+            reasons.append(f"err {err_deg:+.1f} deg, shift {sh * 1000:.0f} mm: {why}")
+        raise CollisionRisk("No safe look pose: " + "; ".join(reasons))
+
+    def episode_metadata_updates(self) -> dict[str, Any]:
+        """Look-pose values actually used in the last reset; ``SessionRunner`` merges them into the episode metadata."""
+        return dict(self.last_look)
 
     def start_recording(self, metadata: dict[str, Any]) -> None:
         self.transport.start_recording(metadata)
@@ -615,7 +751,7 @@ class ScriptedPickExpert:
 
     def execute_expert(self, ep: ScheduledEpisode) -> tuple[bool, str]:
         """Recorded pick cycle: pre-grasp -> descend -> close -> lift >= 5 cm -> hold 3 s."""
-        params = grasp_params_from_config(ep.class_id, self.config_dir)
+        params = self._grasp(ep.class_id)
         tx, ty, tyaw = self._episode_target(ep)
         dart = DartNoiseSchedule.sample(ep.episode_index + 1000, self.cfg) if ep.noise else None
 
@@ -714,8 +850,15 @@ def evaluate_g2_results(outcomes: Sequence[dict[str, Any]], *, is_mock: bool = F
     }
 
 
+# Mock-only stand-ins for grasp values that are still TBD in robot.yaml (EC-02, #21). They match MockArmTransport
+# (gripper < 0.6 = closed, empty grasp -> 0.05) and are NOT robot values: the robot run refuses while they are TBD.
+MOCK_GRASP_OVERRIDES: dict[str, float] = {"close_value": 0.35, "holding_threshold": 0.15, "handle_offset_m": 0.0}
+
+
 def run_mock_g2(out_dir: Path, config_dir: Path | None = None) -> dict[str, Any]:
-    """Run mock sweep across 9 polygon regions x 4 yaws x 3 tries per class (324 trials total)."""
+    """Mock sweep: 9 regions x 4 yaws x 3 tries per class (324 trials), from carry pose via staging, plus a
+    ``SessionRunner`` smoke whose schedule samples only inside ``pick_zone_polygon_m``. Every command is collision
+    checked. A mock pass shows the controller logic works; it is not G2 (G2 runs on the robot)."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     cfg_dir = config_dir or (_REPO_ROOT / "config")
@@ -724,20 +867,22 @@ def run_mock_g2(out_dir: Path, config_dir: Path | None = None) -> dict[str, Any]
     ik = TopDownIK.from_robot_config(cfg.robot)
     look_planner = LookPlanner(ik, LookPoseConfig.from_robot_config(cfg.robot))
 
-    polygon_bf = load_pick_zone_polygon(cfg.robot) or DEFAULT_SAFE_POLYGON_BF
+    polygon_bf = require_pick_zone_polygon(cfg.robot)
     regions_bf = select_polygon_regions(polygon_bf, n_regions=9)
     regions_arm = [base_footprint_to_arm_xy(bx, by, kin.mount) for bx, by in regions_bf]
 
-    cx, cy = regions_arm[0]
-    start_sol = look_planner.for_arm_point(cx, cy)
-    transport = MockArmTransport(start_sol.joints_rad, initial_gripper=0.9)
-    expert = ScriptedPickExpert(kin, ik, transport, config_dir=cfg_dir, look_planner=look_planner, polygon_bf=polygon_bf)
+    carry = [math.radians(float(d)) for d in cfg.require("robot", "arm", "carry_pose_deg")]
+    transport = MockArmTransport(carry, initial_gripper=0.9)   # starts in carry pose -> the staging path is used
+    expert = ScriptedPickExpert(
+        kin, ik, transport, config_dir=cfg_dir, look_planner=look_planner, grasp_overrides=MOCK_GRASP_OVERRIDES
+    )
 
     yaws_deg = (-60.0, -20.0, 25.0, 70.0)
     classes = ("screwdriver", "eraser", "glue_stick")
     tries_per_yaw = 3
 
     outcomes: list[dict[str, Any]] = []
+    look_adjusted = 0
     idx = 0
     for cls in classes:
         for r_idx, (ax, ay) in enumerate(regions_arm):
@@ -770,6 +915,7 @@ def run_mock_g2(out_dir: Path, config_dir: Path | None = None) -> dict[str, Any]
                         base_offset={"dx_m": 0.0, "dy_m": 0.0, "dyaw_deg": 0.0},
                     )
                     expert.reset_for_episode(ep)
+                    look_adjusted += int(expert.last_look.get("look_pose_adjusted", False))
                     t_start = transport.sim_time_s
                     ok, reason = expert.execute_expert(ep)
                     cycle_s = transport.sim_time_s - t_start
@@ -783,18 +929,17 @@ def run_mock_g2(out_dir: Path, config_dir: Path | None = None) -> dict[str, Any]
                     })
                     idx += 1
 
-    # End-to-end SessionRunner smoke using a feasible zone inside the safe polygon.
-    min_r = min(math.hypot(ax, ay) * 1000.0 for ax, ay in regions_arm)
-    max_r = max(math.hypot(ax, ay) * 1000.0 for ax, ay in regions_arm)
+    expert.park()
+    parked_ok = bool(np.allclose(transport.read_joints()[0], carry, atol=1e-9))
+
+    # End-to-end SessionRunner smoke: the schedule samples poses only inside pick_zone_polygon_m.
+    zone, contains = schedule_zone_from_polygon(polygon_bf, kin.mount)
     sess_cfg = SessionConfig(session_id="mock-g2-smoke", split="train", seed=42)
-    sched = generate_schedule(
-        sess_cfg,
-        episodes_per_class=2,
-        classes=classes,
-        zone=FeasibleZone(r_min_mm=round(min_r, 1), r_max_mm=round(max_r, 1), theta_min_deg=-25.0, theta_max_deg=25.0),
+    sched = generate_schedule(sess_cfg, episodes_per_class=2, classes=classes, zone=zone, contains=contains)
+    runner_transport = MockArmTransport(carry, initial_gripper=0.9)
+    runner_expert = ScriptedPickExpert(
+        kin, ik, runner_transport, config_dir=cfg_dir, look_planner=look_planner, grasp_overrides=MOCK_GRASP_OVERRIDES
     )
-    runner_transport = MockArmTransport(start_sol.joints_rad, initial_gripper=0.9)
-    runner_expert = ScriptedPickExpert(kin, ik, runner_transport, config_dir=cfg_dir, look_planner=look_planner)
 
     class _AutoPrompter:
         def on_start_session(self, *_a): pass
@@ -807,7 +952,16 @@ def run_mock_g2(out_dir: Path, config_dir: Path | None = None) -> dict[str, Any]
 
     g2_summary = {
         "mode": "mock_sweep",
-        "polygon_source": "config/robot.yaml" if load_pick_zone_polygon(cfg.robot) else "DEFAULT_SAFE_POLYGON_BF (#139)",
+        "polygon_source": "config/robot.yaml: arm.pick_zone_polygon_m (#139)",
+        "staging_tcp_m": [float(v) for v in expert.staging_bf],
+        "grasp_params_source": expert._grasp(classes[0]).calibration_source + " (mock transport values, not robot values)",
+        "collision_check": "every command: numbat_kinematics.feasibility.check_trajectory_collision_free (#139)",
+        "look_pose_scheduled_with_error_or_shift": sum(
+            1 for i in range(len(outcomes)) if i % 7 == 0 or i % 8 == 0
+        ),
+        "look_pose_adjusted_episodes": look_adjusted,
+        "dart_push_ticks": dict(expert.dart_stats),
+        "parked_in_carry_pose": parked_ok,
         "look_pose_height_m": look_planner.config.tcp_height_m,
         "regions_base_footprint_m": [[bx, by] for bx, by in regions_bf],
         "mock_eval": evaluate_g2_results(outcomes, is_mock=True),
@@ -816,6 +970,12 @@ def run_mock_g2(out_dir: Path, config_dir: Path | None = None) -> dict[str, Any]
             "successes": sum(1 for e in runner_summary["episodes"] if e["success"]),
             "saved_episodes": len(runner_transport.saved_episodes),
             "published_labels": len(runner_transport.published_labels),
+            "schedule_zone_arm_polar": {
+                "r_mm": [zone.r_min_mm, zone.r_max_mm],
+                "theta_deg": [zone.theta_min_deg, zone.theta_max_deg],
+            },
+            "poses_inside_polygon": sum(1 for e in sched if contains(e.r_mm, e.theta_deg)),
+            "poses_total": len(sched),
         },
     }
     (out_dir / "mock_g2_summary.json").write_text(json.dumps(g2_summary, indent=2), encoding="utf-8")

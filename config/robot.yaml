@@ -56,6 +56,22 @@ arm:
   # coordinator use the same values (numbat_kinematics.look). Proposal: height to be checked with the wrist-camera
   # view in #22 / #140; 0.12 m is reachable from r = 67 to 288 mm (#138 IK).
   look_pose: {tcp_height_m: 0.12, gripper_yaw_deg: 0}
+  # Staging pose between carry_pose_deg and the pick zone (#139 robot check; #140): TCP position in base_footprint,
+  # gripper straight down. The scripted expert always passes here when it enters or leaves the zone, because a direct
+  # carry_pose -> zone move swept the wrist-camera holder over the LIMO bumper (#139 report). Verified on the robot in
+  # #139 (staged 9-region check, err_info = 0, no contact).
+  staging_tcp_m: {x: 0.220, y: 0.110, z: 0.200}
+  # Scripted-expert grasp per class (#140, DEC-018). Here, not in objects.yaml, so the object spec stays frozen
+  # (DEC-019; same choice as DEC-017 for detection ranges). Gripper values on the /joint_states scale 0..1.
+  # Proposals until EC-02 (#21): open_value = (max grasp width + 10 mm) / gripper_max_opening_mm, capped at 1.0;
+  # close_value and holding_threshold are measured with the real gripper; pre-grasp 60-80 mm above the grasp point
+  # (docs/vla-scripted-collection.md); yaw symmetry from the same doc (cube: 90). The grasp height is not set here:
+  # it comes from objects.yaml sizes (numbat_kinematics.feasibility), as for the #139 pick zone.
+  grasp_by_class:
+    screwdriver: {pre_grasp_offset_m: 0.065, open_value: 0.95, close_value: TBD, holding_threshold: TBD, yaw_symmetry_deg: 360, handle_offset_m: TBD}
+    eraser:      {pre_grasp_offset_m: 0.065, open_value: 1.0,  close_value: TBD, holding_threshold: TBD, yaw_symmetry_deg: 180, handle_offset_m: 0.0}
+    glue_stick:  {pre_grasp_offset_m: 0.065, open_value: 0.93, close_value: TBD, holding_threshold: TBD, yaw_symmetry_deg: 180, handle_offset_m: 0.0}
+    small_block: {pre_grasp_offset_m: 0.065, open_value: 0.95, close_value: TBD, holding_threshold: TBD, yaw_symmetry_deg: 90,  handle_offset_m: 0.0}
   # Forward kinematics for the arm-driver hardware gate (#134, VLA-06) and the scripted expert (DEC-018).
   kinematics:
     # Elephant Robotics myCobot 280 M5, standard DH: the model behind the firmware's get_coords().

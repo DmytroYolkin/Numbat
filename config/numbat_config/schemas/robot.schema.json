@@ -108,6 +108,28 @@
             "gripper_yaw_deg": {"anyOf": [{"type": "number", "minimum": -90, "maximum": 90}, {"$ref": "#/$defs/tbd"}]}
           }
         },
+        "staging_tcp_m": {
+          "description": "#140: staging TCP position (m, base_footprint, gripper down) between carry_pose_deg and the pick zone",
+          "$ref": "#/$defs/xyz_or_tbd"
+        },
+        "grasp_by_class": {
+          "description": "#140: scripted-expert grasp per object class (names from objects.yaml); gripper values on the /joint_states scale 0..1",
+          "type": "object",
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["pre_grasp_offset_m", "open_value", "close_value", "holding_threshold", "yaw_symmetry_deg", "handle_offset_m"],
+            "properties": {
+              "pre_grasp_offset_m": {"$ref": "#/$defs/pos_or_tbd"},
+              "open_value": {"anyOf": [{"type": "number", "exclusiveMinimum": 0, "maximum": 1}, {"$ref": "#/$defs/tbd"}]},
+              "close_value": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"$ref": "#/$defs/tbd"}]},
+              "holding_threshold": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 1}, {"$ref": "#/$defs/tbd"}]},
+              "yaw_symmetry_deg": {"anyOf": [{"enum": [90, 180, 360]}, {"$ref": "#/$defs/tbd"}]},
+              "handle_offset_m": {"$ref": "#/$defs/num_or_tbd"}
+            }
+          }
+        },
         "workspace_box_m": {
           "type": "object",
           "additionalProperties": false,

@@ -1,43 +1,58 @@
 {
   "mode": "mock_sweep",
-  "polygon_source": "DEFAULT_SAFE_POLYGON_BF (#139)",
+  "polygon_source": "config/robot.yaml: arm.pick_zone_polygon_m (#139)",
+  "staging_tcp_m": [
+    0.22,
+    0.11,
+    0.2
+  ],
+  "grasp_params_source": "robot.yaml: arm.grasp_by_class + overrides for TBD: close_value, holding_threshold, handle_offset_m (mock transport values, not robot values)",
+  "collision_check": "every command: numbat_kinematics.feasibility.check_trajectory_collision_free (#139)",
+  "look_pose_scheduled_with_error_or_shift": 82,
+  "look_pose_adjusted_episodes": 34,
+  "dart_push_ticks": {
+    "ticks": 764,
+    "halved": 206,
+    "dropped": 409
+  },
+  "parked_in_carry_pose": true,
   "look_pose_height_m": 0.12,
   "regions_base_footprint_m": [
     [
-      0.2162,
-      -0.0015
+      0.233,
+      0.0836
     ],
     [
-      0.1935,
-      0.154
+      0.2258,
+      0.1166
     ],
     [
-      0.1935,
-      -0.144
+      0.2258,
+      0.0624
     ],
     [
-      0.2414,
-      0.0763
+      0.2442,
+      0.0671
     ],
     [
-      0.2389,
-      -0.0792
+      0.229,
+      0.1001
     ],
     [
-      0.1935,
-      0.0504
+      0.2258,
+      0.0742
     ],
     [
-      0.1935,
-      -0.0533
+      0.237,
+      0.093
     ],
     [
-      0.196,
-      0.1022
+      0.237,
+      0.0742
     ],
     [
-      0.2515,
-      0.0244
+      0.2258,
+      0.0907
     ]
   ],
   "mock_eval": {
@@ -169,6 +184,18 @@
     "completed": 6,
     "successes": 6,
     "saved_episodes": 6,
-    "published_labels": 316
+    "published_labels": 310,
+    "schedule_zone_arm_polar": {
+      "r_mm": [
+        227.4,
+        249.6
+      ],
+      "theta_deg": [
+        18.1,
+        31.2
+      ]
+    },
+    "poses_inside_polygon": 6,
+    "poses_total": 6
   }
 }
