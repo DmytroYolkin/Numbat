@@ -1,12 +1,14 @@
-# numbat_kinematics (#134)
+# numbat_kinematics (#134, #138)
 
-Forward kinematics of the myCobot 280 M5 on the LIMO. Pure Python + NumPy, no ROS node and no ML
+Forward and top-down grasp inverse kinematics of the myCobot 280 M5 on the LIMO. Pure Python + NumPy, no ROS node and no ML
 libraries (SYS-03). It gives:
 
 - `ArmKinematics`: chain `base_footprint → arm_base → J6 flange → TCP` from `config/robot.yaml`
   (`arm.kinematics`). The scripted expert (#140) and the IK (#138) build on it.
 - `numbat_kinematics.provider:fk`: the `fk_provider` the arm driver's hardware gate requires (#17).
 - `numbat_g1_check`: gate G1 on the robot (FK vs `get_coords()`, TCP vs floor grid).
+- `TopDownIK` (#138): joint targets for a top-down grasp at (x, y, z, yaw) or (r, θ, z, yaw) in the
+  arm frame. `numbat_ik_check`: FK(IK(p)) round trip and reachable-area map, no robot needed.
 
 ## Frames and values
 
@@ -44,6 +46,35 @@ ros2 run numbat_kinematics numbat_g1_check compare /group/data/g1/poses.csv \
 `compare` only needs the CSV files, so it can be re-run offline on a laptop
 (`PYTHONPATH=config:ros2_ws/src/numbat_kinematics python3 -m numbat_kinematics.g1_check compare …`).
 
+## Top-down grasp IK (#138)
+
+```python
+from numbat_config import load_file
+from numbat_kinematics import TopDownIK, Unreachable
+
+ik = TopDownIK.from_robot_config(load_file("robot"))
+s = ik.solve_polar(r_m=0.20, theta_rad=0.3, z_m=0.02, yaw_rad=0.5, seed_rad=current_joints)
+s.joints_rad, s.branch, s.gripper_yaw_rad          # or: except Unreachable as e: e.reasons
+```
+
+- Closed form for the UR-type chain (4 branches: reach forward/back × elbow up/down; the J5 = 180°
+  wrist branch is always outside the limits). Every answer is checked with FK (≤ 1 µm, ≤ 1 µrad),
+  so a DH table that does not fit the closed form raises instead of returning a wrong pose.
+- Rejected: joints outside `arm.joint_limits_deg`, flange below `arm.kinematics.ik.min_flange_height_m`,
+  J5 origin closer than `shoulder_margin_m` to the J1 plane, elbow within `elbow_margin_deg` of
+  straight/folded. A top-down pose has J5 = 0, so the J4/J6 wrist singularity cannot occur.
+  An unreachable target raises `Unreachable` with one reason per branch; nothing is clipped.
+- Gripper yaw: yaw and yaw + 180° are the same grasp; the IK keeps the one with
+  `gripper_yaw_rad` = yaw − bearing in [−90°, +90°), so J6 stays in one range over the whole zone.
+  The reference is the flange x axis (which axis the fingers close along: #140).
+- `seed_rad` (the current joints) picks the closest branch, so small Cartesian steps never flip
+  branches. Without a seed: forward, elbow up, smallest joints.
+- No collision check with the robot body or the camera holder: that is the feasibility map (#139).
+
+```bash
+PYTHONPATH=config:ros2_ws/src/numbat_kinematics python3 -m numbat_kinematics.ik_check   --n 1000 --json /tmp/ik.json --map /tmp/reach.png
+```
+
 ## Arm driver
 
 ```bash
@@ -63,5 +94,6 @@ PYTHONPATH=config:ros2_ws/src/numbat_kinematics python3 -m pytest ros2_ws/src/nu
 
 - Firmware `rx, ry, rz` (Euler) angles are not compared, only positions. The firmware's Euler
   convention is not confirmed.
-- The URDF joint limits are tighter than `arm.joint_limits_deg` (for example J3 ±140°, J5 −155…+160°). Check them in #21 and
-  #138 before trusting the ±165° limits near the ends.
+- The URDF joint limits are tighter than `arm.joint_limits_deg` (for example J3 ±140°, J5 −155…+160°). Check them in #21
+  before trusting the ±165° limits near the ends. For top-down grasps J5 = 0, and J3 ±140° leaves the
+  reachable floor area unchanged (#138 report).
