@@ -1,0 +1,112 @@
+{
+  "bumper_x_m": 0.161,
+  "bumper_clearance_m": 0.02,
+  "min_x_m": 0.181,
+  "step_m": 0.005,
+  "class_grasp_heights_m": {
+    "screwdriver": 0.0065,
+    "eraser": 0.0075,
+    "glue_stick": 0.0125,
+    "small_block": 0.015
+  },
+  "per_class_area_cm2": {
+    "screwdriver": {
+      "all_yaw_cm2": 201.0,
+      "any_yaw_cm2": 201.0
+    },
+    "eraser": {
+      "all_yaw_cm2": 203.0,
+      "any_yaw_cm2": 203.0
+    },
+    "glue_stick": {
+      "all_yaw_cm2": 214.5,
+      "any_yaw_cm2": 214.5
+    },
+    "small_block": {
+      "all_yaw_cm2": 221.25,
+      "any_yaw_cm2": 221.25
+    }
+  },
+  "combined_all_yaw_cm2": 201.0,
+  "pick_zone_polygon_m": [
+    [
+      0.191,
+      -0.157
+    ],
+    [
+      0.201,
+      -0.147
+    ],
+    [
+      0.24,
+      -0.078
+    ],
+    [
+      0.25,
+      -0.044
+    ],
+    [
+      0.254,
+      0.02
+    ],
+    [
+      0.245,
+      0.069
+    ],
+    [
+      0.22,
+      0.127
+    ],
+    [
+      0.191,
+      0.167
+    ]
+  ],
+  "test_regions": [
+    {
+      "label": "R1",
+      "x_m": 0.2,
+      "y_m": -0.101
+    },
+    {
+      "label": "R2",
+      "x_m": 0.2,
+      "y_m": 0.003
+    },
+    {
+      "label": "R3",
+      "x_m": 0.2,
+      "y_m": 0.106
+    },
+    {
+      "label": "R4",
+      "x_m": 0.22,
+      "y_m": -0.075
+    },
+    {
+      "label": "R5",
+      "x_m": 0.22,
+      "y_m": 0.008
+    },
+    {
+      "label": "R6",
+      "x_m": 0.22,
+      "y_m": 0.09
+    },
+    {
+      "label": "R7",
+      "x_m": 0.245,
+      "y_m": -0.041
+    },
+    {
+      "label": "R8",
+      "x_m": 0.245,
+      "y_m": 0.003
+    },
+    {
+      "label": "R9",
+      "x_m": 0.245,
+      "y_m": 0.046
+    }
+  ]
+}
