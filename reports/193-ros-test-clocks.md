@@ -24,6 +24,9 @@
 | 4 | First controlled-clock prototype | Adapter passed. Station simulation hit its real 20 s test deadline under local load and the cadence fixture needed two more settled readings. |
 | 5 | Final targeted tests in local network-isolated Jazzy | Each controlled-clock test passed 5/5 repeated invocations. |
 | 6 | Full station alignment package in isolated Jazzy | 17 passed, including live ROS closed-loop docking, idle silence and cancellation. |
+| 7 | Local full adapter suite, first attempt | Collection could not import the mock ROS package from the temporary source layout. Added the mock package to the container's Python path. |
+| 8 | Local full adapter suite, with mock package available | 20 passed and 1 failed. The separate mock-stack test observed 616 ms and 404 ms image ages against its 400 ms wall-clock limit. |
+| 9 | Targeted mock-stack retry, with OpenBLAS and OMP limited to one thread | 1 passed in 3.06 s. The mock-stack test and its 400 ms limit are unchanged. |
 
 ### Errors and fixes
 
