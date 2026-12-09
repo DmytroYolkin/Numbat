@@ -17,6 +17,7 @@ ros2 run numbat_vla_adapter vla_adapter            # ROS environment
 |---|---|
 | `pick` / `place` | Requires `/interlock/base_stopped` = true (SAF-04). The observation is the latest wrist image (and the base image if `use_base_image`), joint states (6 joints + gripper), and the instruction: from the goal, or from `config/objects.yaml` (`pick_instruction` / `place_instruction`). The reply becomes an `ActionChunk` on `action_chunks` with goal_id, phase (4 or 5), `image_stamp` = capture time of the **oldest** image used, sequence, `inference_ms`, a trajectory (joint1..6, rad; de-normalised from the `robot.yaml` joint limits when the policy reports `units: normalized`) and gripper targets. |
 | `carry_pose` | Forwarded to the arm driver's `arm/carry_pose` service. |
+| `look_pose` (#144) | `joint_positions` (6 joints, rad) published once on `arm/joint_targets` with the gripper open (`look_pose_duration_s` 2 s); success when `/joint_states` is within `look_pose_tolerance_rad` (0.03) of all six, failure on timeout, cancel, interlock loss, a wrong size or a target outside the joint limits. |
 
 - **Async chunking:** the next request goes out once the remaining time of the current chunk drops below
   `request_ahead_s`, so inference overlaps execution.

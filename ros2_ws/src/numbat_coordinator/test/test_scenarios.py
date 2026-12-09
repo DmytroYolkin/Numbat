@@ -369,5 +369,93 @@ def test_target_confirmed_while_driving_to_lookout_interrupts():
     assert w.cancelled and w.cancelled[-1] is lookout
     w.hold = set()
     w.run()
-    first_pick = next(a for k, a in w.log if k == "manipulate")
+    first_pick = next(a for k, a in w.log if k == "manipulate" and a["primitive"] == "pick")
     assert first_pick["target_id"] == 9
+
+
+# ------------------------------------------------------------------ look pose before pick (#144)
+def _arm_ops(w):
+    """(phase-relevant) sequence of approach drives, look poses, picks and places."""
+    out = []
+    for k, a in w.log:
+        if k == "drive" and a["purpose"] == "approach":
+            out.append("park")
+        elif k == "manipulate":
+            out.append(a["primitive"])
+    return out
+
+
+def test_look_pose_between_parking_and_every_pick():
+    w = started()
+    w.run()
+    assert _arm_ops(w) == ["park", "look_pose", "pick", "place", "park", "look_pose", "pick", "place"]
+    looks = [a for k, a in w.log if k == "manipulate" and a["primitive"] == "look_pose"]
+    assert [(a["target_id"], a["x"], a["y"]) for a in looks] == [(1, 1.5, 1.0), (2, 2.5, 3.0)]
+    assert all(a["object_class"] == "eraser" and a["box"] == 0 for a in looks)
+
+
+def test_look_pose_uses_the_latest_remembered_position():
+    w = started()
+    w.hold = {"manipulate"}
+    w.run()
+    assert w.pending["manipulate"].args["primitive"] == "look_pose"
+    w.found[1].x, w.found[1].y = 1.55, 1.02                          # memory refined meanwhile
+    w._publish_targets()
+    w.hold = set()
+    w.complete("manipulate", Result(FAILED, "sim: unreachable"))      # first look fails → re-park, look again
+    looks = [a for k, a in w.log if k == "manipulate" and a["primitive"] == "look_pose" and a["target_id"] == 1]
+    assert (looks[0]["x"], looks[0]["y"]) == (1.5, 1.0)
+    assert (looks[1]["x"], looks[1]["y"]) == (1.55, 1.02)
+
+
+def test_failed_look_pose_counts_as_attempt_and_reparks():
+    w = started()
+    w.outcomes["look_pose"].extend([FAILED])
+    w.run()
+    assert _arm_ops(w)[:5] == ["park", "look_pose", "park", "look_pose", "pick"]
+    r = w.reports[-1]
+    assert r["objects_per_box"] == [0, 2, 0, 0] and r["failure_causes"] == ["look_pose"]
+    ups = [a for k, a in w.log if k == "target_update" and a["state"] == core.T_ATTEMPTED]
+    assert ups == [{"target_id": 1, "state": core.T_ATTEMPTED, "increment": True}]
+
+
+def test_look_pose_failing_every_time_marks_unresolved():
+    w = started()
+    w.outcomes["look_pose"].extend([FAILED] * 3)
+    w.run()
+    assert "pick" not in _arm_ops(w)[:7]
+    assert w.reports[-1]["objects_unresolved"] == 1
+
+
+def test_uncertain_look_pose_pauses():
+    w = started()
+    w.outcomes["look_pose"].append(UNCERTAIN)
+    w.run()
+    assert w.c.state == PAUSED and "look pose uncertain" in w.c.last_error
+
+
+def test_continue_in_phase_4_repeats_look_pose_before_pick():
+    w = started()
+    w.hold = {"manipulate"}
+    w.run()
+    w.complete("manipulate")                                          # look pose done, pick now pending
+    assert w.pending["manipulate"].args["primitive"] == "pick"
+    assert w.cmd("pause") == ACCEPTED and w.c.state == PAUSED
+    w.hold = set()
+    w.pending.clear()
+    n = len(w.log)
+    assert w.cmd("continue") == ACCEPTED
+    w.run()
+    after = [a["primitive"] for k, a in w.log[n:] if k == "manipulate"]
+    assert after[:2] == ["look_pose", "pick"]                         # no re-park, look pose again
+    assert not any(k == "drive" and a["purpose"] == "approach" for k, a in w.log[n:n + 8])
+
+
+def test_place_has_no_look_pose():
+    w = started()
+    w.run()
+    ops = _arm_ops(w)
+    for i, op in enumerate(ops):
+        if op == "place":
+            assert ops[i - 1] == "pick"
+

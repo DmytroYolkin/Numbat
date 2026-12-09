@@ -4,6 +4,7 @@
 string PRIMITIVE_PICK="pick"          # instruction e.g. "pick up the eraser"
 string PRIMITIVE_PLACE="place"        # instruction e.g. "put the eraser in box 2"
 string PRIMITIVE_CARRY_POSE="carry_pose"   # scripted: fold arm into carry pose (keeps held object)
+string PRIMITIVE_LOOK_POSE="look_pose"     # scripted, before pick (#144): go to joint_positions, gripper open
 
 string goal_id                # unique; copied into every ActionChunk of this goal
 string primitive              # PRIMITIVE_*
@@ -12,6 +13,7 @@ string object_class
 uint32 target_id              # Target.id for pick; 0 otherwise
 uint8 box                     # 1..4 for place; 0 otherwise
 float32 timeout_s
+float64[] joint_positions     # look_pose only: 6 joint targets (rad, joint1..joint6, numbat_kinematics.look); empty otherwise
 ---
 string OUTCOME_SUCCESS="success"
 string OUTCOME_FAILURE="failure"

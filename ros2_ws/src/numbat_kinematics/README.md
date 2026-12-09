@@ -1,4 +1,4 @@
-# numbat_kinematics (#134, #138)
+# numbat_kinematics (#134, #138, #144)
 
 Forward and top-down grasp inverse kinematics of the myCobot 280 M5 on the LIMO. Pure Python + NumPy, no ROS node and no ML
 libraries (SYS-03). It gives:
@@ -74,6 +74,14 @@ s.joints_rad, s.branch, s.gripper_yaw_rad          # or: except Unreachable as e
 ```bash
 PYTHONPATH=config:ros2_ws/src/numbat_kinematics python3 -m numbat_kinematics.ik_check   --n 1000 --json /tmp/ik.json --map /tmp/reach.png
 ```
+
+## Look pose (#144)
+
+`numbat_kinematics.look.LookPlanner` gives the look-pose joints before a pick. The TCP sits
+`arm.look_pose.tcp_height_m` above the target's floor point with the gripper pointing down and turned by
+`gripper_yaw_deg` relative to the bearing. Use `for_map_point(robot_pose, point)` (coordinator) or
+`for_arm_point(x, y, aim_error_rad=…)` (scripted expert #140, with its deliberate aiming error).
+Both callers use this one function, so a demonstration and a deployed pick start from the same joints.
 
 ## Arm driver
 

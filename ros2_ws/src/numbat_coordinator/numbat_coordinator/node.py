@@ -7,6 +7,10 @@ Publishes   task_status (LATCHED, on change + status_rate_hz), task_report (LATC
 Clients     navigate_to_pose, align_station, manipulate (actions); next_lookout, approach_pose,
             target_memory/update, target_memory/reset, yolo_seg/set_paused, arm/carry_pose (services)
 
+Look pose (#144): a ``manipulate`` op with primitive ``look_pose`` carries the target's map point; this node
+turns it into joints with numbat_kinematics.look (robot pose from TF map → base_footprint, mount, IK, look
+height from config/robot.yaml) and sends them in ``Manipulate.Goal.joint_positions``.
+
 Everything runs in one single-threaded executor: callbacks and future completions never overlap, so the
 core needs no locks.
 """
@@ -66,6 +70,7 @@ DEFAULTS = {
     "predock_distance_m": 0.40,
     "lookout_dwell_s": 1.0,
     "manipulate_timeout_s": 60.0,
+    "look_pose_timeout_s": 15.0,
     "align_timeout_s": 30.0,
     "max_nav_failures": 3,
     "place_retries": 1,
@@ -100,10 +105,21 @@ def load_settings(config_dir: str, p) -> tuple[core.Settings, float, float]:
     s = core.Settings(classes=classes, stations=stations, max_repark=int(nav["max_repark_attempts"]),
                       contact_loss_s=float(timing["contact_loss_pause_s"]),
                       predock_distance_m=p("predock_distance_m"), lookout_dwell_s=p("lookout_dwell_s"),
-                      manipulate_timeout_s=p("manipulate_timeout_s"), align_timeout_s=p("align_timeout_s"),
+                      manipulate_timeout_s=p("manipulate_timeout_s"), look_pose_timeout_s=p("look_pose_timeout_s"),
+                      align_timeout_s=p("align_timeout_s"),
                       max_nav_failures=p("max_nav_failures"), place_retries=p("place_retries"))
     tol = nav["localization_tolerance"]
     return s, float(tol["position_m"]), float(tol["yaw_deg"])
+
+
+def load_look_planner(config_dir: str):
+    """(LookPlanner, "") or (None, why): a TBD calibration only fails the look pose, not the whole node."""
+    nc = import_numbat_config()
+    from numbat_kinematics.look import LookPlanner
+    try:
+        return LookPlanner.from_robot_config(nc.load_file("robot", config_dir or None)), ""
+    except ValueError as exc:   # CalibrationMissing is a ValueError
+        return None, str(exc)
 
 
 class CoordinatorNode(Node):
@@ -113,6 +129,9 @@ class CoordinatorNode(Node):
             self.declare_parameter(k, v)
         p = lambda n: self.get_parameter(n).value  # noqa: E731
         settings, self.max_pos_std, self.max_yaw_std_deg = load_settings(p("config_dir") or str(REPO_CONFIG), p)
+        self.look, self.look_error = load_look_planner(p("config_dir") or str(REPO_CONFIG))
+        if self.look is None:
+            self.get_logger().warn(f"look pose unavailable, every pick attempt will fail: {self.look_error}")
         self.battery = (float("nan"), float("nan"))
         self.amcl: PoseWithCovarianceStamped | None = None
         self.camera_stamp = -1e9
@@ -160,12 +179,28 @@ class CoordinatorNode(Node):
             self.get_logger().warn(text)
 
     def _robot_xy(self):
+        pose = self._robot_pose()
+        return None if pose is None else pose[:2]
+
+    def _robot_pose(self):
+        """(x, y, yaw) of the robot in the map frame, or None without TF."""
         try:
             t = self.tf.lookup_transform(self.get_parameter("map_frame").value,
                                          self.get_parameter("robot_frame").value, Time())
         except TransformException:
             return None
-        return t.transform.translation.x, t.transform.translation.y
+        q = t.transform.rotation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        return t.transform.translation.x, t.transform.translation.y, yaw
+
+    def look_pose_joints(self, x: float, y: float) -> list[float]:
+        """Look-pose joints (rad) above the map point (x, y) from the current robot pose. Raises with a reason."""
+        if self.look is None:
+            raise RuntimeError(f"look pose unavailable: {self.look_error}")
+        pose = self._robot_pose()
+        if pose is None:
+            raise RuntimeError("look pose: no transform map → base_footprint")
+        return list(self.look.for_map_point(pose, (x, y)).joints_rad)
 
     def _done(self, op: Op, result: Result) -> None:
         self._handles.pop(op.token, None)
@@ -294,6 +329,8 @@ class CoordinatorNode(Node):
         goal = Manipulate.Goal(goal_id=str(uuid.uuid4()), primitive=a["primitive"], instruction=a["instruction"],
                                object_class=a["object_class"], target_id=int(a["target_id"]), box=int(a["box"]),
                                timeout_s=float(a["timeout_s"]))
+        if a["primitive"] == Manipulate.Goal.PRIMITIVE_LOOK_POSE:
+            goal.joint_positions = [float(q) for q in self.look_pose_joints(a["x"], a["y"])]
         outcome = {Manipulate.Result.OUTCOME_SUCCESS: OK, Manipulate.Result.OUTCOME_UNCERTAIN: UNCERTAIN}
         self._send_goal(op, self.manip, goal, lambda _st, r: Result(outcome.get(r.outcome, FAILED), r.reason))
 
