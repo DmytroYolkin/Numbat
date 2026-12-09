@@ -1,0 +1,866 @@
+[
+  {
+    "name": "vlm_with_expert.vision_encoder.0.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.0.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.0.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.0.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.0.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.0.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.0.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.0.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.0.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.vision_encoder.1.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.0.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.1.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.2.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.lm_backbone.3.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.action_expert.0.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.action_expert.1.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.action_expert.2.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.norm1",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.q_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.k_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.v_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.o_proj",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 16896
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.attn_softmax",
+    "type": "Softmax",
+    "precision": "fp16",
+    "reason": "softmax layer kept FP16",
+    "params": 0,
+    "weight_bytes_fp16": 0,
+    "weight_bytes_quant": 0
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.norm2",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.mlp_up",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49536,
+    "weight_bytes_fp16": 99072,
+    "weight_bytes_quant": 50688
+  },
+  {
+    "name": "vlm_with_expert.action_expert.3.mlp_down",
+    "type": "WeightOnlyInt8Linear",
+    "precision": "int8",
+    "reason": "quantized WeightOnlyInt8Linear",
+    "params": 49280,
+    "weight_bytes_fp16": 98560,
+    "weight_bytes_quant": 49664
+  },
+  {
+    "name": "state_proj",
+    "type": "Linear",
+    "precision": "fp16",
+    "reason": "matches FP16-sensitive pattern 'state_proj'",
+    "params": 1024,
+    "weight_bytes_fp16": 2048,
+    "weight_bytes_quant": 2048
+  },
+  {
+    "name": "action_in_proj",
+    "type": "Linear",
+    "precision": "fp16",
+    "reason": "matches FP16-sensitive pattern 'action_in_proj'",
+    "params": 1024,
+    "weight_bytes_fp16": 2048,
+    "weight_bytes_quant": 2048
+  },
+  {
+    "name": "action_time_mlp.0",
+    "type": "Linear",
+    "precision": "fp16",
+    "reason": "matches FP16-sensitive pattern 'action_time_mlp'",
+    "params": 32896,
+    "weight_bytes_fp16": 65792,
+    "weight_bytes_quant": 65792
+  },
+  {
+    "name": "action_time_mlp.2",
+    "type": "Linear",
+    "precision": "fp16",
+    "reason": "matches FP16-sensitive pattern 'action_time_mlp'",
+    "params": 16512,
+    "weight_bytes_fp16": 33024,
+    "weight_bytes_quant": 33024
+  },
+  {
+    "name": "final_norm",
+    "type": "LayerNorm",
+    "precision": "fp16",
+    "reason": "normalization layer kept FP16",
+    "params": 256,
+    "weight_bytes_fp16": 512,
+    "weight_bytes_quant": 512
+  },
+  {
+    "name": "action_out_proj",
+    "type": "Linear",
+    "precision": "fp16",
+    "reason": "matches FP16-sensitive pattern 'action_out_proj'",
+    "params": 903,
+    "weight_bytes_fp16": 1806,
+    "weight_bytes_quant": 1806
+  }
+]
