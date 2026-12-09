@@ -54,6 +54,7 @@ layer in the lab container. 'mock' in the dev container and on a laptop does not
 EOF
 }
 
+# Bash 3.2 treats empty arrays as unset under nounset. Guard their expansions.
 EXTRA_ARGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -93,7 +94,7 @@ case "$LAYER" in
     FWD=()
     [[ "$DRY_RUN" -eq 1 ]] && FWD+=(--dry-run)
     [[ "$ALLOW_DEFAULT_DOMAIN" -eq 1 ]] && FWD+=(--allow-default-domain)
-    exec "$SCRIPT_DIR/$LAYER.sh" "${FWD[@]}" "${EXTRA_ARGS[@]}" ;;
+    exec "$SCRIPT_DIR/$LAYER.sh" ${FWD[@]+"${FWD[@]}"} ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} ;;
 esac
 
 resolve_ws() {
@@ -202,7 +203,7 @@ fi
 source_ros_setup "$WS_ROOT/install/setup.bash"
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  run_step "${LAUNCH_CMD[@]}" "${EXTRA_ARGS[@]}"
+  run_step "${LAUNCH_CMD[@]}" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 else
-  exec "${LAUNCH_CMD[@]}" "${EXTRA_ARGS[@]}"
+  exec "${LAUNCH_CMD[@]}" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 fi
