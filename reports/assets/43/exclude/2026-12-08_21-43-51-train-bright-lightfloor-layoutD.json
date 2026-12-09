@@ -1,0 +1,42 @@
+{
+ "background_kept": 0,
+ "session": "2026-12-08_21-43-51-train-bright-lightfloor-layoutD",
+ "total": 54,
+ "excluded": 3,
+ "kept": 51,
+ "params": {
+  "min_blob_px": 12,
+  "dup_diff": 4.0,
+  "cut_s": null
+ },
+ "pairs": [
+  {
+   "i": 1,
+   "stamp": 1796737443.215663,
+   "t": 1.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 1298
+  },
+  {
+   "i": 2,
+   "stamp": 1796737444.219667,
+   "t": 2.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 1323
+  },
+  {
+   "i": 18,
+   "stamp": 1796737465.888473,
+   "t": 23.67,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  }
+ ]
+}

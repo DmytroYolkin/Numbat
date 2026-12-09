@@ -1,0 +1,88 @@
+{
+ "background_kept": 2,
+ "session": "s",
+ "total": 42,
+ "excluded": 8,
+ "kept": 34,
+ "params": {
+  "min_blob_px": 12,
+  "dup_diff": 4.0,
+  "cut_s": null
+ },
+ "pairs": [
+  {
+   "i": 1,
+   "stamp": 1796741731.07146,
+   "t": 1.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 248
+  },
+  {
+   "i": 2,
+   "stamp": 1796741732.075557,
+   "t": 2.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 228
+  },
+  {
+   "i": 3,
+   "stamp": 1796741733.079596,
+   "t": 3.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 226
+  },
+  {
+   "i": 4,
+   "stamp": 1796741734.083589,
+   "t": 4.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 238
+  },
+  {
+   "i": 5,
+   "stamp": 1796741735.083644,
+   "t": 5.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 206
+  },
+  {
+   "i": 6,
+   "stamp": 1796741736.087666,
+   "t": 6.02,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 210
+  },
+  {
+   "i": 18,
+   "stamp": 1796741753.208236,
+   "t": 23.14,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 20,
+   "stamp": 1796741755.216292,
+   "t": 25.14,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "background_kept": 2,
+ "session": "s",
+ "total": 45,
+ "excluded": 5,
+ "kept": 40,
+ "params": {
+  "min_blob_px": 12,
+  "dup_diff": 4.0,
+  "cut_s": null
+ },
+ "pairs": [
+  {
+   "i": 1,
+   "stamp": 1796741022.540361,
+   "t": 1.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 363
+  },
+  {
+   "i": 2,
+   "stamp": 1796741023.544394,
+   "t": 2.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 335
+  },
+  {
+   "i": 22,
+   "stamp": 1796741053.905352,
+   "t": 32.37,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 32,
+   "stamp": 1796741064.669749,
+   "t": 43.13,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 44,
+   "stamp": 1796741080.586262,
+   "t": 59.05,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  }
+ ]
+}
