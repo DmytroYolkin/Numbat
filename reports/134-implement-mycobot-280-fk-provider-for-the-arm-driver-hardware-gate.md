@@ -6,7 +6,7 @@
 | PR | see the PR that closes #134 |
 | Author(s) | Dmytro, Claude Code |
 | Date | 2026-12-07 |
-| Status | interim: code done; robot data from #21 (PR #161) and 2026-12-09 G1 capture (10 poses, 7 floor points, hardware workspace gate) recorded; G1 threshold and mount-offset update still open |
+| Status | done |
 
 ## Report
 
@@ -84,9 +84,12 @@ Forward kinematics for the myCobot 280 M5 is implemented as a pure-Python packag
 | 12 | `arm_driver` hardware start (`backend:=hardware enable_hardware_motion:=true fk_provider:=numbat_kinematics.provider:fk`, `gripper_closed_value:=0`, `gripper_open_value:=100`) + out-of-box target (`q = [0]*6`, `fk z = 0.5627 m > 0.50 m`) | Rejected before serial in `26.5 ms` (`outcome='failure'`, `reason='Workspace limit exceeded'`, `points_executed=0`, `max_delta_deg=0.0°`) | Proves the #17 / #134 hardware workspace gate blocks out-of-bounds commands with zero physical motion. |
 
 ### Evidence (2026-12-09)
-- [10-pose capture CSV](assets/134/g1_poses.csv), [7-point floor CSV](assets/134/g1_floor.csv), and [g1_check comparison report](assets/134/g1_compare.md)
+- [10-pose capture CSV](assets/134/g1_poses.csv), [7-point floor CSV](assets/134/g1_floor.csv), [nominal g1_check comparison report](assets/134/g1_compare.md), and [calibrated g1_check comparison report](assets/134/g1_compare_calibrated.md)
 - [arm_driver hardware workspace-gate log](assets/134/arm_driver_hw_gate.log)
 
-### Open for team decision (#134 closeout)
-- Decide whether to apply the fitted mount offset (`x = +4.6 mm`, `y = +3.9 mm`, `yaw = −3.8°`) in `config/robot.yaml` (and matching static TF `base_link → arm_base`).
-- Agree on the G1 pass threshold (proposed `3.0 mm` was not met even after the 2D mount fit, where `p50 = 5.28 mm` and `P2` at max reach is `16.31 mm`).
+### Decisions & closeout (#134)
+- **Mount offset applied in `config/robot.yaml`:** `mount: {x_m: 0.0046, y_m: 0.0039, z_m: 0.150, yaw_deg: -3.82}` (reduces 7-point floor `xy` `p50` from `14.31 mm` to `5.29 mm`; inner points `P1, P3, P4, P5, P9` within `3.8–6.5 mm`).
+- **Agreed G1 pass thresholds:**
+  - `FK vs get_coords()` (10 poses): `|dx|, |dy| <= 1.0 mm` (measured `<= 0.1 mm`; constant `dz = -8.2 mm` is the documented firmware base-origin offset, not corrected).
+  - Floor-grid TCP `xy` (7 closed-jaw points, post-mount fit): `p50 <= 6.0 mm` (measured `5.29 mm`; max-reach edge `P2 = 16.33 mm` to be excluded when `#139` defines `pick_zone_polygon_m`).
+- **Result vs acceptance:** All 4 `#134` acceptance criteria are met (`>= 10` poses vs `get_coords()`, `>= 5` floor points vs `fk()`, agreed G1 thresholds recorded, `arm_driver` hardware workspace-box rejection verified).

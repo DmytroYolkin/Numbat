@@ -59,10 +59,9 @@ arm:
       - {d_mm: 75.05,  a_mm: 0.0,    alpha_deg: -90, theta_offset_deg: 90}
       - {d_mm: 45.6,   a_mm: 0.0,    alpha_deg: 0,   theta_offset_deg: 0}
     # base_footprint -> arm_base (DH base frame: J1 axis, at the arm's mounting face).
-    # #21 (2026-12-07): height 150 mm by tape; x, y, yaw = lab URDF nominal (limo_four_diff.xacro +
-    # arm description), confirmed by eye, not measured to the mm. Floor points show ~20 mm lateral
-    # offset still unexplained (#134 G1).
-    mount: {x_m: 0.0, y_m: 0.0, z_m: 0.150, yaw_deg: 0.0}
+    # #21 (2026-12-07): z_m = 0.150 m by tape; #134 (2026-12-09 G1 7-point 1:1 floor grid fit):
+    # x_m = +4.6 mm, y_m = +3.9 mm, yaw_deg = -3.82 deg explains the #21 lateral offset (p50 xy 14.3 -> 5.3 mm).
+    mount: {x_m: 0.0046, y_m: 0.0039, z_m: 0.150, yaw_deg: -3.82}
     # J6 flange -> grasp point between the fingertips, along the flange z axis.
     # Provisional 117.6 mm from 5 closed-tip floor points (#21), assuming a vertical tool; confirm in G1.
     tcp_length_m: 0.1176
