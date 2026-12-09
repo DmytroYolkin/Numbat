@@ -91,5 +91,9 @@ EC-06 (`#19`) audited the robot's installed ROS 2 Jazzy images (`ros2-jazzy-limo
 
 ### Follow-ups
 - `#136` Reconcile lab namespace `/limo_cobot_3363/*` and `docs/topics.md` (and verify `/scan` startup).
-- `#23` / `#24` Verify LiDAR `/scan` rate, lab safety-layer limits, and `apriltag_ros` / `explore_lite` source builds.
+- `#23` / `#24` Verify `apriltag_ros` / `explore_lite` source builds.
 - `#14` / `#22` Wrist camera FPS (`YUY2`/`MJPG` with base camera active) and fisheye calibration.
+
+## Update 2026-12-09
+
+Imported Nazar’s December 7 measurements from commit `d735d8b`. Trials 3–5 preserve the failed LiDAR launch, the successful device mapping, and the measured driver watchdog and lack of speed clamping. The device table and adjustments reflect the same session and setup above. The raw capture is stored outside Git and was unavailable for this report integration.
