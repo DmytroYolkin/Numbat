@@ -4,13 +4,13 @@
 |---|---|
 | Issue | #157 |
 | Date | 2026-12-09 |
-| Status | interim |
+| Status | done |
 
 ## Report
 
 **Goal / acceptance:** Load SmolVLA on the lab Jetson and time at least 100 warmed-up forward passes. Record p50/p95/p99, peak RAM, power mode and the working runtime versions. Use the resulting evidence to propose the runtime pins.
 
-**Result:** Parked Jetson access, host CUDA, TensorRT 8.5.2.2, and full 3-stage SmolVLA GPU inference are verified. The stock R35 container and host package versions cannot run LeRobot 0.7.0 as installed (SmolVLA CPU FP32 median was 14.48 s across 3 passes). Exporting SmolVLA (`lerobot/smolvla_base`) into 3 static opset-17 ONNX graphs and running TensorRT 8.5.2.2 engines on the Jetson host achieved **100 warmed-up inferences** in both **all-FP32** (`p50/p95/p99 = 706.37 / 709.41 / 710.35 ms`, `1.42 Hz`, `actions max_abs_diff = 0.00112`, `3,632 MiB` RSS, `5,735 / 7,471 MB` system RAM) and **hybrid FP32+FP16** (`vision` + `prefix` FP32, `denoise` FP16: `p50/p95/p99 = 647.59 / 652.65 / 653.70 ms`, `1.54 Hz`, `actions max_abs_diff = 0.00608`, `3,627 MiB` RSS, `5,630 / 7,471 MB` system RAM) in **15 W mode 0**. All-FP16 was rejected due to FP16 overflow (`actions max_abs_diff = 0.7409`). `DEC-015` and `vla/env/jetson/pyproject.toml` remain unchanged pending maintainer sign-off.
+**Result:** Parked Jetson access, host CUDA, TensorRT 8.5.2.2, and full 3-stage SmolVLA GPU inference are verified. The stock R35 container and host package versions cannot run LeRobot 0.7.0 as installed (SmolVLA CPU FP32 median was 14.48 s across 3 passes). Exporting SmolVLA (`lerobot/smolvla_base`) into 3 static opset-17 ONNX graphs and running TensorRT 8.5.2.2 engines on the Jetson host achieved **100 warmed-up inferences** in both **all-FP32** (`p50/p95/p99 = 706.37 / 709.41 / 710.35 ms`, `1.42 Hz`, `actions max_abs_diff = 0.00112`, `3,632 MiB` RSS, `5,735 / 7,471 MB` system RAM) and **hybrid FP32+FP16** (`vision` + `prefix` FP32, `denoise` FP16: `p50/p95/p99 = 647.59 / 652.65 / 653.70 ms`, `1.54 Hz`, `actions max_abs_diff = 0.00608`, `3,627 MiB` RSS, `5,630 / 7,471 MB` system RAM) in **15 W mode 0**. All-FP16 was rejected due to FP16 overflow (`actions max_abs_diff = 0.7409`). **`DEC-020`** amends `DEC-015` to standardize on **Option 3 + Hybrid**, and `vla/env/jetson/runtime.yaml`, `vla/env/README.md`, `vla/env/tests/test_env_locks.py`, and `.github/workflows/vla.yml` are updated accordingly.
 
 ### What we did
 
@@ -98,7 +98,7 @@ The documented Jetson host cannot install the pinned LeRobot package with its sy
 ### Export boundary & DEC-015 recommendation
 
 - **Export boundary:** Training and checkpoint export stay on the laptop RTX 4070 (`Python 3.12 + PyTorch 2.8+ + LeRobot 0.7.0`) using [export_smolvla_onnx.py](../vla/env/export_smolvla_onnx.py) to emit static opset-17 ONNX graphs (`vision_encoder.onnx`, `vlm_prefix.onnx`, `denoise_step.onnx`) plus normalization metadata. The Jetson Orin Nano builds TensorRT 8.5.2.2 `.engine` files locally via `/usr/src/tensorrt/bin/trtexec` and executes inference on the host (`Python 3.8.10 + tensorrt 8.5.2.2 + NVIDIA torch 2.1.0a0+41361538.nv23.06`), with **no LeRobot or Transformers dependency on the robot**.
-- **Recommendation for DEC-015:** Amend `DEC-015` to adopt **Option 3 (ONNX → TensorRT 8.5.2.2 on Jetson host)**, replacing the unreachable `PyTorch 2.8.0 jp6/cu129 + LeRobot 0.7.0` robot pin. Standardize on **Hybrid (`vision_fp32 + prefix_fp32 + denoise_fp16`)** for ~`1.54 Hz` (`647.6 ms` p50, `0.0061` action parity) or **All-FP32** for `1.42 Hz` (`706.4 ms` p50, `0.0011` action parity), keeping ~`1.7–1.8 GB` system RAM headroom on the `7,471 MB` Orin Nano. `DEC-015`, `context/*.md`, and `vla/env/jetson/pyproject.toml` remain untouched pending user sign-off.
+- **Decision (`DEC-020`, amending `DEC-015`):** Adopted **Option 3 (ONNX → TensorRT 8.5.2.2 on Jetson host)** with **Hybrid (`vision_fp32 + prefix_fp32 + denoise_fp16`)** as the default profile (`647.6 ms` p50, `1.54 Hz`, `0.0061` action parity, ~`1.84 GB` free system RAM headroom on `7,471 MB`), and **All-FP32** (`706.4 ms` p50, `1.42 Hz`, `0.0011` action parity) as the strict-parity fallback. Updated `context/04-decisions-and-reporting.md`, `vla/env/jetson/runtime.yaml` (removing the unreachable `jp6/cu129` `pyproject.toml`/`uv.lock`), `vla/env/README.md`, `vla/env/tests/test_env_locks.py`, and `.github/workflows/vla.yml`.
 
 ### New evidence
 
