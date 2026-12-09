@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import math
 import time
+from types import SimpleNamespace
+from unittest.mock import Mock
 
+import pytest
 from apriltag_msgs.msg import AprilTagDetection, AprilTagDetectionArray, Point
 from conftest import wait_for
 from geometry_msgs.msg import Twist
@@ -13,6 +16,7 @@ from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CameraInfo
 from test_core import CAMERA_K, make_configured_dir, project_tag_corners
 
+from numbat_station_align import node as station_node
 from numbat_station_align.core import wrap_pi
 from numbat_station_align.node import StationAlignNode
 
@@ -47,11 +51,11 @@ def test_idle_silence_and_closed_loop_docking(ros, tmp_path):
     cfg_dir = make_configured_dir(tmp_path)
     node = ros.add(StationAlignNode(config_dir=str(cfg_dir)))
 
-    cmd_msgs: list[tuple[float, float, float]] = []
+    cmd_msgs: list[tuple[float, float]] = []
     ros.node.create_subscription(
         Twist,
         "/cmd_vel_smoothed",
-        lambda m: cmd_msgs.append((time.monotonic(), float(m.linear.x), float(m.angular.z))),
+        lambda m: cmd_msgs.append((float(m.linear.x), float(m.angular.z))),
         CMD_QOS,
     )
     pub_info = ros.node.create_publisher(CameraInfo, "/camera/color/camera_info", SENSOR_QOS)
@@ -69,13 +73,9 @@ def test_idle_silence_and_closed_loop_docking(ros, tmp_path):
         time.sleep(0.05)
     assert len(cmd_msgs) == 0, f"Published /cmd_vel_smoothed while inactive: {cmd_msgs}"
 
-    # 2. Active AlignStation goal: simulate robot motion from published /cmd_vel_smoothed
-    last_sim_t = [time.monotonic()]
-
+    # 2. Advance the simulated plant one controller tick per received command.
     def _on_cmd_sim(msg: Twist) -> None:
-        now = time.monotonic()
-        dt = min(0.1, max(0.0, now - last_sim_t[0]))
-        last_sim_t[0] = now
+        dt = 0.05
         pose[0] += msg.linear.x * math.cos(pose[2]) * dt
         pose[1] += msg.linear.x * math.sin(pose[2]) * dt
         pose[2] = wrap_pi(pose[2] + msg.angular.z * dt)
@@ -84,7 +84,7 @@ def test_idle_silence_and_closed_loop_docking(ros, tmp_path):
 
     goal = AlignStation.Goal()
     goal.station = "box_1"
-    goal.timeout_s = 20.0
+    goal.timeout_s = 45.0  # Allow CI to deliver the simulated ticks under load.
     send_fut = client.send_goal_async(goal)
     gh = ros.result(send_fut, timeout=5.0)
     assert gh.accepted
@@ -103,18 +103,39 @@ def test_idle_silence_and_closed_loop_docking(ros, tmp_path):
     assert res.position_error_m <= 0.02
     assert res.yaw_error_deg <= 3.0
     assert len(cmd_msgs) > 5
-    assert all(abs(vx) <= 0.3 + 1e-6 for _, vx, _ in cmd_msgs)
-    assert cmd_msgs[-1][1] == 0.0 and cmd_msgs[-1][2] == 0.0
-
-    # Verify publish rate faster than 0.5 s safety-layer timeout during active motion
-    dts = sorted(b[0] - a[0] for a, b in zip(cmd_msgs, cmd_msgs[1:]))
-    assert dts[len(dts) // 2] < 0.25
-    assert dts[int(0.95 * (len(dts) - 1))] < 0.5
+    assert all(abs(vx) <= 0.3 + 1e-6 for vx, _ in cmd_msgs)
+    assert cmd_msgs[-1] == (0.0, 0.0)
 
     # 3. Post-goal silence check: zero new messages after completion
     count_at_done = len(cmd_msgs)
     time.sleep(0.8)
     assert len(cmd_msgs) == count_at_done, "Published /cmd_vel_smoothed after goal finished"
+
+
+def test_control_loop_schedules_commands_at_20_hz(ros, tmp_path, monkeypatch):
+    node = ros.add(StationAlignNode(config_dir=str(make_configured_dir(tmp_path))))
+    elapsed = 0.0
+    published = []
+
+    def advance(seconds):
+        nonlocal elapsed
+        elapsed += seconds
+
+    # Two approach updates, three settled updates, and the immediate stop.
+    aligned = (0.0, 0.0, 0.0)
+    errors = iter(((0.30, 0.0, 0.0), (0.20, 0.0, 0.0), aligned, aligned, aligned))
+    monkeypatch.setattr(station_node, "time", SimpleNamespace(monotonic=lambda: elapsed, sleep=advance))
+    monkeypatch.setattr(node, "_lookup_tag_error", lambda _: next(errors))
+    monkeypatch.setattr(node._cmd_pub, "publish", lambda msg: published.append((elapsed, msg)))
+    goal = Mock(request=AlignStation.Goal(station="box_1", timeout_s=2.0), is_cancel_requested=False)
+
+    result = node._execute_goal(goal)
+
+    assert result.success, result.reason
+    goal.succeed.assert_called_once()
+    assert [stamp for stamp, _ in published] == pytest.approx([0.0, 0.05, 0.10, 0.15, 0.20, 0.20])
+    assert all(abs(msg.linear.x) > 0.0 for _, msg in published[:2])
+    assert published[-1][1] == Twist()
 
 
 def test_timeout_and_cancel(ros, tmp_path):

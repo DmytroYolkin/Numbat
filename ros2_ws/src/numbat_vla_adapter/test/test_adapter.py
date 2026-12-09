@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -19,6 +20,7 @@ from std_srvs.srv import Trigger
 from conftest import wait_for
 from numbat_interfaces.action import Manipulate
 from numbat_interfaces.msg import ActionChunk
+from numbat_vla_adapter import node as adapter_node
 from numbat_vla_adapter.node import VlaAdapter, denormalise, image_to_rgb
 from numbat_vla_policy.dummy import DummyPolicy
 from numbat_vla_policy.server import PolicyServer
@@ -144,18 +146,36 @@ def test_goal_instruction_overrides_config(rig):
     assert r.policy.instruction == "pick up the red eraser"
 
 
-def test_next_chunk_is_requested_before_the_current_one_ends(rig):
+def test_next_chunk_is_requested_before_the_current_one_ends(rig, monkeypatch):
     # Async chunking: chunk k+1 is requested request_ahead_s (0.2 s) before chunk k (10 × 0.05 s) ends,
     # so inference overlaps execution instead of leaving a gap between chunks.
-    r = rig(policy=DummyPolicy(delay_ms=50, episode_chunks=6))
+    r = rig(policy=DummyPolicy(episode_chunks=6))
+    assert wait_for(lambda: r.adapter._observation() is not None)
+    elapsed_ns = 0
+
+    def advance(seconds):
+        nonlocal elapsed_ns
+        elapsed_ns += max(1, round(seconds * 1e9))
+
+    request = r.adapter.client.request
+
+    def request_with_inference_time(header, *args):
+        response = request(header, *args)
+        if header["type"] == "infer":
+            advance(0.05)
+        return response
+
+    # Keep DDS and IPC real. Only adapter scheduling uses simulated time.
+    monkeypatch.setattr(adapter_node, "time", SimpleNamespace(
+        monotonic=lambda: elapsed_ns / 1e9,
+        perf_counter=time.perf_counter,
+        sleep=advance,
+    ))
+    monkeypatch.setattr(r.adapter.client, "request", request_with_inference_time)
     res = r.run()
     assert res.outcome == "success" and res.chunks_executed == 6
     leads = [t["lead_ms"] for t in r.adapter.timing]
-    assert leads[0] <= 0.0                            # first request: nothing running yet
-    assert all(x <= 200.0 + 15.0 for x in leads[1:]), leads          # never earlier than request_ahead_s
-    # Requested while the previous chunk still runs. A loaded host can stall the adapter thread past the
-    # chunk end once in a while (see reports/55), so most, not all, must be ahead.
-    assert sum(x > 0.0 for x in leads[1:]) >= 3, leads
+    assert leads == pytest.approx([0.0, 200.0, 200.0, 200.0, 200.0, 200.0], abs=0.01)
 
 
 def test_policy_outcome_uncertain_is_passed_through(rig):
