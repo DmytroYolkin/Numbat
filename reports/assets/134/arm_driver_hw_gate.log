@@ -1,0 +1,8 @@
+[INFO] [1796826852.342438404] [arm_driver]: arm_driver: hardware; 20.0 Hz requested; motion requires base-stopped interlock
+[INFO] [1796826852.415958515] [arm_driver]: Result(outcome='failure', reason='Workspace limit exceeded', duration_s=0.026533709999057464, points_executed=0)
+pre_check: err= 0 angles_before_deg= [7.73, -38.49, -36.73, -18.72, 0.79, 138.33]
+driver_read_state: rad= [0.1349, -0.6718, -0.6411, -0.3267, 0.0138, 2.4143] grip= 0.83
+out_of_box_target_fk_m: [0.1632, -0.0634, 0.5627]
+submit_result: outcome= failure reason= 'Workspace limit exceeded'
+max_delta_deg_after_reject: 0.0
+ARM_DRIVER_HW_GATE_VERIFIED

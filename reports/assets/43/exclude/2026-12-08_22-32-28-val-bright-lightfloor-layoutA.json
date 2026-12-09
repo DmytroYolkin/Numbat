@@ -1,0 +1,33 @@
+{
+ "background_kept": 0,
+ "session": "s",
+ "total": 43,
+ "excluded": 2,
+ "kept": 41,
+ "params": {
+  "min_blob_px": 12,
+  "dup_diff": 4.0,
+  "cut_s": null
+ },
+ "pairs": [
+  {
+   "i": 1,
+   "stamp": 1796740358.615447,
+   "t": 1.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 312
+  },
+  {
+   "i": 40,
+   "stamp": 1796740413.785129,
+   "t": 56.17,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+# Pinned VLA runtime for the lab Jetson Orin Nano (aarch64, JetPack 5.1.2).
+# Replaces the unreachable JetPack 6 / cu129 uv lock (DEC-020, amends DEC-015, #157).
+# No LeRobot or Transformers on the robot: laptop (vla/env/train) exports static ONNX;
+# Jetson compiles and runs TensorRT 8.5.2.2 engines on the host Python 3.8.10 stack.
+schema_version: 1
+decision: DEC-020
+platform:
+  device: Jetson Orin Nano 8GB
+  jetpack: "5.1.2"
+  l4t: "R35.4.1"
+  cuda: "11.4.19"
+  tensorrt: "8.5.2.2"
+  power_mode: "15W (mode 0)"
+host_python: "3.8.10"
+host_packages:
+  torch: "2.1.0a0+41361538.nv23.06"
+  tensorrt: "8.5.2.2"
+export_boundary:
+  onnx_opset: 17
+  exporter: "vla/env/export_smolvla_onnx.py"
+  runner: "vla/env/trt_smolvla_bench.py"
+  trtexec: "/usr/src/tensorrt/bin/trtexec"
+default_precision_profile: "hybrid"
+precision_profiles:
+  hybrid:
+    vision: "fp32"
+    prefix: "fp32"
+    denoise: "fp16"
+    verified_p50_ms: 647.59
+    verified_actions_max_abs_diff: 0.00608
+  fp32:
+    vision: "fp32"
+    prefix: "fp32"
+    denoise: "fp32"
+    verified_p50_ms: 706.37
+    verified_actions_max_abs_diff: 0.00112
+forbidden_on_robot:
+  - lerobot
+  - transformers
+  - peft
+  - datasets

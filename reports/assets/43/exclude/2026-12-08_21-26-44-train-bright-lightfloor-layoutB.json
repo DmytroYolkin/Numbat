@@ -1,0 +1,72 @@
+{
+ "background_kept": 4,
+ "session": "2026-12-08_21-26-44-train-bright-lightfloor-layoutB",
+ "total": 56,
+ "excluded": 6,
+ "kept": 50,
+ "params": {
+  "min_blob_px": 12,
+  "dup_diff": 4.0,
+  "cut_s": null
+ },
+ "pairs": [
+  {
+   "i": 2,
+   "stamp": 1796736417.29685,
+   "t": 2.2,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 483
+  },
+  {
+   "i": 3,
+   "stamp": 1796736418.300927,
+   "t": 3.21,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 487
+  },
+  {
+   "i": 11,
+   "stamp": 1796736426.325122,
+   "t": 11.23,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 26,
+   "stamp": 1796736447.189859,
+   "t": 32.1,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 31,
+   "stamp": 1796736456.954221,
+   "t": 41.86,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 33,
+   "stamp": 1796736458.962266,
+   "t": 43.87,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  }
+ ]
+}

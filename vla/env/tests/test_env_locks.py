@@ -14,7 +14,7 @@ REPO = ENV.parents[1]
 sys.path.insert(0, str(ENV))
 import smoke  # noqa: E402
 
-TARGETS = ("train", "jetson")
+TARGETS = ("train",)
 
 
 def pyproject(target: str) -> dict:
@@ -59,17 +59,6 @@ def test_lock_exists_and_matches_python(target):
     assert len(data["package"]) > 50
 
 
-def test_same_lerobot_for_training_and_robot():
-    """A checkpoint trained with one LeRobot version is run with the same version."""
-    versions = {
-        t: {base(n): v for n, v in pins(pyproject(t)["project"]["dependencies"]).items()}["lerobot"]
-        for t in TARGETS
-    }
-    assert versions["train"] == versions["jetson"]
-    for target in TARGETS:
-        assert [p["version"] for p in locked(target, "lerobot")] == [versions[target]]
-
-
 def test_cpu_and_gpu_builds_are_the_same_torch_version():
     project = pyproject("train")["project"]
     main = {base(n): v for n, v in pins(project["dependencies"]).items()}
@@ -90,9 +79,6 @@ def test_torch_builds_come_from_their_index():
             assert source == "https://download.pytorch.org/whl/cpu"
         elif p["version"].endswith("+cu126"):
             assert source == "https://download.pytorch.org/whl/cu126"
-    (jetson_torch,) = locked("jetson", "torch")
-    assert jetson_torch["source"]["registry"].startswith("https://pypi.jetson-ai-lab.io/")
-    assert all(w["url"].endswith("-cp312-cp312-linux_aarch64.whl") for w in jetson_torch["wheels"])
 
 
 @pytest.mark.parametrize("target", TARGETS)
@@ -106,9 +92,26 @@ def test_every_locked_artifact_has_a_hash(target):
             assert f["hash"].startswith("sha256:"), (package["name"], f)
 
 
-def test_jetson_lock_has_no_training_tools():
-    names = {p["name"] for p in lock("jetson")["package"]}
-    assert not names & {"datasets", "trackio", "torchcodec", "pandas"}
+def test_jetson_runtime_spec_matches_dec_020():
+    """DEC-020: Jetson runs TensorRT 8.5.2.2 host engines (Hybrid default), no LeRobot."""
+    jetson_dir = ENV / "jetson"
+    runtime_path = jetson_dir / "runtime.yaml"
+    assert runtime_path.is_file()
+    assert not (jetson_dir / "pyproject.toml").exists()
+    assert not (jetson_dir / "uv.lock").exists()
+
+    spec = yaml.safe_load(runtime_path.read_text(encoding="utf-8"))
+    assert spec["decision"] == "DEC-020"
+    assert spec["platform"]["l4t"] == "R35.4.1"
+    assert spec["platform"]["tensorrt"] == "8.5.2.2"
+    assert spec["host_python"] == "3.8.10"
+    assert spec["default_precision_profile"] == "hybrid"
+    assert spec["precision_profiles"]["hybrid"]["vision"] == "fp32"
+    assert spec["precision_profiles"]["hybrid"]["prefix"] == "fp32"
+    assert spec["precision_profiles"]["hybrid"]["denoise"] == "fp16"
+    assert (REPO / spec["export_boundary"]["exporter"]).is_file()
+    assert (REPO / spec["export_boundary"]["runner"]).is_file()
+    assert "lerobot" in spec["forbidden_on_robot"]
 
 
 def test_smoke_model_is_the_configured_baseline():

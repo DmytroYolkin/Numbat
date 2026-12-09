@@ -5,9 +5,9 @@ The VLA (SmolVLA, LeRobot) runs in its **own Python environment**, never in the 
 | Target | Folder | For | Python | Key pins |
 |---|---|---|---|---|
 | Training / laptop | [`train/`](train/) | LoRA fine-tuning on an x86-64 NVIDIA GPU (cloud, lab PC, laptop); CPU work and CI | 3.12 | LeRobot 0.7.0 (`smolvla`, `peft`, `training`), PyTorch 2.14.1 (`+cu126` or `+cpu`), Transformers 5.22.2, PEFT 0.22.0 |
-| Robot runtime | [`jetson/`](jetson/) | Inference on the Jetson Orin Nano (aarch64) | 3.12 | LeRobot 0.7.0 (`smolvla`, `peft`), PyTorch 2.8.0 / torchvision 0.23.0 from the Jetson AI Lab index (CUDA 12.9). **Draft until #19** |
+| Robot runtime | [`jetson/runtime.yaml`](jetson/runtime.yaml) | Inference on the Jetson Orin Nano (aarch64, JetPack 5.1.2) | 3.8.10 | Host `tensorrt==8.5.2.2`, NVIDIA `torch==2.1.0a0+41361538.nv23.06` (CUDA 11.4.19); TensorRT Hybrid engines, no LeRobot (`DEC-020`) |
 
-Each folder has a `pyproject.toml` (direct pins) and a `uv.lock` (every package, exact version and sha256 hash). Both use **the same LeRobot version**, so a checkpoint trained with `train/` runs unchanged with `jetson/`.
+The laptop `train/` folder has a `pyproject.toml` and `uv.lock` (every package, exact version and sha256 hash). Per `DEC-020` (#157), the robot `jetson/` folder pins the host TensorRT 8.5.2.2 runtime in `runtime.yaml`: training and static opset-17 ONNX export run in `train/`, while the Jetson compiles and runs TensorRT engines without LeRobot.
 
 ## Install (fresh, from the lockfile)
 
@@ -39,27 +39,15 @@ CI (`.github/workflows/vla.yml`) runs on every PR: both locks are up to date (`u
 
 Measured (2026-12-03, #15 report), one cold call each: CPU in Docker on a 32-thread laptop: load 15.6 s (warm cache), forward 3.5 s, peak RAM 2.6 GB; RTX 4070 Laptop: forward 1.9 s, 1.2 GB GPU memory. Not a performance number for the robot: Jetson numbers come from EC-07 (#23) with `numbat_bench`.
 
-## Jetson lock: draft, finished in #19
+## Jetson runtime (`DEC-020`, #157)
 
-`jetson/uv.lock` is prepared for the most likely robot setup. **#19 (EC-06) decides it.** After #19, update the assumptions below and re-lock.
+Per `DEC-020` (amending `DEC-015`), the lab Jetson Orin Nano runs **JetPack 5.1.2 (L4T `R35.4.1`, CUDA `11.4.19`, TensorRT `8.5.2.2`)** with host Python `3.8.10` and NVIDIA PyTorch `2.1.0a0+41361538.nv23.06`. Lab rules forbid `sudo` / JetPack upgrades, and `LeRobot 0.7.0` requires Python `3.12+` and PyTorch `2.7+`. Instead of running LeRobot on the robot:
 
-| Assumption | Why | If #19 finds otherwise |
-|---|---|---|
-| Python 3.12 | LeRobot ≥ 0.5 requires it | Never 3.10: stay on 3.12 via a uv-managed interpreter (venv) or a container |
-| JetPack 6.x (L4T r36, Ubuntu 22.04) | Orin Nano's current production JetPack | **JetPack 7 / CUDA 13**: switch the index to `https://pypi.jetson-ai-lab.io/sbsa/cu130/+simple` (cp312 torch 2.9–2.11 there). **JetPack 5**: no cp312 GPU PyTorch exists → raise R-03 (container with a newer L4T base, or a lab upgrade) |
-| CUDA 12.9 user-space libraries | The Jetson AI Lab index has cp312 PyTorch for JetPack 6 only as `cu129` (2.8.0). `jp6/cu126` (JetPack's stock CUDA 12.6) has only cp310 | Lab rules forbid `sudo apt`: CUDA 12.9 comes inside a second container (needs the NVIDIA container runtime) or as pip-installed CUDA libraries in the venv; verify with the smoke test |
-| Location: venv in the group folder **or** a second container | context/01 §10.1; lab rules | #19 picks one and documents it here |
-| TensorRT from JetPack (not pip) | Jetson TensorRT ships with JetPack; its Python bindings match the system Python (3.10), not 3.12 | Use the `trtexec` CLI on the exported ONNX file (#64, #77), or `onnxruntime-gpu` (cp312 wheels on the same index) with the TensorRT provider |
-
-On the robot, the same smoke test proves the environment works:
-
-```bash
-uv sync --frozen --project vla/env/jetson
-uv run --project vla/env/jetson python vla/env/smoke.py --device cuda --json smoke-jetson.json
-```
+1. **Export on laptop / `vla/env/train`:** `uv run --project vla/env/train python vla/env/export_smolvla_onnx.py --out <dir>` emits 3 static opset-17 ONNX graphs (`vision_encoder.onnx`, `vlm_prefix.onnx`, `denoise_step.onnx`) plus `ref_io.npz` parity reference.
+2. **Build & run on Jetson (`vla/env/jetson/runtime.yaml`):** compile engines once with `/usr/src/tensorrt/bin/trtexec` using the **Hybrid** profile (`vision` FP32, `prefix` FP32, `denoise` FP16; `647.6 ms` p50, `1.54 Hz`, `0.0061` max action diff) and verify + benchmark with `python3 vla/env/trt_smolvla_bench.py`.
 
 ## Updating a pin
 
-1. Change the pin in `pyproject.toml` (for example `lerobot[...]==0.8.0`). Keep LeRobot equal in `train/` and `jetson/`; keep `torch`/`torchvision` equal in the base list and both extras of `train/`.
-2. `uv lock --project vla/env/train` (and `jetson`), then run the smoke test.
-3. Commit `pyproject.toml` + `uv.lock` in one PR with an issue and a report. A new model checkpoint revision is changed in `smoke.py` (`MODEL_REVISION`).
+1. Change the pin in `vla/env/train/pyproject.toml` (for example `lerobot[...]==0.8.0`); keep `torch`/`torchvision` equal in the base list and both extras of `train/`.
+2. `uv lock --project vla/env/train`, then run the smoke test and ONNX export check (`vla/env/export_smolvla_onnx.py`).
+3. Commit `pyproject.toml` + `uv.lock` (or `vla/env/jetson/runtime.yaml` if the Jetson host stack changes) in one PR with an issue and a report. A new model checkpoint revision is changed in `smoke.py` (`MODEL_REVISION`).

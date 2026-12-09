@@ -1,0 +1,421 @@
+{
+ "background_kept": 1,
+ "session": "2026-12-08_22-12-35-train-bright-lightfloor-layoutR",
+ "total": 95,
+ "excluded": 45,
+ "kept": 50,
+ "params": {
+  "min_blob_px": 12,
+  "dup_diff": 4.0,
+  "cut_s": 86.0
+ },
+ "pairs": [
+  {
+   "i": 1,
+   "stamp": 1796739164.779381,
+   "t": 1.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2165
+  },
+  {
+   "i": 2,
+   "stamp": 1796739165.779395,
+   "t": 2.0,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2154
+  },
+  {
+   "i": 3,
+   "stamp": 1796739166.783424,
+   "t": 3.01,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2248
+  },
+  {
+   "i": 8,
+   "stamp": 1796739171.799637,
+   "t": 8.02,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 3350
+  },
+  {
+   "i": 9,
+   "stamp": 1796739172.803689,
+   "t": 9.03,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 3266
+  },
+  {
+   "i": 22,
+   "stamp": 1796739191.060247,
+   "t": 27.28,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2104
+  },
+  {
+   "i": 23,
+   "stamp": 1796739192.060269,
+   "t": 28.28,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2071
+  },
+  {
+   "i": 30,
+   "stamp": 1796739203.764691,
+   "t": 39.99,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 34,
+   "stamp": 1796739207.844879,
+   "t": 44.07,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 5104
+  },
+  {
+   "i": 35,
+   "stamp": 1796739208.848849,
+   "t": 45.07,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 5146
+  },
+  {
+   "i": 41,
+   "stamp": 1796739220.61725,
+   "t": 56.84,
+   "reasons": [
+    "no_specimen"
+   ],
+   "blob_area": 0,
+   "kept_as_background": false
+  },
+  {
+   "i": 47,
+   "stamp": 1796739226.701486,
+   "t": 62.93,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 3004
+  },
+  {
+   "i": 48,
+   "stamp": 1796739227.705543,
+   "t": 63.93,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 3008
+  },
+  {
+   "i": 58,
+   "stamp": 1796739243.286019,
+   "t": 79.51,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2423
+  },
+  {
+   "i": 59,
+   "stamp": 1796739244.290043,
+   "t": 80.51,
+   "reasons": [
+    "duplicate"
+   ],
+   "blob_area": 2541
+  },
+  {
+   "i": 65,
+   "stamp": 1796739250.510274,
+   "t": 86.73,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 612
+  },
+  {
+   "i": 66,
+   "stamp": 1796739251.646321,
+   "t": 87.87,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 441
+  },
+  {
+   "i": 67,
+   "stamp": 1796739258.202506,
+   "t": 94.43,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 548
+  },
+  {
+   "i": 68,
+   "stamp": 1796739259.270539,
+   "t": 95.5,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 540
+  },
+  {
+   "i": 69,
+   "stamp": 1796739260.274607,
+   "t": 96.5,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 443
+  },
+  {
+   "i": 70,
+   "stamp": 1796739261.278651,
+   "t": 97.5,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 460
+  },
+  {
+   "i": 71,
+   "stamp": 1796739262.27871,
+   "t": 98.5,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 533
+  },
+  {
+   "i": 72,
+   "stamp": 1796739263.282709,
+   "t": 99.51,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 530
+  },
+  {
+   "i": 73,
+   "stamp": 1796739264.286706,
+   "t": 100.51,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 477
+  },
+  {
+   "i": 74,
+   "stamp": 1796739265.290779,
+   "t": 101.52,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 409
+  },
+  {
+   "i": 75,
+   "stamp": 1796739266.358807,
+   "t": 102.58,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 509
+  },
+  {
+   "i": 76,
+   "stamp": 1796739267.362847,
+   "t": 103.59,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 557
+  },
+  {
+   "i": 77,
+   "stamp": 1796739268.366886,
+   "t": 104.59,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 417
+  },
+  {
+   "i": 78,
+   "stamp": 1796739269.434901,
+   "t": 105.66,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 521
+  },
+  {
+   "i": 79,
+   "stamp": 1796739270.506997,
+   "t": 106.73,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 429
+  },
+  {
+   "i": 80,
+   "stamp": 1796739271.974954,
+   "t": 108.2,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 467
+  },
+  {
+   "i": 81,
+   "stamp": 1796739276.659179,
+   "t": 112.88,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 467
+  },
+  {
+   "i": 82,
+   "stamp": 1796739277.795236,
+   "t": 114.02,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 439
+  },
+  {
+   "i": 83,
+   "stamp": 1796739278.863438,
+   "t": 115.09,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 402
+  },
+  {
+   "i": 84,
+   "stamp": 1796739279.867244,
+   "t": 116.09,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 496
+  },
+  {
+   "i": 85,
+   "stamp": 1796739280.871273,
+   "t": 117.1,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 455
+  },
+  {
+   "i": 86,
+   "stamp": 1796739281.875282,
+   "t": 118.1,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 379
+  },
+  {
+   "i": 87,
+   "stamp": 1796739282.879385,
+   "t": 119.1,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 583
+  },
+  {
+   "i": 88,
+   "stamp": 1796739283.87942,
+   "t": 120.1,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 398
+  },
+  {
+   "i": 89,
+   "stamp": 1796739284.883436,
+   "t": 121.11,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 440
+  },
+  {
+   "i": 90,
+   "stamp": 1796739285.887437,
+   "t": 122.11,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 435
+  },
+  {
+   "i": 91,
+   "stamp": 1796739286.891475,
+   "t": 123.12,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 448
+  },
+  {
+   "i": 92,
+   "stamp": 1796739287.891553,
+   "t": 124.12,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 494
+  },
+  {
+   "i": 93,
+   "stamp": 1796739288.963522,
+   "t": 125.19,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 383
+  },
+  {
+   "i": 94,
+   "stamp": 1796739290.099602,
+   "t": 126.32,
+   "reasons": [
+    "t_after"
+   ],
+   "blob_area": 440
+  }
+ ]
+}
