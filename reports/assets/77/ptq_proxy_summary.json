@@ -1,0 +1,37 @@
+{
+  "mode": "proxy",
+  "model": "SmolVLAProxy",
+  "python": "3.12.4",
+  "torch": "2.7.0+cpu",
+  "calibrated_linear_layers": 65,
+  "fallback_check": {
+    "verified_int8_layers": 60,
+    "silent_fp_fallbacks": 0
+  },
+  "drift": {
+    "samples": 16,
+    "max_abs_diff": 0.01496732234954834,
+    "mean_abs_diff": 0.0040054958420140405,
+    "mse": 2.529512729129887e-05,
+    "cosine_similarity_mean": 0.9999674315028361,
+    "fp16_size_mib": 3.2547,
+    "quant_size_mib": 1.7117,
+    "compression_ratio": 1.901,
+    "actual_buffer_param_mib": 1.8413,
+    "int8_layers": 60,
+    "fp16_layers": 36,
+    "int8_param_fraction": 0.9662
+  },
+  "latency_fp32_cpu": {
+    "runs": 50,
+    "p50_ms": 23.044,
+    "p95_ms": 30.942,
+    "max_ms": 34.588
+  },
+  "latency_int8_weight_cpu": {
+    "runs": 50,
+    "p50_ms": 29.571,
+    "p95_ms": 34.965,
+    "max_ms": 37.193
+  }
+}
