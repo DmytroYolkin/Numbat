@@ -92,6 +92,6 @@ Before every pick, the coordinator now sends the arm to the same look pose the s
 
 ### Follow-ups
 - #140: the scripted expert must use `LookPlanner.for_arm_point(..., aim_error_rad=…)` and `arm.look_pose`, and check the 0.12 m look height against the wrist-camera view (with #22).
-- #139: the feasibility map and `pick_zone_polygon_m` must keep every parked target within look-pose reach (r ≤ 288 mm at 0.12 m), or look poses will fail and cause re-parks.
+- #139: the feasibility map and `pick_zone_polygon_m` must keep every parked target within look-pose reach: r ≤ 288 mm at 0.12 m, and inside `arm.workspace_box_m` (x ≤ 0.28 m, |y| ≤ 0.25 m, measured in #21, enforced by the IK since the rebase on 2026-12-09). Otherwise look poses fail and cause re-parks.
 - #75: include the extra look-pose motion in the whole-task timing.
-- On the robot: the first look poses need the measured `workspace_box_m` (#21), because the arm driver rejects targets outside it.
+- On the robot: `workspace_box_m` is now measured (#21, PR #179). The IK refuses look poses outside it with that reason, before the arm driver would.
