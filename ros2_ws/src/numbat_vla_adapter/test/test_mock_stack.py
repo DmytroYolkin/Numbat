@@ -90,3 +90,21 @@ def test_carry_pose_via_mock_arm(ros, stack):
     _, client, chunks = stack()
     res = run(ros, client, primitive="carry_pose", goal_id="mock-3")
     assert res.outcome == "success" and chunks == []
+
+
+def test_look_pose_via_joint_targets(ros, stack):
+    """#144: look_pose joints go to arm/joint_targets (gripper open); success once joint_states reach them."""
+    adapter, client, chunks = stack()
+    target = [0.35, -1.5, -1.8, 1.75, 0.0, -1.2]
+    res = run(ros, client, primitive="look_pose", goal_id="mock-4", joint_positions=target, timeout_s=10.0)
+    assert res.outcome == "success" and chunks == []
+    pos = dict(zip(adapter._joints.name, adapter._joints.position))
+    assert [pos[n] for n in adapter.joint_names] == pytest.approx(target, abs=0.03)
+    assert pos["gripper"] == pytest.approx(1.0, abs=0.05)
+
+
+@pytest.mark.parametrize("joints, reason", [([0.1, 0.2], "6 finite"), ([0.0, 0.0, 0.0, 0.0, 0.0, 4.0], "joint limits")])
+def test_look_pose_bad_target_fails(ros, stack, joints, reason):
+    _, client, _ = stack()
+    res = run(ros, client, primitive="look_pose", goal_id="mock-5", joint_positions=joints, timeout_s=5.0)
+    assert res.outcome == "failure" and reason in res.reason

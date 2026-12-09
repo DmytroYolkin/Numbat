@@ -9,6 +9,9 @@ Per pick/place goal:
   request_ahead_s (async chunking). The episode ends when the policy reports done (after that chunk's
   duration), on cancel (Pause/Stop/phase change), timeout, interlock loss or a policy error.
 carry_pose goals are forwarded to the arm driver's arm/carry_pose service.
+look_pose goals (#144) carry 6 joint targets from the coordinator: they go to the arm driver as one
+JointTrajectory on arm/joint_targets (gripper open), so the driver's guards apply, and the goal succeeds when
+/joint_states is within look_pose_tolerance_rad of the target (base stopped throughout).
 
 Image age (capture → inference request) is logged per inference; the chunk guards on the arm side (#56)
 reject chunks whose image is too old at execution start.
@@ -61,6 +64,8 @@ DEFAULTS = {
     "request_ahead_s": 0.2,          # ask for the next chunk when the current one has less than this left
     "observation_timeout_s": 2.0,    # wait this long for a first wrist image + joint state
     "default_timeout_s": 60.0,
+    "look_pose_duration_s": 2.0,     # time_from_start of the look-pose target (arm driver interpolates)
+    "look_pose_tolerance_rad": 0.03, # every joint within this of the target = look pose reached
 }
 
 
@@ -129,6 +134,7 @@ class VlaAdapter(Node):
         self.active_goal_pub = self.create_publisher(String, "vla/active_goal", LATCHED)
         self.active_goal_pub.publish(String(data=""))
         self.carry = self.create_client(Trigger, "arm/carry_pose", callback_group=cb)
+        self.joint_target_pub = self.create_publisher(JointTrajectory, "arm/joint_targets", RELIABLE)
         self.server = ActionServer(self, Manipulate, "manipulate", execute_callback=self._execute,
                                    goal_callback=self._on_goal, cancel_callback=lambda _g: CancelResponse.ACCEPT,
                                    callback_group=cb)
@@ -143,7 +149,7 @@ class VlaAdapter(Node):
 
     def _on_goal(self, goal: Manipulate.Goal) -> GoalResponse:
         if goal.primitive not in (Manipulate.Goal.PRIMITIVE_PICK, Manipulate.Goal.PRIMITIVE_PLACE,
-                                  Manipulate.Goal.PRIMITIVE_CARRY_POSE):
+                                  Manipulate.Goal.PRIMITIVE_CARRY_POSE, Manipulate.Goal.PRIMITIVE_LOOK_POSE):
             return GoalResponse.REJECT
         return GoalResponse.ACCEPT
 
@@ -184,6 +190,8 @@ class VlaAdapter(Node):
         try:
             if g.primitive == Manipulate.Goal.PRIMITIVE_CARRY_POSE:
                 return self._carry_pose(gh, t0)
+            if g.primitive == Manipulate.Goal.PRIMITIVE_LOOK_POSE:
+                return self._look_pose(gh, t0)
             result = self._episode(gh, t0)
             if result.outcome != Manipulate.Result.OUTCOME_SUCCESS:
                 # Cancel/failure: no chunk of this goal may move the arm any more. After success the goal
@@ -204,6 +212,42 @@ class VlaAdapter(Node):
         r = fut.result()
         return self._result(gh, "success" if r.success else "failure", r.message, t0, 0,
                             "succeed" if r.success else "abort")
+
+    def _look_pose(self, gh, t0):
+        """Scripted move to the coordinator's look-pose joints through arm/joint_targets (#144)."""
+        g: Manipulate.Goal = gh.request
+        p = lambda n: self.get_parameter(n).value  # noqa: E731
+        target = [float(q) for q in g.joint_positions]
+        if len(target) != len(self.joint_names) or not all(math.isfinite(q) for q in target):
+            return self._result(gh, "failure", f"look_pose needs {len(self.joint_names)} finite joint_positions, "
+                                               f"got {len(target)}", t0, 0, "abort")
+        if any(not lo <= q <= hi for q, (lo, hi) in zip(target, self.limits)):
+            return self._result(gh, "failure", "look_pose target outside the joint limits", t0, 0, "abort")
+        if not self._base_stopped:
+            return self._result(gh, "failure", "base not stopped (SAF-04 interlock)", t0, 0, "abort")
+        self.active_goal_pub.publish(String(data=""))       # no VLA chunk may move the arm meanwhile
+        traj = JointTrajectory(joint_names=self.joint_names + [p("gripper_joint")])
+        secs = float(p("look_pose_duration_s"))
+        pt = JointTrajectoryPoint(positions=target + [1.0])  # normalised gripper: 1 = open
+        pt.time_from_start = DurationMsg(sec=int(secs), nanosec=int((secs - int(secs)) * 1e9))
+        traj.points = [pt]
+        self.joint_target_pub.publish(traj)
+        timeout = float(g.timeout_s) if g.timeout_s > 0 else float(p("default_timeout_s"))
+        tol = float(p("look_pose_tolerance_rad"))
+        while True:
+            if gh.is_cancel_requested:
+                return self._result(gh, "failure", "canceled", t0, 0, "canceled")
+            if not self._base_stopped:
+                return self._result(gh, "failure", "base interlock lost (SAF-04)", t0, 0, "abort")
+            with self._lock:
+                js = self._joints
+            if js is not None:
+                pos = dict(zip(js.name, js.position))
+                if all(n in pos for n in self.joint_names) and                         max(abs(pos[n] - q) for n, q in zip(self.joint_names, target)) <= tol:
+                    return self._result(gh, "success", "look pose reached", t0, 1)
+            if time.monotonic() - t0 > timeout:
+                return self._result(gh, "failure", f"look pose not reached within {timeout:.0f} s", t0, 0, "abort")
+            time.sleep(0.02)
 
     def _episode(self, gh, t0):
         g: Manipulate.Goal = gh.request
