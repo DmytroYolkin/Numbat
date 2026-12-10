@@ -159,8 +159,12 @@ class ArmNode(Node):
     def _log_result(self, future):
         if future.cancelled():
             self.get_logger().info("Motion cancelled before worker start")
-        elif future.result().outcome != "superseded":     # 10 Hz streams: do not log every replaced target
-            self.get_logger().info(str(future.result()))
+            return
+        result = future.result()
+        # 10 Hz streams: log only what went wrong; a log line per target costs the arm process real time (#217)
+        if result.outcome == "superseded" or (self._future_streamed and result.outcome == "success"):
+            return
+        self.get_logger().info(str(result))
 
     def _targets(self, message):
         try:
