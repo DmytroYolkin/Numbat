@@ -39,3 +39,32 @@ increasing so an old ID never names a new target.
 | `depth_sync_tolerance_s` | 0.05 | Depth at 30 Hz = 33 ms apart |
 
 All are starting values; #46 measures PER-03/04/05 on the robot and tunes them.
+
+## Objects on the map (#204)
+
+`target_markers` turns `targets` into `targets/markers` (`visualization_msgs/MarkerArray`, LATCHED): on every
+change a `DELETEALL`, then per target a body (colour = class, faded = candidate, grey = done), a 2σ spread
+ring and a label `#id class → box N · state · obs [· fails] [· size]`; plus the stations from
+`config/arena.yaml` that have a measured pose (box 4 in blue). Colour is only for people.
+
+```bash
+# robot: camera driver + map (AMCL or SLAM) already running
+ros2 launch numbat_target_memory objects_on_map.launch.py rviz:=true
+# other model: only the weights (and the backend for .onnx / .engine)
+ros2 launch numbat_target_memory objects_on_map.launch.py weights:=~/numbat_models/<new>.pt
+ros2 launch numbat_target_memory objects_on_map.launch.py backend:=tensorrt weights:=~/numbat_models/<new>.engine
+# home: replay a #43 capture bag (static map → odom, camera mount from the #43 floor fit)
+ros2 launch numbat_target_memory objects_on_map.launch.py bag:=<capture>/bag backend:=onnx weights:=best.onnx
+```
+
+Pilot model on the Jetson (#44, PR #202), from the laptop:
+
+```bash
+ssh <robot> mkdir -p numbat_models
+scp robot-captures/label-43-batch1/runs/yolo11n-seg-b1/weights/best.pt <robot>:numbat_models/yolo11n-seg-b1.pt
+# optional, on the Jetson (TensorRT FP16; then backend:=tensorrt):
+yolo export model=~/numbat_models/yolo11n-seg-b1.pt format=engine half=True imgsz=640
+```
+
+`rviz/numbat_map.rviz`: map, costmaps, robot model, TF, `/scan`, Nav2 plan and goal, `targets/markers`,
+base camera; fixed frame `map`, top-down view centred on the 3 × 3 m arena.
