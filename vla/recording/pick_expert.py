@@ -374,7 +374,8 @@ class MockArmTransport:
 class RosArmTransport:
     """Lazy-imported ROS 2 transport talking to ``arm_driver`` and ``recording_arm``."""
 
-    def __init__(self, node: Any = None, rate_hz: float = 10.0) -> None:
+    def __init__(self, node: Any = None, rate_hz: float = 10.0, *, wait_for_motion: bool = True,
+                 reach_tol_rad: float = 0.0157, motion_timeout_s: float = 1.5) -> None:
         import rclpy  # noqa: PLC0415
         from numbat_interfaces.srv import StartRecording  # noqa: PLC0415
         from sensor_msgs.msg import JointState  # noqa: PLC0415
@@ -386,6 +387,17 @@ class RosArmTransport:
         self._JointTrajectory = JointTrajectory
         self._JointTrajectoryPoint = JointTrajectoryPoint
         self._dt_s = 1.0 / rate_hz
+        # arm_driver runs one guarded motion at a time and rejects a target that arrives while it is busy (#17).
+        # Fire-and-forget 10 Hz targets were mostly rejected in the #206 mock dry run, so the carry -> staging path
+        # never finished. Wait until the arm reports the target within 0.9 deg (inside the driver's own 1 deg
+        # completion check, so the driver is free again) or the timeout; sleep_tick() then only tops the tick up
+        # to 1 / rate_hz.
+        self._wait_for_motion = wait_for_motion
+        self._reach_tol_rad = reach_tol_rad
+        self._motion_timeout_s = motion_timeout_s
+        self._tick_start = time.monotonic()
+        self.motion_timeouts = 0
+        self.motion_retries = 0
 
         if node is None:
             if not rclpy.ok():
@@ -419,7 +431,22 @@ class RosArmTransport:
         pt.positions = [float(v) for v in joints_rad] + [float(gripper)]
         pt.time_from_start.nanosec = int(self._dt_s * 1e9)
         msg.points = [pt]
-        self._target_pub.publish(msg)
+        self._tick_start = time.monotonic()
+        target = [float(v) for v in joints_rad]
+        for attempt in range(3 if self._wait_for_motion else 1):
+            if attempt:
+                self.motion_retries += 1       # busy / late-burst rejection under load: send the same target again
+            self._target_pub.publish(msg)
+            if not self._wait_for_motion:
+                return
+            deadline = time.monotonic() + self._motion_timeout_s
+            while time.monotonic() < deadline:
+                self._rclpy.spin_once(self._node, timeout_sec=0.005)
+                state = self._latest_state
+                if state and all(abs(a - b) <= self._reach_tol_rad for a, b in zip(state[0], target)) \
+                        and abs(state[1] - float(gripper)) <= 0.03:
+                    return
+        self.motion_timeouts += 1     # still not there: the closed loop re-plans from the measured state
 
     def publish_action_label(self, joints_rad: Sequence[float], gripper: float) -> None:
         msg = self._JointState()
@@ -430,18 +457,37 @@ class RosArmTransport:
     def start_recording(self, metadata: dict[str, Any]) -> None:
         from numbat_interfaces.srv import StartRecording  # noqa: PLC0415
 
+        if not self._start_cli.wait_for_service(timeout_sec=5.0):
+            raise RuntimeError("recording/start service not available (is recording_arm running?)")
+        # The recorder's frame grid starts with the episode; with action_source=label every frame needs a label,
+        # and the expert's first label comes one tick later. Seed it with "hold the current pose" (#206 dry run:
+        # otherwise the first frames drop as no_action_label and the exporter rejects the episode).
+        joints, grip = self.read_joints()
+        self.publish_action_label(joints, grip)
+        self.sleep_tick(0.05)
         req = StartRecording.Request()
-        req.episode_json = json.dumps(metadata)
+        req.metadata_json = json.dumps(metadata)   # field name of StartRecording.srv (#206 dry run)
         fut = self._start_cli.call_async(req)
         self._rclpy.spin_until_future_complete(self._node, fut, timeout_sec=2.0)
+        res = fut.result()
+        if res is None or not res.success:
+            raise RuntimeError(f"recording/start failed: {res.message if res else 'no reply in 2 s'}")
 
     def stop_recording(self) -> dict[str, Any]:
         from std_srvs.srv import Trigger  # noqa: PLC0415
 
-        fut = self._stop_cli.call_async(Trigger.Request())
-        self._rclpy.spin_until_future_complete(self._node, fut, timeout_sec=2.0)
-        res = fut.result()
-        return {"success": bool(res.success), "message": str(res.message)} if res else {}
+        deadline = time.monotonic() + 12.0   # > arm_driver timeout_s (10 s): the last motion always ends by then
+        while True:   # the recorder refuses to stop while the last guarded motion is still confirming
+            fut = self._stop_cli.call_async(Trigger.Request())
+            # commit writes episode.json and renames the folder; under load the reply took > 2 s in the dry run
+            self._rclpy.spin_until_future_complete(self._node, fut, timeout_sec=10.0)
+            res = fut.result()
+            if res is None or res.success or "current motion" not in res.message or time.monotonic() > deadline:
+                break
+            self.sleep_tick(0.05)
+        if res is None or not res.success:   # an episode left open blocks every later start: fail loudly
+            raise RuntimeError(f"recording/stop failed: {res.message if res else 'no reply in 10 s'}")
+        return {"success": True, "message": str(res.message)}
 
     def discard_recording(self) -> None:
         from std_srvs.srv import Trigger  # noqa: PLC0415
@@ -450,7 +496,7 @@ class RosArmTransport:
         self._rclpy.spin_until_future_complete(self._node, fut, timeout_sec=2.0)
 
     def sleep_tick(self, dt_s: float) -> None:
-        end = time.monotonic() + dt_s
+        end = max(time.monotonic(), self._tick_start + dt_s) if self._wait_for_motion else time.monotonic() + dt_s
         while time.monotonic() < end:
             self._rclpy.spin_once(self._node, timeout_sec=0.01)
 

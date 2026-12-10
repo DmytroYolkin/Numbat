@@ -155,3 +155,37 @@ groups separate in train/validation/test under the project dataset protocol.
 The mock acceptance is independent of robot readiness. Real demonstrations still need
 secure wrist-camera mounting/view, calibrated hardware joint/gripper/workspace values,
 a safe physical setup and one validated pilot episode (#60).
+
+## Scripted session: one command and the operator checklist (#206)
+
+```bash
+# home: the whole chain on numbat_mock (recorder, cameras, interlock started for you; no prompts)
+python3 vla/recording/run_session.py --mock --session-id mock-pick --per-class 1 --raw-root /tmp/vla-raw
+# robot: recording_arm (action_source:=label), both cameras and interlock/base_stopped already up
+python3 vla/recording/run_session.py --session-id fri-pick-01 --split train --per-class 14 \
+    --raw-root /home/agilex/recordings/demos-raw   # --limit 1..3 for the Friday test run
+```
+
+It moves the arm to `carry_pose` (asks first on the robot), builds the seeded schedule inside
+`pick_zone_polygon_m`, runs `SessionRunner` with `ScriptedPickExpert` over ROS, parks the arm and prints
+one JSON line per committed episode (frames, drops by reason, `exportable`). Schedule and session log are
+written next to the raw episodes. `place` waits for the place expert (#141).
+
+**Operator checklist (per session)**
+1. Base stopped, `interlock/base_stopped` true; arm in carry pose; wrist-camera focus mark checked.
+2. Raw root on the robot's own disk (not a network or bind mount): the recorder writes images synchronously.
+3. Test run first: `--limit 1` (up to 3). Check `exportable: true` and drop reasons = none, then export and
+   load the test episodes (`export.py`) before bulk recording.
+4. Specimen swap when prompted; the cradle under the gripper; step out of the camera view before Enter.
+5. Failed episode: `r` retry (same pose), `s` skip (the schedule moves on), `a` abort (session log is kept).
+   A `CollisionRisk` / `Unreachable` stops the session: note the pose, `--seed` + `--limit` re-run.
+6. Count: 165 episodes first (pick, #61); then ask the team whether to go on to 330 (place, #62, after #141).
+
+**A or B (Friday rule).** If the 1–3 test episodes fail on the robot (the expert cannot grasp, or the
+episodes are not exportable/loadable) and this cannot be fixed in ≈ 20 min, switch to approach B (manual
+arm teleop, #207) and record the reason in the #206 report.
+
+**Known before Friday (#206 mock dry run):** the chain runs end to end on the mock (3/3 episodes executed
+and committed), but no episode is `exportable`: the recorder drops 10 Hz slots (also with the arm idle),
+and `arm_driver` rejects or refuses as a late burst about 1 in 4 expert targets, which the recorder counts
+as motion failures. See `reports/206-…md`; this decides A vs B unless fixed first.
