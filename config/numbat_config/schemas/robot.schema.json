@@ -146,6 +146,28 @@
              "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}
           ]
         },
+        "place": {
+          "description": "#141: scripted place into a box from the docked pose (box pose in base_footprint, measured after docking)",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["box_center_m", "box_yaw_deg", "release_margin_m", "release_above_rim_m", "transit_above_rim_m",
+                       "gripper_yaw_jitter_deg", "hold_open_s", "handover_settle_s"],
+          "properties": {
+            "box_center_m": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y"],
+              "properties": {"x": {"$ref": "#/$defs/num_or_tbd"}, "y": {"$ref": "#/$defs/num_or_tbd"}}
+            },
+            "box_yaw_deg": {"$ref": "#/$defs/num_or_tbd"},
+            "release_margin_m": {"$ref": "#/$defs/pos_or_tbd"},
+            "release_above_rim_m": {"$ref": "#/$defs/num_or_tbd"},
+            "transit_above_rim_m": {"$ref": "#/$defs/pos_or_tbd"},
+            "gripper_yaw_jitter_deg": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 90}, {"$ref": "#/$defs/tbd"}]},
+            "hold_open_s": {"$ref": "#/$defs/pos_or_tbd"},
+            "handover_settle_s": {"$ref": "#/$defs/pos_or_tbd"}
+          }
+        },
         "kinematics": {
           "description": "#134: forward kinematics (standard DH) + measured mount and tool offsets",
           "type": "object",

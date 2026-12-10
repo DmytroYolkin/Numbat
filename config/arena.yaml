@@ -16,6 +16,7 @@ walls:
   min_corridor_width_m: 0.80
 min_free_floor_in_front_of_station_m: 1.0
 box_height_m: 0.08             # measured 80 mm (195 × 142 × 80 mm boxes, #13); EC-05 (#21) checks arm drop-in
+box_size_m: {length: 0.195, width: 0.142}   # measured outer footprint (#13); used by the place expert (#141)
 
 apriltag:
   family: TBD                  # decided in #11

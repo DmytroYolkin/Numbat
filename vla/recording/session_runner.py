@@ -383,12 +383,27 @@ class CliPrompter:
         self._output(f"  -> Block {block_index}: apply base offset {offset}")
 
     def on_prepare_episode(self, ep: ScheduledEpisode) -> bool:
+        if ep.task_type == "place":
+            self._output(f"[{ep.episode_index}] {ep.box_id}: take the last object out of the box. Next: {ep.specimen_id}")
+            resp = self._input("Box empty, robot not moved? [Enter] to continue (q to abort): ").strip().lower()
+            return resp != "q"
         msg = f"[{ep.episode_index}] Place {ep.specimen_id} in gripper cradle"
         if ep.distractor:
             msg += f" + distractor '{ep.distractor_class}' in {ep.distractor_zone}"
         self._output(msg)
         resp = self._input("Step out of view and press [Enter] to close gripper & run (q to abort): ").strip().lower()
         return resp != "q"
+
+    def on_handover(self, ep: ScheduledEpisode) -> None:
+        """Place (#141): the arm waits in the carry pose with the gripper open."""
+        self._input(f"  Put {ep.specimen_id} between the open fingers and hold it; [Enter] closes the gripper: ")
+        self._output("  Gripper closing: take your hand out of view now (recording starts in ~2 s)")
+
+    def on_episode_saved(self, ep: ScheduledEpisode, report: dict) -> bool:
+        """Place (#141): the operator confirms the object is in the box; a 'no' rejects the saved episode."""
+        if ep.task_type != "place":
+            return True
+        return self._input(f"  Object in {ep.box_id}? [Y/n]: ").strip().lower() not in ("n", "no")
 
     def on_failure(self, ep: ScheduledEpisode, reason: str) -> str:
         self._output(f"  ! Episode {ep.episode_index} failed: {reason}")
@@ -433,6 +448,13 @@ class SessionRunner:
                 ok, reason = self.arm.execute_expert(ep)
                 if ok:
                     report = self.arm.stop_recording()
+                    confirm = getattr(self.prompter, "on_episode_saved", None)
+                    if callable(confirm) and not confirm(ep, report):
+                        reject = getattr(self.arm, "reject_saved", None)
+                        moved = reject(report) if callable(reject) else None
+                        results.append({"episode_index": ep.episode_index, "success": False,
+                                        "reason": "operator: not in the box", "rejected_to": moved})
+                        break
                     results.append({"episode_index": ep.episode_index, "success": True, "report": report})
                     break
                 self.arm.discard_recording()
