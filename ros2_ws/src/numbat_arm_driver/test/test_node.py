@@ -137,3 +137,48 @@ def test_ros_interlock_interrupts_trajectory(ros):
 def test_trajectory_rejects_mismatched_names_and_missing_gripper():
     with pytest.raises(GuardError):
         trajectory_points(JointTrajectory(joint_names=["wrong"]), [f"joint{i+1}" for i in range(6)])
+
+
+@pytest.fixture
+def ros_stream():
+    rclpy.init()
+    namespace = f"arm_stream_{os.getpid()}"
+    driver = ArmNode(namespace=namespace, parameter_overrides=[Parameter("joint_state_rate_hz", value=20.0),
+                                                                Parameter("stream_targets", value=True)])
+    client = rclpy.create_node("driver_stream_test", namespace=namespace)
+    executor = MultiThreadedExecutor(num_threads=4)
+    executor.add_node(driver)
+    executor.add_node(client)
+    thread = threading.Thread(target=executor.spin, daemon=True)
+    thread.start()
+    try:
+        yield driver, client
+    finally:
+        executor.shutdown(timeout_sec=3)
+        thread.join(timeout=3)
+        driver.destroy_node()
+        client.destroy_node()
+        rclpy.try_shutdown()
+
+
+def test_streamed_10hz_targets_are_all_dispatched(ros_stream):
+    # #217: a 10 Hz stream of small targets with time_from_start 0.1 s (the expert / jog page) was ~4 targets/s
+    driver, client = ros_stream
+    interlock(driver, client)
+    targets = client.create_publisher(JointTrajectory, "arm/joint_targets", 10)
+    assert wait(lambda: targets.get_subscription_count() > 0)
+    errors = []
+    log = driver.get_logger().error
+    driver.get_logger().error = lambda message, **kw: (errors.append(message), log(message, **kw))
+    n = 30
+    for i in range(n):
+        point = JointTrajectoryPoint(positions=[0.002 * (i + 1)] * 6 + [0.8])
+        point.time_from_start.nanosec = 100_000_000
+        targets.publish(JointTrajectory(joint_names=driver.driver.names + ["gripper"], points=[point]))
+        time.sleep(0.1)
+    assert wait(lambda: driver._future is not None and driver._future.done())
+    sent = driver.driver.backend.commands
+    assert len(sent) >= n - 2, f"{len(sent)} of {n} dispatched; errors: {errors[:3]}"
+    assert abs(sent[-1][0][0] - 0.002 * n) < 1e-9          # the newest target always wins
+    assert not [e for e in errors if "busy" in e or "late burst" in e]
+    assert driver._future.result().outcome == "success" and driver.driver.backend.stops == 0

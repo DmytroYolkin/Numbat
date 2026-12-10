@@ -45,6 +45,9 @@ class ArmDriver:
         self.busy = False
         self.base_stopped = False
         self.cancelled = threading.Event()
+        # Streaming (#217): a newer target replaces the motion in flight. Not a cancel: no stop is sent, because
+        # the next target is commanded right after, and it passes every guard again from the measured state.
+        self.superseded = threading.Event()
         self.cancellation_generation = 0
         self.fault = ""
         self.last_motion = []
@@ -57,6 +60,10 @@ class ArmDriver:
             self.base_stopped = value is True
             if not self.base_stopped and self.busy:
                 self.cancel()
+
+    def supersede(self):
+        """End the motion in flight at its next wait (before or after its dispatch) with outcome "superseded"."""
+        self.superseded.set()
 
     def cancel(self, *, send_stop=True):
         self.cancelled.set()
@@ -130,6 +137,7 @@ class ArmDriver:
                 angles, _ = self.read_state()
                 self.busy, reserved = True, True
                 self.cancelled.clear()
+                self.superseded.clear()
             # Plan validation may be expensive. Do not hold the serial/interlock
             # lock over FK evaluation or let that time escape the request deadline.
             self.validate(points, angles)
@@ -143,6 +151,8 @@ class ArmDriver:
                 raise GuardError("Motion extends beyond request timeout")
             for point in points:
                 while self.clock() < motion_start + point.time_s:
+                    if self.superseded.is_set():
+                        return Result("superseded", "Replaced by a newer target", self.clock() - start_time, sent)
                     if self.cancelled.is_set() or not self.base_stopped:
                         raise GuardError("Motion cancelled/interlock lost")
                     if self.clock() >= deadline:
@@ -153,6 +163,12 @@ class ArmDriver:
                         raise GuardError("Motion cancelled/interlock lost")
                     if self.clock() >= deadline:
                         raise GuardError("Motion timed out")
+                    if sent == 0 and self.clock() - motion_start - point.time_s > self.period_s:
+                        # Nothing was sent yet, so a late first point is not a burst: start the motion later
+                        # (#217, carry pose and streamed targets under start-up load). Later points stay strict.
+                        motion_start = self.clock() - point.time_s
+                        if motion_start + points[-1].time_s >= deadline:
+                            raise GuardError("Motion extends beyond request timeout")
                     if self.clock() - motion_start - point.time_s > self.period_s:
                         raise GuardError("Motion deadline missed; refusing a late burst")
                     current, _ = self.read_state()
@@ -167,6 +183,9 @@ class ArmDriver:
                     sent += 1
             # Feedback, not a successful serial write, establishes motion completion.
             while True:
+                if self.superseded.is_set():
+                    self.last_motion = list(points)
+                    return Result("superseded", "Dispatched, then replaced by a newer target", self.clock() - start_time, sent)
                 if self.cancelled.is_set() or not self.base_stopped:
                     raise GuardError("Motion cancelled/interlock lost")
                 current, gripper = self.read_state()
