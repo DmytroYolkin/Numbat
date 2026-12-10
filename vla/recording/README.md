@@ -189,3 +189,26 @@ arm teleop, #207) and record the reason in the #206 report.
 and committed), but no episode is `exportable`: the recorder drops 10 Hz slots (also with the arm idle),
 and `arm_driver` rejects or refuses as a late burst about 1 in 4 expert targets, which the recorder counts
 as motion failures. See `reports/206-…md`; this decides A vs B unless fixed first.
+
+## Arm jog teleop: approach B (#207)
+
+```bash
+# robot: recording_arm (action_source:=label), cameras and interlock/base_stopped already up
+python3 vla/recording/arm_jog.py --session-id fri-jog-01 --split train      # asks before the carry pose
+# home: starts the mock graph itself
+python3 vla/recording/arm_jog.py --mock --session-id mock-jog --raw-root /tmp/vla-jog
+```
+
+Open `http://<robot-ip>:8890`.
+- **Move:** hold a jog button, or use the keyboard (W/S x, A/D y, R/F z, Q/E yaw, O/C gripper, Space = E-STOP).
+- **Gamepad:** hold LB as deadman; left stick moves x/y, right stick moves z and yaw, A closes the gripper, B opens it.
+- **Speeds:** fine 1 cm/s, normal 3 cm/s, coarse 5 cm/s. Each step is at most 10 mm and 5°.
+
+Each step: FK of the measured joints → top-down IK (seeded) → #139 keep-out check → `arm/joint_targets`, and the same target as `recording/action_label`. Out of reach or a keep-out hit shows `limit: …` and sends nothing. Motion happens only while a control is held (0.3 s deadman). E-STOP on the page, or `/teleop/estop` from the base web remote, stops sending until Reset; the E-STOP person stays at the switch, because Ready and Carry run to the end. Episodes carry `collection_method: teleop_jog` in their metadata.
+
+Flow per episode:
+1. Ready (staging, gripper down).
+2. Pick the class and specimen, then Start.
+3. Jog down, close, lift.
+4. Stop + save (or Discard).
+5. Put the object back.
