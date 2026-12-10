@@ -7,17 +7,31 @@
 - Deadman: the page re-sends the command every 100 ms while a button/key is held; if
   nothing arrives for 0.3 s the node publishes zero. Releasing, leaving the page, losing
   focus or losing Wi-Fi all stop the robot.
+
+#205 options (defaults keep the #43 behaviour):
+  --auto-topic /cmd_vel_auto   also forward an autonomous source (Nav2 with cmd_vel_out:=cmd_vel_auto,
+                               capture_yolo --mode auto) under the same caps, ramp and E-STOP; the
+                               operator's live command wins; the auto command is dropped after 0.3 s.
+  --map                        show /map with the robot pose (TF map -> base_footprint) and its trail,
+                               so the operator can cover the whole arena.
+The latched E-STOP is also published on /teleop/estop (std_msgs/Bool, transient local).
 """
+import argparse
 import json
+import math
+import struct
 import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import rclpy
 from geometry_msgs.msg import Twist
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import Bool
 
 VX_MAX, WZ_MAX, DEADMAN_S, PORT = 0.20, 0.6, 0.3, 8888
 # Speed-up is ramped (stopping is immediate): 0.25 m/s commands reversing direction
@@ -27,17 +41,52 @@ lock = threading.Lock()
 cmd = {"vx": 0.0, "wz": 0.0, "t": 0.0}
 estop = {"on": False}   # latched by STOP; only "Clear stop" releases it
 odom = {"vx": 0.0, "wz": 0.0, "max_vx": 0.0, "t": 0.0}
+auto = {"vx": 0.0, "wz": 0.0, "t": 0.0}
+src = {"now": "idle"}
+mapview = {"png": None, "meta": None, "pose": None, "trail": []}
+LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 
 
 def clamp(v, m):
     return max(-m, min(m, v))
 
 
+def png_gray(rows) -> bytes:
+    """8-bit greyscale PNG from a list of equal-length bytes rows (top row first), stdlib only."""
+    h, w = len(rows), len(rows[0])
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + r for r in rows)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def grid_png(msg) -> bytes:
+    """OccupancyGrid -> PNG (free white, occupied black, unknown grey; north up)."""
+    w, h = msg.info.width, msg.info.height
+    lut = bytes(205 if v < 0 else (254 if v < 25 else (0 if v > 65 else 128)) for v in range(-128, 128))
+    data = bytes((v + 128) & 0xFF for v in msg.data)
+    rows = [data[r * w:(r + 1) * w].translate(lut) for r in range(h)]
+    return png_gray(rows[::-1])
+
+
 class Teleop(Node):
-    def __init__(self):
+    def __init__(self, auto_topic="", show_map=False):
         super().__init__("web_teleop")
         self.pub = self.create_publisher(Twist, "/cmd_vel", 10)
+        self.estop_pub = self.create_publisher(Bool, "/teleop/estop", LATCHED)
+        self.estop_pub.publish(Bool(data=False))
+        self.last_estop = False
         self.create_subscription(Odometry, "/odom", self.on_odom, 10)
+        if auto_topic:
+            self.create_subscription(Twist, auto_topic, self.on_auto, 10)
+        if show_map:
+            from tf2_ros import Buffer, TransformListener
+            self.tf = Buffer()
+            self.tf_listener = TransformListener(self.tf, self)
+            self.create_subscription(OccupancyGrid, "/map", self.on_map, LATCHED)
+            self.create_timer(0.2, self.update_pose)
         self.create_timer(0.05, self.tick)
         self.last_log = 0.0
         self.out_vx = self.out_wz = 0.0
@@ -50,6 +99,34 @@ class Teleop(Node):
             odom["wz"] = m.twist.twist.angular.z
             odom["max_vx"] = max(odom["max_vx"], abs(odom["vx"]))
             odom["t"] = time.time()
+
+    def on_auto(self, m):
+        with lock:
+            auto.update(vx=m.linear.x, wz=m.angular.z, t=time.time())
+
+    def on_map(self, m):
+        png = grid_png(m)
+        o = m.info.origin
+        meta = dict(res=m.info.resolution, w=m.info.width, h=m.info.height, x0=o.position.x, y0=o.position.y)
+        with lock:
+            mapview.update(png=png, meta=meta)
+
+    def update_pose(self):
+        for child in ("base_footprint", "base_link"):
+            try:
+                t = self.tf.lookup_transform("map", child, rclpy.time.Time())
+            except Exception:
+                continue
+            q = t.transform.rotation
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            x, y = t.transform.translation.x, t.transform.translation.y
+            with lock:
+                mapview["pose"] = (round(x, 3), round(y, 3), round(yaw, 3))
+                tr = mapview["trail"]
+                if not tr or math.hypot(x - tr[-1][0], y - tr[-1][1]) >= 0.05:
+                    tr.append((round(x, 3), round(y, 3)))
+                    del tr[:-4000]
+            return
 
     @staticmethod
     def ramp(cur, target, step):
@@ -64,7 +141,17 @@ class Teleop(Node):
         now = time.time()
         with lock:
             live = now - cmd["t"] <= DEADMAN_S and not estop["on"]
-            tvx, twz = (cmd["vx"], cmd["wz"]) if live else (0.0, 0.0)
+            auto_live = now - auto["t"] <= DEADMAN_S and not estop["on"]
+            if live:
+                tvx, twz, src["now"] = cmd["vx"], cmd["wz"], "operator"
+            elif auto_live:
+                tvx, twz, src["now"] = clamp(auto["vx"], VX_MAX), clamp(auto["wz"], WZ_MAX), "auto"
+            else:
+                tvx, twz, src["now"] = 0.0, 0.0, "estop" if estop["on"] else "idle"
+            stopped = estop["on"]
+        if stopped != self.last_estop:
+            self.last_estop = stopped
+            self.estop_pub.publish(Bool(data=stopped))
         vx = self.out_vx = self.ramp(self.out_vx, tvx, DV_STEP)
         wz = self.out_wz = self.ramp(self.out_wz, twz, DW_STEP)
         t = Twist()
@@ -85,6 +172,7 @@ button.on{background:#7f7}#stop{background:#c22;grid-column:1/4}
 #s{text-align:center;font-size:18px;margin:10px}.w{color:#f66}
 </style></head><body>
 <div id=s>hold a button (or arrow keys) to drive - release = stop</div>
+<canvas id=mc style="display:none;margin:6px auto;max-width:100%;background:#333;border-radius:8px"></canvas>
 <div style="text-align:center;margin:8px">speed <input id=sp type=range min=0.05 max=0.20 step=0.05 value=0.15> <b id=spv>0.15</b> m/s</div>
 <div class=g>
 <button data-v="1" data-w="0.6">&#8598;</button><button data-v="1" data-w="0">&#8593;</button><button data-v="1" data-w="-0.6">&#8599;</button>
@@ -102,7 +190,15 @@ document.getElementById('stop').onclick=()=>{stop();fetch('/estop',{method:'POST
 const K={ArrowUp:[1,0],ArrowDown:[-1,0],ArrowLeft:[0,0.6],ArrowRight:[0,-0.6]};let held=null;
 addEventListener('keydown',e=>{if(K[e.key]&&held!==e.key){held=e.key;start(...K[e.key])}if(e.key==' '){stop();fetch('/estop',{method:'POST'})}});
 addEventListener('keyup',e=>{if(e.key===held){held=null;stop()}});
-setInterval(()=>fetch('/status',{cache:'no-store'}).then(r=>r.json()).then(j=>{s.innerHTML='odom vx '+j.vx.toFixed(2)+' m/s &middot; max '+(j.max_vx>0.3?'<span class=w>':'<span>')+j.max_vx.toFixed(2)+'</span> m/s'+(j.odom_age>1?' &middot; <span class=w>NO ODOM</span>':'')+(j.estop?' &middot; <span class=w>E-STOP LATCHED</span>':'')}).catch(()=>{s.innerHTML='<span class=w>robot unreachable - stopped</span>'}),500);
+setInterval(()=>fetch('/status',{cache:'no-store'}).then(r=>r.json()).then(j=>{s.innerHTML='odom vx '+j.vx.toFixed(2)+' m/s &middot; max '+(j.max_vx>0.3?'<span class=w>':'<span>')+j.max_vx.toFixed(2)+'</span> m/s'+(j.odom_age>1?' &middot; <span class=w>NO ODOM</span>':'')+(j.estop?' &middot; <span class=w>E-STOP LATCHED</span>':'')+' &middot; '+j.src}).catch(()=>{s.innerHTML='<span class=w>robot unreachable - stopped</span>'}),500);
+let MI=null,MM=null;const mc=document.getElementById('mc');
+function drawMap(j){if(!MI||!MM)return;const sc=Math.min(420/MM.w,420/MM.h);mc.width=MM.w*sc;mc.height=MM.h*sc;mc.style.display='block';
+const c=mc.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(MI,0,0,mc.width,mc.height);
+const P=(x,y)=>[(x-MM.x0)/MM.res*sc,mc.height-(y-MM.y0)/MM.res*sc];
+if(j.trail&&j.trail.length){c.strokeStyle='#39f';c.lineWidth=2;c.beginPath();j.trail.forEach((p,i)=>{const q=P(p[0],p[1]);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});c.stroke()}
+if(j.pose){const [x,y,a]=j.pose,q=P(x,y);c.fillStyle='#f50';c.beginPath();c.arc(q[0],q[1],6,0,7);c.fill();c.strokeStyle='#f50';c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(q[0]+14*Math.cos(a),q[1]-14*Math.sin(a));c.stroke()}}
+setInterval(()=>fetch('/map.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(!m)return;if(!MM||m.stamp!=MM.stamp){const im=new Image();im.onload=()=>{MI=im};im.src='/map.png?'+m.stamp}MM=m}).catch(()=>{}),3000);
+setInterval(()=>fetch('/trail',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j)drawMap(j)}).catch(()=>{}),1000);
 </script></body></html>"""
 
 
@@ -126,8 +222,23 @@ class H(BaseHTTPRequestHandler):
         elif p == "/status":
             with lock:
                 s = dict(vx=odom["vx"], wz=odom["wz"], max_vx=odom["max_vx"],
-                         odom_age=time.time() - odom["t"], estop=estop["on"])
+                         odom_age=time.time() - odom["t"], estop=estop["on"], src=src["now"])
             self._send(200, json.dumps(s), "application/json")
+        elif p in ("/map.json", "/map.png", "/trail"):
+            with lock:
+                png, meta = mapview["png"], mapview["meta"]
+                trail = dict(pose=mapview["pose"], trail=list(mapview["trail"]))
+            if p == "/trail":
+                return self._send(200, json.dumps(trail), "application/json")
+            if png is None:
+                return self._send(404, "no map yet", "text/plain")
+            if p == "/map.json":
+                return self._send(200, json.dumps({**meta, "stamp": zlib.crc32(png)}), "application/json")
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(png)))
+            self.end_headers()
+            self.wfile.write(png)
         else:
             self._send(404, "not found", "text/plain")
 
@@ -161,9 +272,14 @@ class H(BaseHTTPRequestHandler):
 
 
 def main():
-    rclpy.init()
-    node = Teleop()
-    srv = ThreadingHTTPServer(("0.0.0.0", PORT), H)
+    ap = argparse.ArgumentParser(description="Deadman-safe web teleop for the LIMO base")
+    ap.add_argument("--auto-topic", default="", help="forward this Twist topic when no operator command is live")
+    ap.add_argument("--map", action="store_true", help="show /map with the robot pose and trail")
+    ap.add_argument("--port", type=int, default=PORT)
+    args, ros_args = ap.parse_known_args()
+    rclpy.init(args=ros_args)
+    node = Teleop(args.auto_topic, args.map)
+    srv = ThreadingHTTPServer(("0.0.0.0", args.port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         rclpy.spin(node)
