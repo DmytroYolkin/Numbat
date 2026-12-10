@@ -197,8 +197,35 @@ HTML_PAGE = """<!doctype html>
 """
 
 
+def _decode_audio_with_pyav(audio_bytes: bytes) -> bytes:
+    """Decode browser audio (webm/opus/mp4/ogg) to 16 kHz mono PCM16 WAV via PyAV."""
+    import io  # noqa: PLC0415
+    import wave  # noqa: PLC0415
+    import av  # noqa: PLC0415
+
+    resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
+    pcm_chunks: list[bytes] = []
+    with av.open(io.BytesIO(audio_bytes)) as container:
+        stream = next((s for s in container.streams if s.type == "audio"), None)
+        if stream is None:
+            raise RuntimeError("No audio stream found in clip")
+        for frame in container.decode(stream):
+            for out_frame in resampler.resample(frame):
+                pcm_chunks.append(bytes(out_frame.planes[0]))
+        for out_frame in resampler.resample(None):
+            pcm_chunks.append(bytes(out_frame.planes[0]))
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b"".join(pcm_chunks))
+    return buf.getvalue()
+
+
 def decode_audio_to_pcm16_wav(audio_bytes: bytes) -> bytes:
-    """Convert uploaded browser audio (webm/mp4/ogg/wav) to 16 kHz mono 16-bit WAV via ffmpeg."""
+    """Convert uploaded browser audio (webm/mp4/ogg/wav) to 16 kHz mono 16-bit WAV via ffmpeg or PyAV."""
     if audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE":
         try:
             pcm16_wav_to_float32(audio_bytes)
@@ -206,13 +233,17 @@ def decode_audio_to_pcm16_wav(audio_bytes: bytes) -> bytes:
         except ValueError:
             pass
 
-    proc = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-ar", "16000", "-ac", "1", "-f", "wav", "pipe:1"],
-        input=audio_bytes,
-        capture_output=True,
-        timeout=15.0,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-ar", "16000", "-ac", "1", "-f", "wav", "pipe:1"],
+            input=audio_bytes,
+            capture_output=True,
+            timeout=15.0,
+            check=False,
+        )
+    except FileNotFoundError:
+        return _decode_audio_with_pyav(audio_bytes)
+
     if proc.returncode != 0 or not proc.stdout:
         err = proc.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"ffmpeg decode failed (rc={proc.returncode}): {err}")
