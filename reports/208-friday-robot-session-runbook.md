@@ -51,6 +51,8 @@
 | Mock nav stage died at once | `mock_scan` needs a binary PGM; the nav test map is ASCII | mock LiDAR uses the `numbat_mock` world |
 | Test scripts could not stop background launches with SIGINT | a non-interactive shell ignores SIGINT in background jobs | tests use TERM (the script handles both); Ctrl-C works in a terminal |
 | Web remote logged port 8888 with `--port 8899` | log used the constant | log uses the argument |
+| Review: DaBai started without a point cloud (copied from #43) | Nav2's depth layer and collision monitor read `/camera/depth/points`; cubes are below the LiDAR | `enable_point_cloud:=true`; runbook checks its rate |
+| Review: runbook had no wrist-camera or recorder start, invented `/data` path, no disk budget | — | commands from #22 / #21 / #134; raw root under `/home/agilex/recordings`; ≈ 18 GiB free vs 8–16 GB for 165 episodes |
 
 ### Decisions
 | Decision | Alternatives considered | Reason / evidence | DEC-ID (if design changed) |
