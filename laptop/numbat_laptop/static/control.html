@@ -54,7 +54,7 @@
   @keyframes pulse { 50% { filter: brightness(1.15); } }
   .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
   form.text { display: flex; gap: 8px; margin-top: 10px; }
-  input[type=text], input[type=password] { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; min-height: 44px;
+  input[type=text], input[type=password] { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; min-height: 44px;
          border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
   #state { font-size: 28px; font-weight: 700; margin: 0 0 4px; }
   #state.s-running { color: var(--ok); } #state.s-pausing { color: var(--warn); }
@@ -63,9 +63,9 @@
   dt { color: var(--muted); } dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 10px; }
   @media (max-width: 520px) {
-    header { padding: 8px 12px; flex-wrap: nowrap; }
+    header { padding: 8px 12px; flex-wrap: wrap; gap: 6px; }
     header h1 { font-size: 16px; }
-    #codeBtn { min-height: 36px; padding: 6px 10px; font-size: 14px; }
+    #soundBtn, #voiceBtn, #codeBtn { min-height: 44px; padding: 8px 10px; font-size: 13px; flex: 1 1 auto; }
     .boxes { grid-template-columns: repeat(2, 1fr); }
     .controls button { padding: 12px 6px; }
   }
@@ -91,6 +91,8 @@
 <header>
   <h1>Numbat control</h1>
   <span id="link" class="pill warn" role="status">connecting…</span>
+  <button id="soundBtn" type="button" aria-pressed="true" aria-label="Toggle audio feedback">Sound: on</button>
+  <button id="voiceBtn" type="button" aria-label="Switch voice gender">Voice: Female</button>
   <button id="codeBtn" type="button" aria-haspopup="dialog" aria-label="Access code">Code</button>
 </header>
 
@@ -173,6 +175,148 @@ let config = { classes: [], max_clip_s: 6, speech: true };
 let last = { status: {}, report: null, connected: false, at: 0 };
 let pausePending = false;   // Pause accepted by the robot but not yet confirmed (CTL-04)
 let events = null;
+let soundOn = localStorage.getItem("numbat_sound") !== "off";
+let voiceChoice = localStorage.getItem("numbat_voice") === "male" ? "male" : "female";
+let audioCtx = null;
+let ttsAudio = null;
+const ttsCache = new Map();
+const speechQueue = [];
+let speaking = false;
+let speechGen = 0;
+let prevState = null, prevConfirmedPause = null, prevError = null, prevConnected = null, prevReportKey = null, prevSafetyLive = null;
+
+// ------------------------------------------------------------------ audio & speech feedback (offline)
+function updateSoundBtn() {
+  const b = $("soundBtn");
+  b.textContent = soundOn ? "Sound: on" : "Sound: off";
+  b.setAttribute("aria-pressed", soundOn ? "true" : "false");
+  const vb = $("voiceBtn");
+  vb.textContent = voiceChoice === "male" ? "Voice: Male" : "Voice: Female";
+}
+function unlockAudio() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx && !audioCtx) audioCtx = new Ctx();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  } catch (_) {}
+}
+function stopSpeech() {
+  speechGen += 1;
+  speechQueue.length = 0;
+  speaking = false;
+  if (ttsAudio) { try { ttsAudio.pause(); ttsAudio.currentTime = 0; ttsAudio.onended = null; ttsAudio.onerror = null; } catch (_) {} }
+  if ("speechSynthesis" in window) try { window.speechSynthesis.cancel(); } catch (_) {}
+}
+function playTone(kind) {
+  if (!soundOn) return;
+  try {
+    unlockAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const notes = kind === "ok" ? [[587.33, 0.08, 0], [880, 0.10, 0.09]]
+      : kind === "rec_start" ? [[520, 0.05, 0]]
+      : kind === "rec_stop" ? [[420, 0.05, 0]]
+      : [[330, 0.10, 0], [277.18, 0.12, 0.13]];
+    for (const [freq, dur, delay] of notes) {
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = "triangle"; osc.frequency.setValueAtTime(freq, now + delay);
+      gain.gain.setValueAtTime(0.05, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now + delay); osc.stop(now + delay + dur + 0.01);
+    }
+  } catch (_) {}
+}
+function pickBestVoice(gender) {
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    const en = voices.filter(v => (v.lang || "").toLowerCase().startsWith("en"));
+    const pat = gender === "male"
+      ? /ryan|guy|daniel|alex|david|mark|andrew|male/i
+      : /aria|jenny|samantha|zira|karen|ava|natural|neural|google us english|female/i;
+    return en.find(v => pat.test(v.name)) || en[0] || null;
+  } catch (_) { return null; }
+}
+function speakBrowser(text) {
+  return new Promise((resolve) => {
+    if (!soundOn || !text || !("speechSynthesis" in window)) { resolve(); return; }
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      const v = pickBestVoice(voiceChoice);
+      if (v) u.voice = v;
+      u.lang = "en-US"; u.rate = 1.0;
+      u.onend = resolve; u.onerror = resolve;
+      window.speechSynthesis.speak(u);
+    } catch (_) { resolve(); }
+  });
+}
+async function playPiperPhrase(text, gen) {
+  const key = `${voiceChoice}|${text}`;
+  let url = ttsCache.get(key);
+  if (!url) {
+    const r = await fetch(`/api/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceChoice)}`, { headers: headers() });
+    if (!r.ok) throw new Error("TTS HTTP " + r.status);
+    url = URL.createObjectURL(await r.blob());
+    if (ttsCache.size >= 128) {
+      const firstKey = ttsCache.keys().next().value;
+      URL.revokeObjectURL(ttsCache.get(firstKey));
+      ttsCache.delete(firstKey);
+    }
+    ttsCache.set(key, url);
+  }
+  if (gen !== speechGen || !soundOn) return;
+  if (!ttsAudio) ttsAudio = new Audio();
+  await new Promise((resolve, reject) => {
+    ttsAudio.onended = resolve;
+    ttsAudio.onerror = () => reject(new Error("audio playback error"));
+    ttsAudio.src = url;
+    ttsAudio.play().catch(reject);
+  });
+}
+async function drainSpeech() {
+  if (speaking) return;
+  speaking = true;
+  const gen = speechGen;
+  try {
+    while (speechQueue.length && soundOn && gen === speechGen) {
+      const text = speechQueue.shift();
+      if (config.tts) {
+        try { await playPiperPhrase(text, gen); continue; } catch (_) {}
+      }
+      if (gen === speechGen && soundOn) await speakBrowser(text);
+    }
+  } finally {
+    if (gen === speechGen) speaking = false;
+  }
+}
+function speak(text, opts) {
+  if (!soundOn || !text) return;
+  if (opts && opts.urgent) stopSpeech();
+  if (speechQueue[speechQueue.length - 1] !== text) speechQueue.push(text);
+  drainSpeech();
+}
+function announce(text, tone, opts) {
+  if (!soundOn) return;
+  if (typeof rec !== "undefined" && rec && rec.state === "recording") return;
+  if (tone) playTone(tone);
+  speak(text, opts);
+}
+updateSoundBtn();
+$("soundBtn").onclick = () => {
+  soundOn = !soundOn;
+  localStorage.setItem("numbat_sound", soundOn ? "on" : "off");
+  updateSoundBtn();
+  if (soundOn) announce("Audio feedback on.", "ok", { urgent: true });
+  else stopSpeech();
+};
+$("voiceBtn").onclick = () => {
+  voiceChoice = voiceChoice === "male" ? "female" : "male";
+  localStorage.setItem("numbat_voice", voiceChoice);
+  updateSoundBtn();
+  if (soundOn) announce(voiceChoice === "male" ? "Male voice." : "Female voice.", "ok", { urgent: true });
+};
+document.addEventListener("pointerdown", unlockAudio, { once: true });
+document.addEventListener("keydown", unlockAudio, { once: true });
 
 // ------------------------------------------------------------------ access code
 function askCode() { $("codeInput").value = code; $("codeDlg").showModal(); }
@@ -221,6 +365,28 @@ function render() {
   $("phase").textContent = state && state !== "idle" ? `Phase ${st.phase}: ${st.phase_name || ""}${st.action ? " · " + st.action + (st.object_class ? " " + st.object_class.replace(/_/g, " ") : " everything") : ""}` : (state ? "Ready for a command." : "Waiting for the robot…");
   const en = $("errorNote");
   en.hidden = !st.last_error; en.textContent = st.last_error ? "Last error: " + st.last_error : "";
+
+  if (prevConnected === true && !last.connected) announce("Warning. Robot link lost.", "error", { urgent: true });
+  else if (prevConnected === false && last.connected) announce("Robot connected.", "ok");
+  prevConnected = !!last.connected;
+
+  if (prevState !== null) {
+    if (confirmedPause && !prevConfirmedPause) announce("Robot paused.", "ok", { urgent: true });
+  }
+  prevState = state;
+  prevConfirmedPause = confirmedPause;
+
+  const curErr = st.last_error || "";
+  if (prevError !== null && curErr && curErr !== prevError) announce("Robot error.", "error", { urgent: true });
+  prevError = curErr;
+
+  const r = last.report;
+  const rKey = r ? `${r.completed}|${r.stopped_by_user}|${r.duration_s}|${r.action}|${r.object_class}` : "";
+  if (prevReportKey !== null && rKey && rKey !== prevReportKey) {
+    const rText = r.completed ? "Task completed." : (r.stopped_by_user ? "Task stopped." : "Task not completed.");
+    announce(rText, r.completed ? "ok" : "warn");
+  }
+  prevReportKey = rKey;
 
   const boxes = st.objects_per_box || [];
   $("boxes").innerHTML = "";
@@ -285,6 +451,24 @@ async function sendText(text, source) {
 function afterCommand(body, source) {
   logResult(source, body);
   if (body.ok && body.command && body.command.action === "pause") { pausePending = true; render(); }
+  if (body.ok) {
+    const cmd = body.command || {};
+    const act = cmd.action || "";
+    const cls = (cmd.object_class || "").replace(/_/g, " ");
+    const phrase = act === "pause" ? "Pausing."
+      : act === "continue" ? "Continuing."
+      : act === "stop" ? "Stopping."
+      : act === "sort" ? "Accepted. Sort everything."
+      : act === "collect" ? `Accepted. Collect all ${cls}s.`
+      : "Accepted.";
+    announce(phrase, "ok");
+  } else {
+    const reply = body.reply || "";
+    const phrase = reply === "busy" ? "Busy."
+      : body.stage === "parse" ? "Rejected."
+      : "Error.";
+    announce(phrase, "warn", { urgent: true });
+  }
 }
 
 document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => sendText(b.dataset.cmd, "button")));
@@ -324,6 +508,8 @@ async function startRec() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   } catch (e) { $("pttHint").textContent = "Microphone blocked: " + e.message + ". Use the buttons or the text box."; return; }
+  stopSpeech();
+  playTone("rec_start");
   const mime = pickMime();
   rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
   chunks = [];
@@ -342,6 +528,7 @@ function stopRec() {
   rec.speechEndMs = Date.now();
   rec.stop();
   stream.getTracks().forEach(t => t.stop());
+  playTone("rec_stop");
 }
 
 async function upload() {
@@ -408,6 +595,10 @@ function renderSafety() {
   if (live) { el.className = "ok"; el.textContent = "on" + (others > 0 ? ` · ${others + 1} pages open` : ""); }
   else { el.className = "bad"; el.textContent = "off · " + (b.reason || (b.robot_link === false ? "robot link down" : "no answer")); }
   $("safetyNote").hidden = live || hb.body === null;
+  if (hb.body !== null) {
+    if (prevSafetyLive === true && !live) announce("Warning. Safety link lost.", "error", { urgent: true });
+    prevSafetyLive = live;
+  }
 }
 
 function startHeartbeat() {
