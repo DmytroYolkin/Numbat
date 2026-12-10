@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Context version | **1.8** |
+| Context version | **1.9** |
 | Source | "Numbat — Project Proposal", version of 20 Oct 2026 (proposal due 21 Oct 2026) |
 | Converted | 30 Nov 2026 |
 | Course | Edge-AI & Robotics · Howest · Fall 2026 |
 | Team | Dmytro, Nazar, Maksym (equal contribution) |
-| Status | Proposal design + decisions DEC-001…019. Repo copy: `context/01-numbat-context.md` (identical; PR #110). Course criteria → `context/02-course-criteria.md`; course concepts → `context/03-subject-knowledge.md`; decisions and per-issue reporting → `context/04-decisions-and-reporting.md`. GitHub backlog (milestones M0–M7) in `DmytroYolkin/Numbat`. Remaining open gaps: see doc 02 §5. |
+| Status | Proposal design + decisions DEC-001…021. Repo copy: `context/01-numbat-context.md` (identical; PR #110). Course criteria → `context/02-course-criteria.md`; course concepts → `context/03-subject-knowledge.md`; decisions and per-issue reporting → `context/04-decisions-and-reporting.md`. GitHub backlog (milestones M0–M7) in `DmytroYolkin/Numbat`. Remaining open gaps: see doc 02 §5. |
 
 **How to read this doc**
 - Sections 1–12: the proposal, restructured. Numbers and thresholds are unchanged.
@@ -29,12 +29,13 @@
 | 1.6 | 7 Dec 2026 | DEC-018: VLA demonstrations from a scripted expert with self-reset, gamepad teleop dropped (§9.1, §8.3); look-pose step before the pick (§6 phase 4, §10.2); wrist-camera holder (§5.1); automatic evaluation + DAgger in R-02. DEC-009 amended (no pick-zone template). Detail: repo `docs/vla-scripted-collection.md` (#137). |
 | 1.7 | 7 Dec 2026 | Decision logs reconciled (doc 04 v1.4): DEC-012…017 from the repo log adopted. DEC-012: spec v1 frozen (§2). DEC-013: contact-loss pause only while a task runs, not on the way home after Stop (§11.2, SAF-03). DEC-014…017: implementation contracts, recorded in doc 04 and the repo docs. This doc is mirrored in the repo (`context/`, PR #110). |
 | 1.8 | 7 Dec 2026 | DEC-019: object spec v2 = the purchased specimens, used as they are (#13, PR #159): measured sizes (§2), 4 specimens per core class + 6 small blocks, split 2 train / 1 val / 1 test per core class (§2, §9.1), boxes 195 × 142 × 80 mm (§4.2), NAV-09 obstacle height 18 → 15 mm (§7, §13). Exact weights and colour balance are not tracked (all items ≤ 70 g). |
+| 1.9 | 10 Dec 2026 | DEC-021: arena 3 × 3 m (± 5 cm per wall) instead of 4 × 4 m, cardboard walls (§4.2, NAV-07 wording); the inner floor rectangle in `map` comes from the saved SLAM map (`floor_polygon_m`, #203). |
 
 ---
 
 ## 0. Summary
 
-Numbat is a **voice-controlled LIMO Cobot** that searches a walled 4 × 4 m arena for **screwdrivers, erasers and glue sticks** (plus optional small blocks), **picks each one with an on-device VLA policy**, and **drops it into its class box**. One spoken command turns a messy floor into a sorted one.
+Numbat is a **voice-controlled LIMO Cobot** that searches a walled 3 × 3 m arena for **screwdrivers, erasers and glue sticks** (plus optional small blocks), **picks each one with an on-device VLA policy**, and **drops it into its class box**. One spoken command turns a messy floor into a sorted one.
 
 - **Runs on the robot:** everything except speech recognition — on one Jetson Orin Nano 8 GB.
 - **Runs on the laptop:** Whisper speech-to-text, rule parser, control page server, dashboard.
@@ -117,7 +118,7 @@ Web page served by the **laptop**, opened in any browser (laptop or phone).
 
 | Item | Specification |
 |---|---|
-| **Arena** | 4 × 4 m, cardboard walls ≈ 30 cm high (above LiDAR scan plane → mapped as real walls). 1–2 inner walls make search/routing non-trivial; corridors ≥ 80 cm wide. |
+| **Arena** | 3 × 3 m (± 5 cm per wall: cardboard, uneven corners; DEC-021), cardboard walls ≈ 30 cm high (above LiDAR scan plane → mapped as real walls). 1–2 inner walls make search/routing non-trivial; corridors ≥ 80 cm wide. |
 | **Boxes** | 4 open boxes **195 × 142 × 80 mm** (DEC-019; drop-in checked in EC-05) along one wall, each with an **AprilTag** facing the robot at camera height. |
 | **Home station** | Near the entrance, with its own AprilTag. ≥ 1 m free floor in front of each station. |
 | **Floor and light** | Matte, single-coloured floor contrasting with objects; normal indoor light, no direct sunlight. |
@@ -218,7 +219,7 @@ Each algorithm is accepted only after passing its **fit test on the robot**. Whe
 | NAV-04 | Frontier exploration (`m-explore-ros2`) | Setup | Maps whole arena without a driver in ≤ 5 min | Map completeness vs arena plan; time | Manual mapping with gamepad |
 | NAV-05 | Coverage search (own node) | 2 | Every reachable floor cell seen from within the detector's tested distance; memory kept across deliveries | 10 layouts: floor share covered, objects found, search time | Back-and-forth (lawnmower) coverage |
 | NAV-06 | Target memory (own node) | 2–4 | Keeps each object's map position, class and attempts, also inside the 0.3 m depth blind zone | 10 blind-zone approaches per class: wrist camera re-finds the object | Floor projection of the object's contact point |
-| NAV-07 | NavFn global planner (A*) | 2, 3, 5, 6 | Path in ≤ 100 ms on the 4 × 4 m map; ≥ 10 cm from walls | 30 random start/goal pairs: planning time, length, clearance, failures | Smac Planner 2D |
+| NAV-07 | NavFn global planner (A*) | 2, 3, 5, 6 | Path in ≤ 100 ms on the arena map; ≥ 10 cm from walls | 30 random start/goal pairs: planning time, length, clearance, failures | Smac Planner 2D |
 | NAV-08 | Regulated Pure Pursuit controller | 2, 3, 5, 6 | 20 Hz on CPU; tracking error ≤ 5 cm; slows near obstacles | 30 runs through the inner-wall corridor: collisions, interventions, error, CPU load | DWB; MPPI (lab default, DEC-008) |
 | NAV-09 | Costmaps: LiDAR + depth obstacle layers with inflation | 2–6 | Objects below the LiDAR plane (from 15 mm high, DEC-019) marked from depth at 0.3–3 m, cleared after pickup | Distance at which each class is marked; time to clear a picked object | Voxel layer, if clearing is unreliable |
 | NAV-10 | Collision Monitor | All driving | Stops the base before contact at 0.3 m/s | 20 trials, obstacle pushed into the path | Own stop node, if Collision Monitor is unavailable in the container |

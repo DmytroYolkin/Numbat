@@ -243,8 +243,8 @@ def test_nav2_launches_and_activates_all_nodes(ros, mock_sensors, launch_nav, co
     sub = ros.node.create_subscription(OccupancyGrid, "/map", map_received.append, latched)
     try:
         assert wait_for(lambda: len(map_received) > 0, timeout=10.0)
-        assert map_received[0].info.width == 160
-        assert map_received[0].info.height == 160
+        assert map_received[0].info.width == 120   # 3 × 3 m at 2.5 cm (DEC-021)
+        assert map_received[0].info.height == 120
     finally:
         ros.node.destroy_subscription(sub)
 

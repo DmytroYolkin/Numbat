@@ -5,7 +5,11 @@
 # Poses are in the `map` frame: x, y in metres, yaw in degrees.
 schema_version: 1
 
-size_m: {x: 4.0, y: 4.0}
+size_m: {x: 3.0, y: 3.0}       # DEC-021: 3 × 3 m cardboard arena (was 4 × 4 m), inner floor size
+size_tolerance_m: 0.05         # cardboard walls and corners are uneven: ± per wall (#203)
+# Inner floor rectangle in the `map` frame, [x_m, y_m] corners. Filled from the saved SLAM map by
+# `ros2 run numbat_nav arena_from_map <map.yaml> --write` (#203); used by on-demand capture (#205).
+floor_polygon_m: TBD
 walls:
   height_m: 0.30               # ≈ 30 cm, above the LiDAR scan plane
   inner_walls_count: {min: 1, max: 2}

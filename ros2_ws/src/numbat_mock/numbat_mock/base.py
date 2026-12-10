@@ -1,5 +1,7 @@
 """Mock LIMO base + localisation + Nav2: /odom, TF map → odom → base_footprint → base_link (+ sensor
 frames), /battery_state, and a NavigateToPose server that drives the robot to the goal.
+It also follows /cmd_vel (teleop, capture drive, #203/#205) while no goal runs; publish_map_to_odom:=false
+leaves map → odom to slam_toolbox or AMCL.
 
 Scenario parameters (runtime-switchable):
   nav_outcome       "succeed" | "abort"   (navigation abort scenario)
@@ -13,7 +15,7 @@ import threading
 import time
 
 import rclpy
-from geometry_msgs.msg import PoseStamped, TransformStamped
+from geometry_msgs.msg import PoseStamped, TransformStamped, Twist
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import Odometry
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
@@ -38,6 +40,9 @@ DEFAULTS = {
     "nav_speed_mps": 0.3,
     "nav_min_duration_s": 0.2,
     "nav_extra_delay_s": 0.0,
+    "publish_map_to_odom": True,   # false when slam_toolbox / AMCL owns map → odom (#203)
+    "cmd_vel_timeout_s": 0.5,      # /cmd_vel older than this → stop (like the lab /cmd_vel timeout)
+    "max_angular_rps": 1.0,
     "battery_voltage": 12.0,
     "battery_percentage": 80.0,
     "battery_drain_pct_per_min": 0.5,
@@ -58,12 +63,15 @@ class MockBase(Node):
         self.v = self.w = 0.0
         self._t0 = time.monotonic()
         self._goal_active = False
+        self._cmd = (0.0, 0.0, -math.inf)   # v, w, monotonic receive time
+        self._last_tick = time.monotonic()
 
         self.odom_pub = self.create_publisher(Odometry, "odom", RELIABLE)
         self.battery_pub = self.create_publisher(BatteryState, "battery_state", SENSOR)
         self.tf = TransformBroadcaster(self)
         self.static_tf = StaticTransformBroadcaster(self)
         self._publish_static()
+        self.create_subscription(Twist, "cmd_vel", self._on_cmd_vel, RELIABLE)
         self.create_timer(1.0 / param(self, "rate_hz"), self._tick)
         self.create_timer(1.0, self._battery)
         self.nav = ActionServer(self, NavigateToPose, "navigate_to_pose", execute_callback=self._navigate,
@@ -96,7 +104,31 @@ class MockBase(Node):
             self._tf("base_link", "imu", 0.0, 0.0, 0.0, 0.0, now),
         ])
 
+    def _on_cmd_vel(self, msg: Twist) -> None:
+        vmax, wmax = param(self, "nav_speed_mps"), param(self, "max_angular_rps")
+        v = max(-vmax, min(vmax, msg.linear.x))
+        w = max(-wmax, min(wmax, msg.angular.z))
+        self._cmd = (v, w, time.monotonic())
+
+    def _integrate_cmd_vel(self) -> None:
+        """Unicycle step from the latest /cmd_vel while no NavigateToPose goal moves the robot."""
+        t = time.monotonic()
+        dt, self._last_tick = t - self._last_tick, t
+        v, w, t_cmd = self._cmd
+        if self._goal_active:
+            return
+        with self._lock:
+            if t - t_cmd > param(self, "cmd_vel_timeout_s"):
+                if t_cmd > -math.inf:
+                    self.v = self.w = 0.0
+                return
+            self.yaw = wrap_angle(self.yaw + w * dt)
+            self.x += v * dt * math.cos(self.yaw)
+            self.y += v * dt * math.sin(self.yaw)
+            self.v, self.w = v, w
+
     def _tick(self) -> None:
+        self._integrate_cmd_vel()
         now = self.get_clock().now().to_msg()
         with self._lock:
             x, y, yaw, v, w = self.x, self.y, self.yaw, self.v, self.w
@@ -106,11 +138,11 @@ class MockBase(Node):
         odom.pose.pose.orientation = yaw_to_quat(yaw)
         odom.twist.twist.linear.x, odom.twist.twist.angular.z = v, w
         self.odom_pub.publish(odom)
-        self.tf.sendTransform([
-            self._tf("map", "odom", param(self, "map_to_odom_x"), param(self, "map_to_odom_y"), 0.0,
-                     param(self, "map_to_odom_yaw"), now),
-            self._tf("odom", "base_footprint", x, y, 0.0, yaw, now),
-        ])
+        tfs = [self._tf("odom", "base_footprint", x, y, 0.0, yaw, now)]
+        if param(self, "publish_map_to_odom"):
+            tfs.insert(0, self._tf("map", "odom", param(self, "map_to_odom_x"), param(self, "map_to_odom_y"), 0.0,
+                                   param(self, "map_to_odom_yaw"), now))
+        self.tf.sendTransform(tfs)
 
     def _battery(self) -> None:
         minutes = (time.monotonic() - self._t0) / 60
@@ -134,6 +166,13 @@ class MockBase(Node):
         return c * dx - s * dy, s * dx + c * dy, wrap_angle(myaw - oyaw)
 
     def _navigate(self, goal_handle):
+        self._goal_active = True
+        try:
+            return self._drive_to_goal(goal_handle)
+        finally:
+            self._goal_active = False
+
+    def _drive_to_goal(self, goal_handle):
         goal: PoseStamped = goal_handle.request.pose
         gx, gy, gyaw = self._odom_from_map(goal.pose.position.x, goal.pose.position.y, quat_to_yaw(goal.pose.orientation))
         with self._lock:

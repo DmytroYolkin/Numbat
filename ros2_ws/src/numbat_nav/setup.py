@@ -16,6 +16,13 @@ setup(
         (os.path.join("share", name, "maps"), glob("maps/*")),
     ],
     install_requires=["setuptools"],
+    entry_points={
+        "console_scripts": [
+            "arena_from_map = numbat_nav.arena_map:main",
+            "mark_station = numbat_nav.stations:main",
+            "save_map = numbat_nav.map_tools:main",
+        ],
+    },
     zip_safe=True,
     maintainer="Numbat team",
     maintainer_email="numbat-team@users.noreply.github.com",

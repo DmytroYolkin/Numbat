@@ -13,6 +13,7 @@ setup(
         (f"share/{package_name}", ["package.xml"]),
         (f"share/{package_name}/launch", glob("launch/*.launch.py")),
         (f"share/{package_name}/config/scenarios", glob("config/scenarios/*.yaml")),
+        (f"share/{package_name}/config/worlds", glob("config/worlds/*.yaml") + glob("config/worlds/*.pgm")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
@@ -24,6 +25,7 @@ setup(
     entry_points={
         "console_scripts": [
             "mock_base = numbat_mock.base:main",
+            "mock_scan = numbat_mock.scan:main",
             "mock_arm = numbat_mock.arm:main",
             "camera_replay = numbat_mock.camera_replay:main",
             "mock_control_link = numbat_mock.control_link:main",
