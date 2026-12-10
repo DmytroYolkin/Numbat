@@ -109,11 +109,16 @@ def go_to_carry_pose(transport, timeout_s: float = 30.0) -> None:
     cli = node.create_client(Trigger, "arm/carry_pose")
     if not cli.wait_for_service(timeout_sec=10.0):
         raise RuntimeError("arm/carry_pose service not available")
-    fut = cli.call_async(Trigger.Request())
-    rclpy.spin_until_future_complete(node, fut, timeout_sec=timeout_s)
-    res = fut.result()
-    if res is None or not res.success:
-        raise RuntimeError(f"arm/carry_pose failed: {res.message if res else 'timeout'}")
+    for attempt in range(3):   # arm_driver refuses a late first point under start-up load ("late burst", #206)
+        fut = cli.call_async(Trigger.Request())
+        rclpy.spin_until_future_complete(node, fut, timeout_sec=timeout_s)
+        res = fut.result()
+        if res is not None and res.success:
+            return
+        if res is None or "late burst" not in res.message:
+            break
+        time.sleep(1.0)
+    raise RuntimeError(f"arm/carry_pose failed: {res.message if res else 'timeout'}")
 
 
 def committed_episodes(raw_root: Path) -> list[dict]:
