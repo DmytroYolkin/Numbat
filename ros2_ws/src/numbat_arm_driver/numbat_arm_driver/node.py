@@ -53,6 +53,8 @@ def trajectory_points(trajectory, names, grippers=None):
 
 
 class ArmNode(Node):
+    STREAM_TARGETS_DEFAULT = False   # recording_arm turns it on (#217)
+
     def __init__(self, **kwargs):
         super().__init__("arm_driver", **kwargs)
         defaults = {"backend": "mock", "config_dir": os.environ.get("NUMBAT_CONFIG_DIR", ""),
@@ -60,7 +62,8 @@ class ArmNode(Node):
                     "enable_hardware_motion": False, "fk_provider": "", "chunk_guard_provider": "",
                     "chunk_queue_depth": 2,
                     "gripper_open_value": -1, "gripper_closed_value": -1,
-                    "deadman_button": 0, "joy_axes": [0, 1, 2, 3, 4, 5], "jog_step_rad": 0.02}
+                    "deadman_button": 0, "joy_axes": [0, 1, 2, 3, 4, 5], "jog_step_rad": 0.02,
+                    "stream_targets": self.STREAM_TARGETS_DEFAULT, "supersede_wait_s": 0.5}
         for key, value in defaults.items():
             self.declare_parameter(key, value)
         from numbat_config import load_file
@@ -90,6 +93,7 @@ class ArmNode(Node):
         self.driver = ArmDriver(backend, robot, fk=fk)
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="arm-motion")
         self._future = None
+        self._future_streamed = False
         self._submission_lock = threading.RLock()
         self._sequences = {}
         # VLA chunks that arrive while a chunk runs wait here (FIFO, bounded); the guard re-checks each one
@@ -134,20 +138,41 @@ class ArmNode(Node):
             self.driver.cancel()
             self.get_logger().error(self.driver.fault)
 
-    def _submit(self, points, extra_guard=None, timeout_s=None):
+    def _submit(self, points, extra_guard=None, timeout_s=None, streamed=False):
         with self._submission_lock:
+            if streamed and self._future is not None and not self._future.done() and self._future_streamed:
+                # #217: the newest streamed target wins; the one in flight ends at its next wait ("superseded")
+                self.driver.supersede()
+                try:
+                    self._future.result(timeout=self.value("supersede_wait_s"))
+                except Exception:
+                    pass
             if self._future is not None and not self._future.done():
                 raise GuardError("Arm is busy; motion is not queued behind another request")
+            self._future_streamed = streamed
             self._future = self._pool.submit(self.driver.execute, points, speed=self.value("speed"),
                 timeout_s=self.value("timeout_s") if timeout_s is None else timeout_s, extra_guard=extra_guard,
                 cancellation_generation=self.driver.cancellation_generation)
-            self._future.add_done_callback(lambda future: self.get_logger().info(
-                "Motion cancelled before worker start" if future.cancelled() else str(future.result())))
+            self._future.add_done_callback(self._log_result)
             return self._future
+
+    def _log_result(self, future):
+        if future.cancelled():
+            self.get_logger().info("Motion cancelled before worker start")
+        elif future.result().outcome != "superseded":     # 10 Hz streams: do not log every replaced target
+            self.get_logger().info(str(future.result()))
 
     def _targets(self, message):
         try:
-            self._submit(trajectory_points(message, self.driver.names))
+            points = trajectory_points(message, self.driver.names)
+            if not self.value("stream_targets"):
+                return self._submit(points)
+            # Streaming (#217, 10 Hz expert / jog): a single target is sent as soon as the control rate allows
+            # (time 0, paced by control_loop_hz) instead of waiting its time_from_start, and it replaces the
+            # streamed target in flight. Guards, interlock and feedback checks are the same as for any motion.
+            if len(points) == 1:
+                points = [Point(0.0, points[0].positions_rad, points[0].gripper)]
+            self._submit(points, streamed=True)
         except Exception as error:
             self.get_logger().error(f"Joint target rejected: {error}")
 

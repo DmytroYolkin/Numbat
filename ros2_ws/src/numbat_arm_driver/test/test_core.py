@@ -213,3 +213,28 @@ def test_real_adapter_conversion_with_fake_client():
     assert client.calls[-2:] == ["stop", "gripper_stop"]
     with pytest.raises(ValueError):
         PymycobotSerial("fake", client=client)
+
+
+def test_late_first_point_starts_later_instead_of_refusing():
+    # #217: under start-up load the first point of a carry/stream motion was refused as a "late burst"
+    driver, clock = make_driver()
+    clock.hook = lambda: setattr(clock, "now", clock.now + 0.2)
+    result = driver.execute([Point(0.1, (0.1, 0, 0, 0, 0, 0), 0.8)])
+    assert result.outcome == "success" and result.points_executed == 1
+
+
+def test_supersede_ends_motion_without_stop_before_and_after_dispatch():
+    driver, clock = make_driver()
+    clock.hook = lambda: driver.supersede() if clock.now > 0.05 else None
+    result = driver.execute([Point(0.5, (0.1, 0, 0, 0, 0, 0), 0.8)])        # still waiting for its time
+    assert result.outcome == "superseded" and result.points_executed == 0 and not driver.backend.commands
+    assert driver.backend.stops == 0 and not driver.busy
+
+    driver, clock = make_driver()
+    driver.backend.read = lambda: ([0.0] * 6, 1.0)                           # never converges
+    clock.hook = lambda: driver.supersede() if driver.backend.commands else None
+    result = driver.execute([Point(0.0, (0.1, 0, 0, 0, 0, 0), 0.8)])
+    assert result.outcome == "superseded" and result.points_executed == 1 and driver.backend.stops == 0
+    clock.hook = None
+    driver.backend.read = lambda: (list(driver.backend.angles), driver.backend.gripper)
+    assert driver.execute([Point(0.0, (0.05, 0, 0, 0, 0, 0), 0.8)]).outcome == "success"   # the flag is per motion

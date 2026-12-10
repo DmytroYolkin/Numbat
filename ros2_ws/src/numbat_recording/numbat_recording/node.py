@@ -25,7 +25,12 @@ def rgb_image(msg):
     return msg.width, msg.height, packed
 
 
+OK_OUTCOMES = ("success", "superseded")   # superseded: replaced by the next streamed target (#217), not a failure
+
+
 class RecordingArm(ArmNode):
+    STREAM_TARGETS_DEFAULT = True   # the scripted expert and the jog page stream 10 Hz targets (#217)
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         defaults = {"recording_root": "", "episode_config": "", "recording_fps": 10,
@@ -129,7 +134,7 @@ class RecordingArm(ArmNode):
                 if self._future is not None:
                     if not self._future.done():
                         raise ValueError("Wait for the current motion to finish before stopping the episode")
-                    if self._future.cancelled() or self._future.result().outcome != "success":
+                    if self._future.cancelled() or self._future.result().outcome not in OK_OUTCOMES:
                         self.session.invalidate("Last motion failed or was cancelled")
                 committed, report = self.session.stop(time.monotonic())
             self.driver.cancel()
@@ -181,7 +186,7 @@ class RecordingArm(ArmNode):
             else:
                 try:
                     outcome = done.result()
-                    if outcome.outcome != "success":
+                    if outcome.outcome not in OK_OUTCOMES:
                         self.session.invalidate(str(outcome))
                 except Exception as error:
                     self.session.invalidate(error)
@@ -198,7 +203,7 @@ class RecordingArm(ArmNode):
                 if stop_button < len(message.buttons) and message.buttons[stop_button] == 1 and self._future is not None:
                     if not self._future.done():
                         raise ValueError("Wait for the current jog to finish before stopping the episode")
-                    if self._future.cancelled() or self._future.result().outcome != "success":
+                    if self._future.cancelled() or self._future.result().outcome not in OK_OUTCOMES:
                         self.session.invalidate("Last motion failed or was cancelled")
                 stopped = self.session.buttons([i for i, b in enumerate(message.buttons) if b == 1], time.monotonic(),
                     start=self.value("record_start_button"), stop=self.value("record_stop_button"),
