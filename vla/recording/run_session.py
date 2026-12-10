@@ -9,6 +9,9 @@ Needs, in the same ROS graph: `recording_arm` (numbat_recording; the only serial
       --raw-root /data/demos-raw
   # home: the whole chain on numbat_mock (starts recorder, cameras and interlock itself, no prompts)
   python3 vla/recording/run_session.py --mock --session-id mock-pick --per-class 1 --raw-root /tmp/raw
+  # place (#141): robot docked at box 1, box pose measured in robot.yaml arm.place; one box per session
+  python3 vla/recording/run_session.py --task place --box 1 --session-id place-b1-01 --split train --per-class 25 \
+      --raw-root /data/demos-raw
 
 Then, offline in the VLA training environment: `export.py --source <raw-root> --output <new dataset>`.
 --mock fills the TBD gripper values with pick_expert.MOCK_GRASP_OVERRIDES; never use it on the robot.
@@ -16,6 +19,7 @@ Then, offline in the VLA training environment: `export.py --source <raw-root> --
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import signal
@@ -30,8 +34,9 @@ sys.path.insert(0, str(HERE))
 from pick_expert import (  # noqa: E402
     MOCK_GRASP_OVERRIDES, RosArmTransport, ScriptedPickExpert, require_pick_zone_polygon, schedule_zone_from_polygon,
 )
+from place_expert import MOCK_PLACE_OVERRIDES, ScriptedPlaceExpert  # noqa: E402
 from session_runner import (  # noqa: E402
-    CliPrompter, SessionConfig, SessionRunner, generate_schedule, load_config, save_schedule,
+    CliPrompter, SessionConfig, SessionRunner, generate_schedule, load_config, load_objects_catalog, save_schedule,
 )
 
 CLASSES = ("screwdriver", "eraser", "glue_stick")   # session_runner default; small blocks follow #140/G2
@@ -121,6 +126,21 @@ def go_to_carry_pose(transport, timeout_s: float = 30.0) -> None:
     raise RuntimeError(f"arm/carry_pose failed: {res.message if res else 'timeout'}")
 
 
+def place_classes(box: int, config_dir=None) -> tuple[str, ...]:
+    """Classes that go into ``box`` (objects.yaml); a place session runs at one docked box."""
+    catalog = load_objects_catalog(Path(config_dir) / "objects.yaml" if config_dir else None)
+    classes = tuple(name for name, obj in catalog.items() if int(obj["box"]) == int(box))
+    if not classes:
+        raise SystemExit(f"no object class goes into box {box} (config/objects.yaml)")
+    return classes
+
+
+def as_place_schedule(schedule):
+    """Place episodes: no distractors, recovery or look error (the release point comes from the place expert)."""
+    return [dataclasses.replace(ep, distractor=False, distractor_class="", distractor_zone="", recovery=False,
+                                noise=False, look_pose_error_deg=0.0) for ep in schedule]
+
+
 def committed_episodes(raw_root: Path) -> list[dict]:
     out = []
     for ep in sorted(raw_root.glob("episode-*/episode.json")):
@@ -135,7 +155,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Scripted VLA recording session (#206)")
     ap.add_argument("--session-id", required=True)
     ap.add_argument("--split", default="train", choices=("train", "val"), help="test specimens are never recorded")
-    ap.add_argument("--task", default="pick", choices=("pick",), help="place waits for the place expert (#141)")
+    ap.add_argument("--task", default="pick", choices=("pick", "place"))
+    ap.add_argument("--box", type=int, default=0, help="place: the box the robot is docked at (1-4)")
     ap.add_argument("--per-class", type=int, required=True, help="episodes per class")
     ap.add_argument("--classes", default=",".join(CLASSES))
     ap.add_argument("--raw-root", type=Path, required=True, help="recording_arm recording_root (absolute)")
@@ -151,6 +172,10 @@ def main(argv=None) -> int:
     cfg = load_config(a.config_dir)
     polygon = require_pick_zone_polygon(cfg.robot)
     classes = tuple(c for c in a.classes.split(",") if c)
+    if a.task == "place":
+        if not a.box:
+            ap.error("--task place needs --box N (the box the robot is docked at)")
+        classes = place_classes(a.box, a.config_dir)
     procs = start_mock_graph(raw_root, raw_root.parent / f"{raw_root.name}-logs") if a.mock else []
     try:
         transport = RosArmTransport()
@@ -162,22 +187,32 @@ def main(argv=None) -> int:
             except TimeoutError:
                 if time.monotonic() > t_wait:
                     raise TimeoutError("no joint_states from recording_arm in 15 s") from None
-        if a.mock or input("Arm moves to the carry pose. Area clear? [y/N] ").strip().lower() == "y":
+        question = "Arm moves to the carry pose. Area clear? [y/N] " if a.task == "pick" else \
+            f"Robot docked at box {a.box} and its pose measured (robot.yaml arm.place)? Arm moves to the carry pose. [y/N] "
+        if a.mock or input(question).strip().lower() == "y":
             go_to_carry_pose(transport)
         else:
             print("aborted before the first motion")
             return 1
-        expert = ScriptedPickExpert.from_config(transport, config_dir=a.config_dir,
-                                                grasp_overrides=MOCK_GRASP_OVERRIDES if a.mock else None)
+        prompter = AutoPrompter() if a.mock else CliPrompter()
+        if a.task == "place":
+            expert = ScriptedPlaceExpert.from_config(
+                transport, config_dir=a.config_dir, grasp_overrides=MOCK_GRASP_OVERRIDES if a.mock else None,
+                place_overrides=MOCK_PLACE_OVERRIDES if a.mock else None, seed=a.seed,
+                handover=None if a.mock else prompter.on_handover)
+        else:
+            expert = ScriptedPickExpert.from_config(transport, config_dir=a.config_dir,
+                                                    grasp_overrides=MOCK_GRASP_OVERRIDES if a.mock else None)
         zone, contains = schedule_zone_from_polygon(polygon, expert.kin.mount)
         sess = SessionConfig(session_id=a.session_id, task_type=a.task, split=a.split, seed=a.seed, light=a.light,
                              calibration_version="mock-cal-v1" if a.mock else "robot")
         schedule = generate_schedule(sess, episodes_per_class=a.per_class, classes=classes, zone=zone,
                                      contains=contains)
+        if a.task == "place":
+            schedule = as_place_schedule(schedule)
         if a.limit:
             schedule = schedule[:a.limit]
         save_schedule(sess, schedule, raw_root / f"{a.session_id}-schedule.json")
-        prompter = AutoPrompter() if a.mock else CliPrompter()
         t0 = time.monotonic()
         summary = SessionRunner(sess, expert, prompter).run(schedule,
                                                             log_path=raw_root / f"{a.session_id}-session.json")

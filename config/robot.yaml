@@ -72,6 +72,19 @@ arm:
     eraser:      {pre_grasp_offset_m: 0.065, open_value: 1.0,  close_value: TBD, holding_threshold: TBD, yaw_symmetry_deg: 180, handle_offset_m: 0.0}
     glue_stick:  {pre_grasp_offset_m: 0.065, open_value: 0.93, close_value: TBD, holding_threshold: TBD, yaw_symmetry_deg: 180, handle_offset_m: 0.0}
     small_block: {pre_grasp_offset_m: 0.065, open_value: 0.95, close_value: TBD, holding_threshold: TBD, yaw_symmetry_deg: 90,  handle_offset_m: 0.0}
+  # Scripted place (#141, simplified): the robot is docked at the box, a person puts the object into the open gripper
+  # (before recording), the recorded episode is carry pose -> over the box -> lower -> open -> retreat.
+  # box_center_m / box_yaw_deg: box centre and the direction of its 195 mm side in base_footprint after docking,
+  # measured with a tape on the robot. TBD = the place expert refuses to move. Box size and height: arena.yaml.
+  place:
+    box_center_m: {x: TBD, y: TBD}
+    box_yaw_deg: TBD
+    release_margin_m: 0.035      # release point at least this far inside the box walls (fingers + object)
+    release_above_rim_m: 0.02    # object bottom this high above the rim when the gripper opens
+    transit_above_rim_m: 0.06    # object bottom this high above the rim while moving over the box
+    gripper_yaw_jitter_deg: 30   # release yaw = bearing of the release point +- this (data variety)
+    hold_open_s: 0.5             # stay at the release point with the gripper open
+    handover_settle_s: 2.0       # after the gripper closes on the handed-over object: hands out of view
   # Forward kinematics for the arm-driver hardware gate (#134, VLA-06) and the scripted expert (DEC-018).
   kinematics:
     # Elephant Robotics myCobot 280 M5, standard DH: the model behind the firmware's get_coords().

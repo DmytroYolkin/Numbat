@@ -37,6 +37,13 @@
     },
     "min_free_floor_in_front_of_station_m": {"$ref": "#/$defs/pos_or_tbd"},
     "box_height_m": {"$ref": "#/$defs/pos_or_tbd"},
+    "box_size_m": {
+      "description": "#13: outer box footprint; length along the box's own x axis (arm.place.box_yaw_deg rotates it)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length", "width"],
+      "properties": {"length": {"$ref": "#/$defs/pos_or_tbd"}, "width": {"$ref": "#/$defs/pos_or_tbd"}}
+    },
     "apriltag": {
       "type": "object",
       "additionalProperties": false,
