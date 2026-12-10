@@ -72,8 +72,9 @@ def grid_png(msg) -> bytes:
 
 
 class Teleop(Node):
-    def __init__(self, auto_topic="", show_map=False):
+    def __init__(self, auto_topic="", show_map=False, port=PORT):
         super().__init__("web_teleop")
+        self.port = port
         self.pub = self.create_publisher(Twist, "/cmd_vel", 10)
         self.estop_pub = self.create_publisher(Bool, "/teleop/estop", LATCHED)
         self.estop_pub.publish(Bool(data=False))
@@ -91,7 +92,7 @@ class Teleop(Node):
         self.last_log = 0.0
         self.out_vx = self.out_wz = 0.0
         self.get_logger().info(
-            f"web_teleop on :{PORT} (vx<={VX_MAX} m/s, wz<={WZ_MAX} rad/s, deadman {DEADMAN_S}s)")
+            f"web_teleop on :{self.port} (vx<={VX_MAX} m/s, wz<={WZ_MAX} rad/s, deadman {DEADMAN_S}s)")
 
     def on_odom(self, m):
         with lock:
@@ -278,7 +279,7 @@ def main():
     ap.add_argument("--port", type=int, default=PORT)
     args, ros_args = ap.parse_known_args()
     rclpy.init(args=ros_args)
-    node = Teleop(args.auto_topic, args.map)
+    node = Teleop(args.auto_topic, args.map, args.port)
     srv = ThreadingHTTPServer(("0.0.0.0", args.port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
