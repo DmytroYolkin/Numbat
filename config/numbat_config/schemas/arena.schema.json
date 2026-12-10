@@ -17,6 +17,14 @@
         "y": {"type": "number", "exclusiveMinimum": 0}
       }
     },
+    "size_tolerance_m": {"type": "number", "minimum": 0},
+    "floor_polygon_m": {
+      "anyOf": [
+        {"$ref": "#/$defs/tbd"},
+        {"type": "array", "minItems": 3,
+         "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}
+      ]
+    },
     "walls": {
       "type": "object",
       "additionalProperties": false,

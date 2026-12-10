@@ -40,7 +40,7 @@ def controller_params_path(controller: str) -> Path:
 
 
 def default_map_path() -> Path:
-    """Return path to the packaged 4x4 m test arena map YAML."""
+    """Return path to the packaged 3x3 m test arena map YAML (DEC-021)."""
     return share_root() / "maps" / "test_arena.yaml"
 
 

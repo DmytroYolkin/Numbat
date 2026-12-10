@@ -49,7 +49,7 @@ Do the steps in this order. Record each step's duration in the rehearsal; until 
 
 | # | Step | How | Done when | Duration |
 |---|---|---|---|---|
-| 1 | **Rebuild the arena** (§4.2) | 4 × 4 m, walls ≈ 30 cm high, 1–2 inner walls, corridors ≥ 80 cm. Boxes along one wall with tags facing the robot at camera height; home station near the entrance with ≥ 1 m free floor in front. Positions as in [`config/arena.yaml`](../config/arena.yaml) (#11). Matte floor, no direct sunlight. | Walls, boxes and tags match `arena.yaml` | TBD |
+| 1 | **Rebuild the arena** (§4.2) | 3 × 3 m (± 5 cm, DEC-021), walls ≈ 30 cm high, 1–2 inner walls, corridors ≥ 80 cm. Boxes along one wall with tags facing the robot at camera height; home station near the entrance with ≥ 1 m free floor in front. Positions as in [`config/arena.yaml`](../config/arena.yaml) (#11). Matte floor, no direct sunlight. | Walls, boxes and tags match `arena.yaml` | TBD |
 | 2 | **Power on, safety in place** | E-stop person at the power switch. Robot and laptop on one Wi-Fi; the laptop also has internet for the tunnel. `export ROS_DOMAIN_ID=<robot id>` on both. | `ros2 topic list` on the laptop shows the robot's topics | TBD |
 | 3 | **Snapshot** | `nvpmodel -q`, `python3 tools/ec06_env_check.py --group-dir /group` ([lab-runbook §3](lab-runbook.md#3-power-mode-check--environment-snapshot)) | Output saved with the day's notes | TBD |
 | 4 | **Re-map the arena** (R-10) | SLAM Toolbox mapping run and save the map. Procedure: **TBD** (#31). | New map file saved; walls closed in RViz | TBD |

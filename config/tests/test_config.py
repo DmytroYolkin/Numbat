@@ -212,6 +212,27 @@ def test_negative_tag_size(cfg_dir):
     assert_error(cfg_dir, "arena.yaml: apriltag.size_m: -0.08 is less than or equal to the minimum of 0")
 
 
+def test_arena_is_3x3_with_tolerance():
+    a = load_config().arena
+    assert a["size_m"] == {"x": 3.0, "y": 3.0}
+    assert a["size_tolerance_m"] == pytest.approx(0.05)
+
+
+def test_floor_polygon_accepts_corners(cfg_dir):
+    mutate(cfg_dir, "arena", lambda d: d.update(floor_polygon_m=[[0, 0], [3, 0], [3, 3], [0, 3]]))
+    assert load_config(cfg_dir).arena["floor_polygon_m"][2] == [3, 3]
+
+
+def test_floor_polygon_without_area(cfg_dir):
+    mutate(cfg_dir, "arena", lambda d: d.update(floor_polygon_m=[[0, 0], [1, 1], [2, 2]]))
+    assert_error(cfg_dir, "arena.yaml: floor_polygon_m: the corners enclose no area")
+
+
+def test_floor_polygon_needs_xy_pairs(cfg_dir):
+    mutate(cfg_dir, "arena", lambda d: d.update(floor_polygon_m=[[0, 0, 0], [3, 0], [3, 3]]))
+    assert_error(cfg_dir, "arena.yaml: floor_polygon_m")
+
+
 # ----------------------------------------------------------------------------- invalid: robot.yaml
 
 
@@ -311,7 +332,7 @@ def test_values_match_context():
     assert cfg.object_class("small_block")["optional"] is True
     assert o["scene"] == {"max_objects_per_run": 12, "max_overlap_pct": 25, "min_specimens_per_class": 4}
     # §4.2 arena
-    assert a["size_m"] == {"x": 4.0, "y": 4.0}
+    assert a["size_m"] == {"x": 3.0, "y": 3.0}  # DEC-021 (was 4 × 4 m)
     assert a["walls"]["min_corridor_width_m"] == 0.80
     assert len(a["floor_marks"]) == 10
     # §5 hardware, §11.2 safety, §8.3 timing, SYS-01, CTL-01

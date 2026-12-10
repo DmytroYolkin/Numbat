@@ -26,6 +26,9 @@
   <exec_depend>nav2_collision_monitor</exec_depend>
   <exec_depend>nav2_lifecycle_manager</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
 
   <test_depend>python3-pytest</test_depend>
   <test_depend>lifecycle_msgs</test_depend>
@@ -34,7 +37,7 @@
   <test_depend>nav2_msgs</test_depend>
   <test_depend>sensor_msgs</test_depend>
   <test_depend>geometry_msgs</test_depend>
-  <test_depend>tf2_ros</test_depend>
+  <test_depend>numbat_mock</test_depend>
 
   <export>
     <build_type>ament_python</build_type>

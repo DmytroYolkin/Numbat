@@ -167,6 +167,9 @@ def _check_arena(d: dict) -> list[str]:
             e.append(f"arena.yaml: stations[{i}] ({s['name']}): only box_<n> stations have a box number")
     for dup in _duplicates([m["id"] for m in d["floor_marks"]]):
         e.append(f"arena.yaml: floor_marks: duplicate id {dup}")
+    poly = d.get("floor_polygon_m", TBD)
+    if not is_tbd(poly) and _polygon_area([list(p) for p in poly]) <= 0:
+        e.append("arena.yaml: floor_polygon_m: the corners enclose no area")
     return e
 
 
