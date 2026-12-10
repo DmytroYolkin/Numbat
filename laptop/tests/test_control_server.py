@@ -321,3 +321,41 @@ def test_heartbeat_with_robot_link_down(make):
     bridge.connected = True                               # link back: the next ping sends at once,
     assert beat(url)[1]["heartbeat"] == "sent"            # not 10 s later
     assert len(heartbeats(bridge)) == 1
+
+
+def test_control_page_includes_audio_feedback_controls(make):
+    _, _, url = make()
+    with urllib.request.urlopen(url + "/", timeout=5) as resp:
+        assert resp.status == 200
+        html = resp.read().decode("utf-8")
+    for token in ("soundBtn", "voiceBtn", "speechSynthesis", "AudioContext", "numbat_sound", "numbat_voice",
+                  "Warning. Safety link lost.", "/api/tts"):
+        assert token in html
+    assert "<script src=" not in html and "<link " not in html
+
+
+def test_tts_endpoint_returns_wav_and_503_when_disabled(make):
+    _, _, url_off = make()
+    assert call(url_off, "/api/tts?text=Hello")[0] == 503
+
+    fake_wav = wav(0.05)
+    seen_voices = []
+
+    def _synth(text, voice="female"):
+        seen_voices.append((text, voice))
+        return fake_wav
+
+    _, _, url_on = make(synthesizer=_synth, tts_voices=["female", "male"])
+    status, body = call(url_on, "/api/config")
+    assert status == 200 and body["tts"] is True and body["tts_voices"] == ["female", "male"]
+    for voice in ("female", "male"):
+        with urllib.request.urlopen(
+            urllib.request.Request(url_on + f"/api/tts?text=Robot%20paused.&voice={voice}",
+                                   headers={"X-Access-Code": "secret"}),
+            timeout=5,
+        ) as resp:
+            assert resp.status == 200
+            assert resp.headers.get("Content-Type") == "audio/wav"
+            assert resp.read() == fake_wav
+    assert seen_voices == [("Robot paused.", "female"), ("Robot paused.", "male")]
+    assert call(url_on, "/api/tts?text=")[0] == 400
