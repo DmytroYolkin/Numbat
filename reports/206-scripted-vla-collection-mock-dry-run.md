@@ -47,6 +47,7 @@
 | Wrong service field `episode_json` | typo vs `StartRecording.srv` | fixed (transport fix 1) |
 | Expert targets rejected by `arm_driver` | one motion at a time; a 10 Hz stream is not a supported input; late-burst check (> 50 ms) under load | waiting + re-sending transport (fix 2); rejections still happen and the recorder counts them as motion failures → **open** |
 | Recorder misses 10 Hz slots | suspected: synchronous JPEG encode + write under the session lock in the same executor as the arm driver (GIL), even with the arm idle | **open** — needs a recorder change (#143) |
+| `arm/carry_pose` refused ("late burst") right after start-up (seen in the #207 mock run) | the first trajectory point is dispatched late under start-up load | `go_to_carry_pose` retries up to 3 times on that refusal |
 | `max_skew_s` default 0.05 s in `numbat_recording/node.py`, 0.10 s in the README | doc/code mismatch | **open** — reported, not changed |
 | No `no_action_label` drops expected after the seed, yet 64–113 per episode | suspected: every rejected/failed motion calls `session.invalidate`, which clears the label | **open** — same root cause as the rejections |
 
