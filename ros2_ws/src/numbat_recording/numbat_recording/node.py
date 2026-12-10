@@ -1,9 +1,11 @@
 """Recording specialization of #17. Default mock; never publishes base commands."""
 import json
+import threading
 import time
 
+import numpy as np
 import rclpy
-from rclpy.executors import MultiThreadedExecutor
+from rclpy.executors import MultiThreadedExecutor, SingleThreadedExecutor
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, JointState, Joy
 from std_srvs.srv import Trigger
@@ -17,12 +19,11 @@ from .session import Session
 def rgb_image(msg):
     if msg.encoding not in ("rgb8", "bgr8") or msg.step < msg.width * 3 or len(msg.data) != msg.step * msg.height:
         raise ValueError("Camera must provide rgb8/bgr8 with a valid stride")
-    packed = b"".join(bytes(msg.data[y * msg.step:y * msg.step + msg.width * 3]) for y in range(msg.height))
+    # One vectorised copy (#216): the per-row Python join cost ~ms per frame at 2 x 30 Hz under the GIL.
+    rows = np.frombuffer(msg.data, dtype=np.uint8).reshape(msg.height, msg.step)[:, :msg.width * 3]
     if msg.encoding == "bgr8":
-        rgb = bytearray(packed)
-        rgb[0::3], rgb[2::3] = packed[2::3], packed[0::3]
-        packed = bytes(rgb)
-    return msg.width, msg.height, packed
+        rows = rows.reshape(msg.height, msg.width, 3)[:, :, ::-1]
+    return msg.width, msg.height, np.ascontiguousarray(rows).tobytes()
 
 
 OK_OUTCOMES = ("success", "superseded")   # superseded: replaced by the next streamed target (#217), not a failure
@@ -85,12 +86,15 @@ class RecordingArm(ArmNode):
             self.session.dispatched(time.monotonic(), [*angles, gripper])
 
         self.driver.backend.command = capture_dispatch
-        self.images = [self.create_subscription(Image, self.value(f"{camera}_image_topic"),
+        # #216: cameras, labels and the 10 Hz record tick run on their own node and single-threaded executor in a
+        # dedicated thread. In the arm's MultiThreadedExecutor the 2 x 30 Hz image stream kept the executor's main
+        # loop busy-polling (py-spy: ~75 % of samples in wait_for_ready_callbacks), so the record timer missed
+        # about a third of its slots. Image callbacks only copy; encoding runs in the session's writer threads.
+        self.io = rclpy.create_node("recording_io", namespace=self.get_namespace(), context=self.context)
+        self.images = [self.io.create_subscription(Image, self.value(f"{camera}_image_topic"),
             lambda msg, camera=camera: self._image(camera, msg), qos_profile_sensor_data)
             for camera in ("base", "wrist")]
-        self.label_sub = self.create_subscription(
-            JointState, self.value("action_label_topic"), self._label, 10, callback_group=self.callbacks
-        )
+        self.label_sub = self.io.create_subscription(JointState, self.value("action_label_topic"), self._label, 10)
         self.start_srv = self.create_service(
             StartRecording, "recording/start", self._srv_start, callback_group=self.callbacks
         )
@@ -100,9 +104,27 @@ class RecordingArm(ArmNode):
         self.discard_srv = self.create_service(
             Trigger, "recording/discard", self._srv_discard, callback_group=self.callbacks
         )
-        self.record_timer = self.create_timer(1 / self.session.fps, self._record)
+        self.record_timer = self.io.create_timer(1 / self.session.fps, self._record)
+        self.io_executor = SingleThreadedExecutor(context=self.context)
+        self.io_executor.add_node(self.io)
+        self.io_thread = threading.Thread(target=self.io_executor.spin, name="recording-io", daemon=True)
+        self.io_thread.start()
+        # #216: the joint-state read/publish also leaves the arm executor (its timer slipped by tens of ms under
+        # load, which showed up as receive_skew drops): a plain thread on its own monotonic schedule.
+        self.timer.cancel()
+        self.state_stop = threading.Event()
+        self.state_thread = threading.Thread(target=self._state_loop, args=(1 / self.value("joint_state_rate_hz"),),
+                                             name="recording-state", daemon=True)
+        self.state_thread.start()
         # ArmNode subscribes to arm/joy with this overridden callback.
         self.get_logger().info(f"Episode controls active (action_source={self.session.action_source})")
+
+    def _state_loop(self, period):
+        due = time.monotonic()
+        while not self.state_stop.is_set():
+            self._publish()
+            due = max(due + period, time.monotonic() - period)     # after a stall, resume without a burst
+            self.state_stop.wait(max(0.0, due - time.monotonic()))
 
     def _publish(self):
         super()._publish()
@@ -239,6 +261,13 @@ class RecordingArm(ArmNode):
             self.get_logger().error(f"Recording/jog rejected: {error}")
 
     def destroy_node(self):
+        if hasattr(self, "state_thread"):
+            self.state_stop.set()
+            self.state_thread.join(timeout=3)
+        if hasattr(self, "io_executor"):
+            self.io_executor.shutdown(timeout_sec=3)
+            self.io_thread.join(timeout=3)
+            self.io.destroy_node()
         result = super().destroy_node()  # waits for arm worker before closing recording state
         if hasattr(self, "session"):
             self.session.discard()
@@ -248,7 +277,7 @@ class RecordingArm(ArmNode):
 def main(args=None):
     rclpy.init(args=args)
     node = None
-    executor = MultiThreadedExecutor(num_threads=3)
+    executor = MultiThreadedExecutor(num_threads=4)   # arm callbacks; cameras + record tick have their own (#216)
     try:
         node = RecordingArm()
         executor.add_node(node)

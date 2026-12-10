@@ -316,7 +316,7 @@ def main(argv=None) -> int:
     classes = [c for c in a.classes.split(",") if c]
     procs = start_mock_graph(a.raw_root.resolve(), a.raw_root.resolve().parent / f"{a.raw_root.name}-logs") \
         if a.mock else []
-    worker = None
+    worker = transport = None
     try:
         transport = RosArmTransport()
 
@@ -366,6 +366,10 @@ def main(argv=None) -> int:
         if worker is not None:
             worker.running = False
             worker.join(6.0)                     # a target can wait up to 3 x 1.5 s for the arm
+        if transport is not None:                # leaving the node to interpreter teardown aborted the process
+            import rclpy  # noqa: PLC0415
+            transport._node.destroy_node()
+            rclpy.try_shutdown()
         stop_graph(procs)
     return 0
 

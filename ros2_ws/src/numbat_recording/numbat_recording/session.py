@@ -1,5 +1,6 @@
 """Bounded, receive-time synchronized episode staging for offline ML export."""
 from collections import Counter, deque
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 from pathlib import Path
@@ -12,6 +13,21 @@ from PIL import Image as PILImage
 
 ACTION_SOURCES = ("dispatched", "label")
 IMAGE_FORMATS = ("png", "jpeg", "ppm")
+# Frames waiting to be encoded and written (#216). Encoding runs in writer threads, outside the session lock, so
+# a slow JPEG never delays the next 10 Hz slot. If the disk cannot keep up the backlog is bounded and the slot is
+# counted as a "writer_backlog" drop instead of growing memory.
+MAX_WRITE_BACKLOG = 40
+
+
+def write_image(path, image_format, width, height, rgb, jpeg_quality):
+    if image_format == "ppm":
+        path.write_bytes(f"P6\n{width} {height}\n255\n".encode() + rgb)
+        return
+    img = PILImage.frombytes("RGB", (width, height), rgb)
+    if image_format == "png":
+        img.save(path, format="PNG", compress_level=3)
+    else:
+        img.save(path, format="JPEG", quality=jpeg_quality)
 
 
 def _validate_metadata(metadata):
@@ -58,8 +74,13 @@ class Session:
         self.cache = {k: deque(maxlen=32) for k in ("base", "wrist", "state")}
         self.target = None
         self.label_target = None
+        # Action history (time, vector), so each slot uses the action in effect at its scheduled time (#216).
+        self.targets = deque(maxlen=64)
+        self.labels = deque(maxlen=64)
         self.pending = None
         self.edges = set()
+        self.writer = ThreadPoolExecutor(max_workers=2, thread_name_prefix="recording-writer")
+        self.writes = []
 
     def update(self, kind, now, value, source_stamp_s=None):
         if kind not in self.cache or not math.isfinite(now):
@@ -80,17 +101,24 @@ class Session:
     def dispatched(self, now, target):
         with self.lock:
             self.target = (now, vector(target))
+            self.targets.append(self.target)
 
     def label(self, now, target):
         with self.lock:
             self.label_target = (now, vector(target))
+            self.labels.append(self.label_target)
 
     def invalidate(self, reason):
         with self.lock:
             self.target = None  # a failed dispatch must not seed a later episode
-            self.label_target = None
+            self.targets.clear()
             if self.pending:
+                # The episode is already marked failed (not exportable). Keep the expert's label: clearing it made
+                # every later slot a no_action_label drop and hid the real counts (#216).
                 self.failures.append(str(reason))
+            else:
+                self.label_target = None
+                self.labels.clear()
 
     def start(self, now, metadata=None):
         resolved = _validate_metadata(metadata) if metadata is not None else self.default_metadata
@@ -104,69 +132,107 @@ class Session:
             self.pending = self.root / (".pending-" + uuid.uuid4().hex)
             self.pending.mkdir()
             self.request_start_s, self.start_s, self.next_slot = now, None, 0
+            self.last_base_s = None
             self.rows, self.drops, self.failures = [], Counter(), []
             self.shapes = {}
+            self.writes = []
 
     def tick(self, now):
+        """Record every slot whose scheduled time is at least LAG old (#216).
+
+        Slot k belongs to time start + k / fps, not to the moment the timer fires: each stream contributes the
+        sample nearest that time from its cache (~1 s), so a late timer callback no longer loses the slot. A
+        sample is never used for two slots (no duplicated frames), and the skew / freshness gates are unchanged.
+        """
         with self.lock:
             if not self.pending:
                 return
             if self.start_s is None:
                 self.start_s = now
-            # Nearest grid point tolerates ordinary sub-period timer jitter;
-            # a delay of >= half a period is counted, never filled with duplicates.
-            slot = int((now - self.start_s) * self.fps + 0.5)
-            if slot < self.next_slot:
+            self._record_due(now - self.LAG_S)
+
+    LAG_S = 0.1    # wait this long after a slot's time, so samples just after it have arrived
+
+    def _record_due(self, until):
+        self.drops["scheduler"] += 0
+        while self.start_s + self.next_slot / self.fps <= until + 1e-9:
+            slot = self.next_slot
+            self.next_slot += 1
+            self._record_slot(slot, self.start_s + slot / self.fps)
+
+    def _nearest(self, kind, t, after=None):
+        queue = [v for v in self.cache[kind] if after is None or v[0] > after]
+        if not queue:
+            return None
+        sample = min(queue, key=lambda v: abs(v[0] - t))
+        return sample if abs(sample[0] - t) <= self.max_age else None
+
+    def _record_slot(self, slot, t):
+        # A base frame is used once: frames delivered in a burst after a gap fill the slots in order (#216)
+        base = self._nearest("base", t, after=self.last_base_s)
+        if base is None:
+            cache = self.cache["base"]
+            late = cache and t < cache[0][0] - self.max_age     # the timer fell behind the cache window
+            self.drops["scheduler" if late else "missing_or_stale_base"] += 1
+            return
+        samples = {"base": base}
+        for kind in ("wrist", "state"):
+            sample = self._nearest(kind, base[0])
+            if sample is None or abs(sample[0] - t) > self.max_age:
+                self.drops["missing_or_stale_" + kind] += 1
                 return
-            self.drops["scheduler"] += slot - self.next_slot
-            self.next_slot = slot + 1
-            samples = {}
-            for kind, queue in self.cache.items():
-                sample = next((v for v in reversed(queue) if v[0] <= now), None)
-                if sample is None or now - sample[0] > self.max_age:
-                    self.drops["missing_or_stale_" + kind] += 1
-                    return
-                samples[kind] = sample
-            times = [s[0] for s in samples.values()]
-            if max(times) - min(times) > self.max_skew:
-                self.drops["receive_skew"] += 1
+            samples[kind] = sample
+        times = [v[0] for v in samples.values()]
+        if max(times) - min(times) > self.max_skew:
+            self.drops["receive_skew"] += 1
+            return
+        history = self.labels if self.action_source == "label" else self.targets
+        action_entry = next((a for a in reversed(history) if a[0] <= t), None)
+        if action_entry is None:
+            drop_key = "no_action_label" if self.action_source == "label" else "no_dispatched_action"
+            self.drops[drop_key] += 1
+            return
+        row = {"frame_index": slot, "timestamp": slot / self.fps,
+               "capture_elapsed_s": t - self.start_s,
+               "observation.state": samples["state"][2], "action": list(action_entry[1]),
+               "action_elapsed_s": action_entry[0] - self.start_s,
+               "receive_elapsed_s": {k: v[0] - self.start_s for k, v in samples.items()},
+               "source_stamp_s": {k: v[1] for k, v in samples.items()}}
+        ext = "jpg" if self.image_format == "jpeg" else self.image_format
+        for camera in ("base", "wrist"):
+            width, height, _ = samples[camera][2]
+            if camera in self.shapes and self.shapes[camera] != (width, height):
+                self.drops["image_shape_change"] += 1
                 return
-            action_entry = self.label_target if self.action_source == "label" else self.target
-            if action_entry is None or action_entry[0] > now:
-                drop_key = "no_action_label" if self.action_source == "label" else "no_dispatched_action"
-                self.drops[drop_key] += 1
-                return
-            row = {"frame_index": slot, "timestamp": slot / self.fps,
-                   "capture_elapsed_s": now - self.start_s,
-                   "observation.state": samples["state"][2], "action": list(action_entry[1]),
-                   "action_elapsed_s": action_entry[0] - self.start_s,
-                   "receive_elapsed_s": {k: s[0] - self.start_s for k, s in samples.items()},
-                   "source_stamp_s": {k: s[1] for k, s in samples.items()}}
-            ext = "jpg" if self.image_format == "jpeg" else self.image_format
-            for camera in ("base", "wrist"):
-                width, height, rgb = samples[camera][2]
-                shape = (width, height)
-                if camera in self.shapes and self.shapes[camera] != shape:
-                    self.drops["image_shape_change"] += 1
-                    return
-                self.shapes[camera] = shape
-                filename = f"{camera}-{slot:06d}.{ext}"
-                out_path = self.pending / filename
-                if self.image_format == "ppm":
-                    out_path.write_bytes(f"P6\n{width} {height}\n255\n".encode() + rgb)
-                else:
-                    img = PILImage.frombytes("RGB", (width, height), rgb)
-                    if self.image_format == "png":
-                        img.save(out_path, format="PNG", compress_level=3)
-                    else:
-                        img.save(out_path, format="JPEG", quality=self.jpeg_quality)
-                row[camera] = filename
-            self.rows.append(row)
+        self.writes = [w for w in self.writes if not w.done() or w.exception() is not None]
+        if len(self.writes) >= MAX_WRITE_BACKLOG:
+            self.drops["writer_backlog"] += 1
+            return
+        for camera in ("base", "wrist"):
+            width, height, rgb = samples[camera][2]
+            self.shapes[camera] = (width, height)
+            filename = f"{camera}-{slot:06d}.{ext}"
+            self.writes.append(self.writer.submit(write_image, self.pending / filename, self.image_format,
+                                                  width, height, rgb, self.jpeg_quality))
+            row[camera] = filename
+        self.last_base_s = samples["base"][0]
+        self.rows.append(row)
+
+    def _flush_writes(self):
+        """Wait for every queued image of the episode; a failed write fails the episode."""
+        for future in self.writes:
+            error = future.exception()
+            if error is not None:
+                self.failures.append(f"image write failed: {error}")
+        self.writes = []
 
     def stop(self, now):
         with self.lock:
             if not self.pending:
                 raise ValueError("No active episode")
+            if self.start_s is not None:
+                self._record_due(now - self.LAG_S)
+            self._flush_writes()
             elapsed = max(0.0, now - (self.start_s if self.start_s is not None else self.request_start_s))
             semantics = (
                 "expert clean target label (six joint radians, gripper normalized open fraction)"
@@ -194,6 +260,7 @@ class Session:
     def discard(self):
         with self.lock:
             if self.pending:
+                self._flush_writes()
                 shutil.rmtree(self.pending)
                 self.pending = None
 

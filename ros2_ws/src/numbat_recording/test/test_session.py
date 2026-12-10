@@ -46,6 +46,7 @@ def test_invalid_episode_never_silently_exports(tmp_path, bad):
         s.cache[bad].clear()
     elif bad == "action":
         s.target = None
+        s.targets.clear()
     elif bad == "skew":
         s.cache["base"].clear()
         s.update("base", 9.89, (4, 3, bytes(36)))
@@ -169,3 +170,108 @@ def test_image_formats(tmp_path, fmt, ext):
     path, report = s.stop(0.1)
     assert report["exportable"] and report["image_format"] == fmt
     assert len(list(path.glob(f"*.{ext}"))) == 2
+
+
+def test_motion_failure_keeps_the_expert_label(tmp_path):
+    # #216: a refused motion cleared the label, so every later slot dropped as no_action_label
+    s = Session(tmp_path, META, NAMES, action_source="label")
+    s.label(0.0, [0.25] * 6 + [0.8])
+    s.start(0.0)
+    for i in range(5):
+        t = i / 10
+        s.update("base", t, (4, 3, bytes(36)))
+        s.update("wrist", t, (4, 3, bytes(36)))
+        s.update("state", t, [0.0] * 6 + [0.4])
+        if i == 1:
+            s.invalidate("guard rejected motion")
+        s.tick(t)
+    _, report = s.stop(0.5)
+    assert report["frames_recorded"] == 5 and report["dropped_frames"] == 0
+    assert report["motion_failures"] == ["guard rejected motion"] and not report["exportable"]
+    s.invalidate("between episodes")
+    assert s.label_target is None
+
+
+def test_encoding_runs_off_the_tick_and_stop_waits_for_it(tmp_path, monkeypatch):
+    import time
+    import numbat_recording.session as session_module
+    real = session_module.write_image
+
+    def slow(*args):
+        time.sleep(0.2)
+        real(*args)
+
+    monkeypatch.setattr(session_module, "write_image", slow)
+    s = Session(tmp_path, META, NAMES, image_format="jpeg")
+    s.start(0.0)
+    began = time.monotonic()
+    for i in range(5):
+        inputs(s, i / 10)
+        s.tick(i / 10)
+    assert time.monotonic() - began < 0.15          # 10 encodes x 0.2 s did not block the ticks
+    path, report = s.stop(0.5)
+    assert report["exportable"] and len(list(path.glob("*.jpg"))) == 10
+
+
+def test_failed_image_write_fails_the_episode(tmp_path, monkeypatch):
+    import numbat_recording.session as session_module
+
+    def broken(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(session_module, "write_image", broken)
+    s = make_session(tmp_path)
+    s.start(0.0)
+    inputs(s, 0.0)
+    s.tick(0.0)
+    _, report = s.stop(0.1)
+    assert not report["exportable"] and "disk full" in report["motion_failures"][0]
+
+
+def test_streams_are_associated_around_the_base_frame(tmp_path):
+    # #216: base 15 Hz, wrist 30 Hz, state 20 Hz, free running: each stream's newest sample can be > 50 ms from
+    # the base frame; the sample nearest the base frame is not
+    s = make_session(tmp_path)
+    s.start(0.0)
+    s.update("base", 0.000, (4, 3, bytes(36)))
+    s.update("wrist", 0.010, (4, 3, bytes(36)))
+    s.update("wrist", 0.043, (4, 3, bytes(36)))
+    s.update("state", 0.005, [0.0] * 6 + [0.4])
+    s.update("state", 0.055, [0.1] * 6 + [0.4])
+    s.dispatched(0.0, [0.01] * 6 + [0.5])
+    s.tick(0.0)
+    _, report = s.stop(0.1)
+    assert report["exportable"], report["drop_reasons"]
+    row = report["frames"][0]
+    assert row["observation.state"][0] == 0.0                 # the state sample 5 ms after the base frame
+    assert row["receive_elapsed_s"]["wrist"] == pytest.approx(0.010)   # not the newer 0.043 frame
+
+
+def test_late_timer_fills_slots_from_the_cache_without_duplicates(tmp_path):
+    # #216: the timer fires 250 ms late once; slots 1-2 are still recorded from samples received on time
+    s = make_session(tmp_path)
+    s.start(0.0)
+    inputs(s, 0.0)
+    s.tick(0.0)
+    for i in range(1, 10):
+        inputs(s, i / 10)
+        if i not in (1, 2):                       # no timer callback at 0.1 and 0.2
+            s.tick(i / 10)
+    _, report = s.stop(1.0)
+    assert report["exportable"] and report["frames_recorded"] == 10, report["drop_reasons"]
+    assert len({r["receive_elapsed_s"]["base"] for r in report["frames"]}) == 10      # no frame used twice
+
+
+def test_a_missing_camera_frame_is_dropped_not_duplicated(tmp_path):
+    s = make_session(tmp_path)
+    s.start(0.0)
+    for i in range(5):
+        t = i / 10
+        if i != 2:
+            s.update("base", t, (4, 3, bytes(36)))
+        s.update("wrist", t, (4, 3, bytes(36)))
+        s.update("state", t, [0.0] * 6 + [0.4])
+        s.dispatched(t, [0.01] * 6 + [0.5])
+        s.tick(t)
+    _, report = s.stop(0.5)
+    assert report["frames_recorded"] == 4 and report["drop_reasons"]["missing_or_stale_base"] == 1
