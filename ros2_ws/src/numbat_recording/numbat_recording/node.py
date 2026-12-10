@@ -29,6 +29,9 @@ def rgb_image(msg):
 OK_OUTCOMES = ("success", "superseded")   # superseded: replaced by the next streamed target (#217), not a failure
 
 
+OK_OUTCOMES = ("success", "superseded")   # superseded: replaced by the next streamed target (#217), not a failure
+
+
 class RecordingArm(ArmNode):
     STREAM_TARGETS_DEFAULT = True   # the scripted expert and the jog page stream 10 Hz targets (#217)
 
