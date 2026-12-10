@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import hmac
+import inspect
 import json
 import math
 import secrets
@@ -116,6 +117,8 @@ class ControlServer:
     page_alive_s: float = 1.5                        # a page counts as open this long after its last ping
     timing_log: Path | None = None
     recorder: Any = None                             # optional SpeechDatasetRecorder (#52)
+    synthesizer: Callable[..., bytes] | None = None  # optional offline TTS (text[, voice] -> WAV bytes)
+    tts_voices: list[str] = field(default_factory=list)
     log: Callable[[str], None] = lambda m: print(m, file=sys.stderr, flush=True)
     status: dict = field(default_factory=dict)
     report: dict | None = None
@@ -294,9 +297,27 @@ class ControlServer:
             return sum(1 for t in self._pages.values() if now - t <= self.page_alive_s)
 
     def page_config(self) -> dict:
+        voices = self.tts_voices or (["default"] if self.synthesizer is not None else [])
         return {"classes": self.parser.classes, "max_clip_s": self.max_clip_s, "ack_timeout_s": self.ack_timeout_s,
-                "speech": self.transcriber is not None, "heartbeat_hz": 2.0,
+                "speech": self.transcriber is not None, "tts": self.synthesizer is not None, "tts_voices": voices,
+                "heartbeat_hz": 2.0,
                 "commands": ["collect all <class>", "sort everything", "pause", "continue", "stop"]}
+
+    def synthesize_tts(self, text: str, voice: str = "female") -> tuple[HTTPStatus, bytes | dict, str]:
+        if self.synthesizer is None:
+            return HTTPStatus.SERVICE_UNAVAILABLE, {"ok": False, "reason": "TTS not loaded"}, "application/json"
+        phrase = " ".join((text or "").split())
+        if not phrase or len(phrase) > 200:
+            return HTTPStatus.BAD_REQUEST, {"ok": False, "reason": "text must be 1..200 chars"}, "application/json"
+        try:
+            sig = inspect.signature(self.synthesizer)
+            if len(sig.parameters) >= 2:
+                wav_bytes = self.synthesizer(phrase, voice)
+            else:
+                wav_bytes = self.synthesizer(phrase)
+            return HTTPStatus.OK, wav_bytes, "audio/wav"
+        except Exception as exc:
+            return HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "reason": f"{type(exc).__name__}: {exc}"}, "application/json"
 
     def wait_status_change(self, seq: int, timeout_s: float) -> int:
         with self._cond:
@@ -515,6 +536,18 @@ def make_handler(server: ControlServer) -> type[BaseHTTPRequestHandler]:
                 return self._json(HTTPStatus.OK, {"timings": list(server.timings)[-50:]})
             if path == "/api/events":
                 return self._events()
+            if path == "/api/tts":
+                qs = parse_qs(urlparse(self.path).query)
+                st, payload, ctype = server.synthesize_tts((qs.get("text") or [""])[0], (qs.get("voice") or ["female"])[0])
+                if ctype != "audio/wav":
+                    return self._json(st, payload)
+                self.send_response(st)
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.end_headers()
+                self.wfile.write(payload)
+                return None
             if path == "/api/record/plan":
                 if server.recorder is None:
                     return self._json(HTTPStatus.NOT_FOUND, {"ok": False})
@@ -663,6 +696,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cert-dir", type=Path, default=Path.home() / ".cache" / "numbat" / "tls")
     ap.add_argument("--no-qr", action="store_true", help="do not print terminal QR code")
     ap.add_argument("--record-dir", type=Path, default=None, help="enable /record dataset capture into this directory (#52)")
+    ap.add_argument("--tts-model", "--tts-female-model", dest="tts_female_model", type=Path, default=None,
+                    help="optional Piper .onnx female voice model for /api/tts")
+    ap.add_argument("--tts-male-model", type=Path, default=None,
+                    help="optional Piper .onnx male voice model for /api/tts")
     ap.add_argument("--no-rosbridge", action="store_true", help="do not connect to rosbridge (for offline/dataset recording)")
     a = ap.parse_args(argv)
 
@@ -687,10 +724,22 @@ def main(argv: list[str] | None = None) -> int:
         from numbat_laptop.speech_dataset import SpeechDatasetRecorder
 
         recorder = SpeechDatasetRecorder(a.record_dir, parser=parser, config_dir=a.config_dir)
+    synthesizer = None
+    tts_voices: list[str] = []
+    voices_map: dict[str, Path] = {}
+    if a.tts_female_model is not None:
+        voices_map["female"] = a.tts_female_model
+    if a.tts_male_model is not None:
+        voices_map["male"] = a.tts_male_model
+    if voices_map:
+        from numbat_laptop.tts import make_multi_voice_synthesizer
+
+        synthesizer = make_multi_voice_synthesizer(voices_map, default_voice=next(iter(voices_map)))
+        tts_voices = list(voices_map)
     bridge = NoopBridge() if (a.no_rosbridge or a.record_dir is not None) else RosbridgeClient(a.rosbridge, log=log)
     server = ControlServer(bridge, parser, transcriber, access_code=access_code,
                            max_clip_s=max_clip_s, ack_timeout_s=a.ack_timeout_s, timing_log=a.timing_log,
-                           recorder=recorder, log=log)
+                           recorder=recorder, synthesizer=synthesizer, tts_voices=tts_voices, log=log)
     bridge.start()
     if not access_code:
         log("WARNING: no --access-code; anyone who reaches this port can command the robot")
