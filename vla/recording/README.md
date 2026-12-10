@@ -163,7 +163,7 @@ a safe physical setup and one validated pilot episode (#60).
 python3 vla/recording/run_session.py --mock --session-id mock-pick --per-class 1 --raw-root /tmp/vla-raw
 # robot: recording_arm (action_source:=label), both cameras and interlock/base_stopped already up
 python3 vla/recording/run_session.py --session-id fri-pick-01 --split train --per-class 14 \
-    --raw-root /data/demos-raw            # --limit 1..3 for the Friday test run
+    --raw-root /home/agilex/recordings/demos-raw   # --limit 1..3 for the Friday test run
 ```
 
 It moves the arm to `carry_pose` (asks first on the robot), builds the seeded schedule inside
