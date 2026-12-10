@@ -14,6 +14,12 @@
                                operator's live command wins; the auto command is dropped after 0.3 s.
   --map                        show /map with the robot pose (TF map -> base_footprint) and its trail,
                                so the operator can cover the whole arena.
+  --markers targets/markers    (#208, with --map) also draw a visualization_msgs/MarkerArray on the map:
+                               remembered objects (#204 target_markers) and stations, with a list under
+                               the map - so the laptop browser shows the objects without RViz.
+  With --map and --auto-topic, the page can send a Nav2 goal: tick "click = Nav2 goal", then click the map
+  (geometry_msgs/PoseStamped on /goal_pose, facing away from the robot). The robot still only moves through
+  the forwarded auto command, under the caps, the deadman and the E-STOP.
 The latched E-STOP is also published on /teleop/estop (std_msgs/Bool, transient local).
 """
 import argparse
@@ -43,7 +49,8 @@ estop = {"on": False}   # latched by STOP; only "Clear stop" releases it
 odom = {"vx": 0.0, "wz": 0.0, "max_vx": 0.0, "t": 0.0}
 auto = {"vx": 0.0, "wz": 0.0, "t": 0.0}
 src = {"now": "idle"}
-mapview = {"png": None, "meta": None, "pose": None, "trail": []}
+mapview = {"png": None, "meta": None, "pose": None, "trail": [], "marks": {}}
+goal = {"pending": None, "can": False}
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 
 
@@ -72,7 +79,7 @@ def grid_png(msg) -> bytes:
 
 
 class Teleop(Node):
-    def __init__(self, auto_topic="", show_map=False, port=PORT):
+    def __init__(self, auto_topic="", show_map=False, port=PORT, markers_topic=""):
         super().__init__("web_teleop")
         self.port = port
         self.pub = self.create_publisher(Twist, "/cmd_vel", 10)
@@ -88,6 +95,13 @@ class Teleop(Node):
             self.tf_listener = TransformListener(self.tf, self)
             self.create_subscription(OccupancyGrid, "/map", self.on_map, LATCHED)
             self.create_timer(0.2, self.update_pose)
+            if auto_topic:
+                from geometry_msgs.msg import PoseStamped
+                self.goal_pub = self.create_publisher(PoseStamped, "/goal_pose", 10)
+                goal["can"] = True
+            if markers_topic:
+                from visualization_msgs.msg import MarkerArray
+                self.create_subscription(MarkerArray, markers_topic, self.on_markers, LATCHED)
         self.create_timer(0.05, self.tick)
         self.last_log = 0.0
         self.out_vx = self.out_wz = 0.0
@@ -111,6 +125,34 @@ class Teleop(Node):
         meta = dict(res=m.info.resolution, w=m.info.width, h=m.info.height, x0=o.position.x, y0=o.position.y)
         with lock:
             mapview.update(png=png, meta=meta)
+
+    def send_goal(self, x, y):
+        from geometry_msgs.msg import PoseStamped
+        with lock:
+            pose = mapview["pose"]
+        yaw = math.atan2(y - pose[1], x - pose[0]) if pose else 0.0
+        g = PoseStamped()
+        g.header.frame_id = "map"
+        g.header.stamp = self.get_clock().now().to_msg()
+        g.pose.position.x, g.pose.position.y = float(x), float(y)
+        g.pose.orientation.z, g.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
+        self.goal_pub.publish(g)
+        self.get_logger().info(f"Nav2 goal from the page: x={x:.2f} y={y:.2f} yaw={yaw:.2f}")
+
+    def on_markers(self, m):
+        with lock:
+            marks = mapview["marks"]
+            for k in m.markers:
+                key = f"{k.ns}/{k.id}"
+                if k.action == 3:                      # DELETEALL
+                    marks.clear()
+                elif k.action == 2:                    # DELETE
+                    marks.pop(key, None)
+                elif k.header.frame_id in ("", "map"):  # ADD / MODIFY; only map-frame markers are drawn
+                    c = k.color
+                    marks[key] = dict(ns=k.ns, x=round(k.pose.position.x, 3), y=round(k.pose.position.y, 3),
+                                      r=round(max(k.scale.x, k.scale.y) / 2, 3), text=k.text, kind=int(k.type),
+                                      rgba=[int(c.r * 255), int(c.g * 255), int(c.b * 255), round(c.a, 2)])
 
     def update_pose(self):
         for child in ("base_footprint", "base_link"):
@@ -150,6 +192,9 @@ class Teleop(Node):
             else:
                 tvx, twz, src["now"] = 0.0, 0.0, "estop" if estop["on"] else "idle"
             stopped = estop["on"]
+            g, goal["pending"] = goal["pending"], None
+        if g is not None and not stopped:
+            self.send_goal(*g)
         if stopped != self.last_estop:
             self.last_estop = stopped
             self.estop_pub.publish(Bool(data=stopped))
@@ -174,6 +219,8 @@ button.on{background:#7f7}#stop{background:#c22;grid-column:1/4}
 </style></head><body>
 <div id=s>hold a button (or arrow keys) to drive - release = stop</div>
 <canvas id=mc style="display:none;margin:6px auto;max-width:100%;background:#333;border-radius:8px"></canvas>
+<div id=gl style="display:none;text-align:center"><label><input type=checkbox id=gk> click = Nav2 goal</label> <span id=gm></span></div>
+<div id=ol style="max-width:600px;margin:0 auto 6px;font-size:14px;line-height:1.5"></div>
 <div style="text-align:center;margin:8px">speed <input id=sp type=range min=0.05 max=0.20 step=0.05 value=0.15> <b id=spv>0.15</b> m/s</div>
 <div class=g>
 <button data-v="1" data-w="0.6">&#8598;</button><button data-v="1" data-w="0">&#8593;</button><button data-v="1" data-w="-0.6">&#8599;</button>
@@ -193,12 +240,21 @@ addEventListener('keydown',e=>{if(K[e.key]&&held!==e.key){held=e.key;start(...K[
 addEventListener('keyup',e=>{if(e.key===held){held=null;stop()}});
 setInterval(()=>fetch('/status',{cache:'no-store'}).then(r=>r.json()).then(j=>{s.innerHTML='odom vx '+j.vx.toFixed(2)+' m/s &middot; max '+(j.max_vx>0.3?'<span class=w>':'<span>')+j.max_vx.toFixed(2)+'</span> m/s'+(j.odom_age>1?' &middot; <span class=w>NO ODOM</span>':'')+(j.estop?' &middot; <span class=w>E-STOP LATCHED</span>':'')+' &middot; '+j.src}).catch(()=>{s.innerHTML='<span class=w>robot unreachable - stopped</span>'}),500);
 let MI=null,MM=null;const mc=document.getElementById('mc');
-function drawMap(j){if(!MI||!MM)return;const sc=Math.min(420/MM.w,420/MM.h);mc.width=MM.w*sc;mc.height=MM.h*sc;mc.style.display='block';
+function drawMap(j){if(!MI||!MM)return;const sc=Math.min(Math.min(600,innerWidth-24)/MM.w,Math.min(600,innerWidth-24)/MM.h);mc.width=MM.w*sc;mc.height=MM.h*sc;mc.style.display='block';
 const c=mc.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(MI,0,0,mc.width,mc.height);
 const P=(x,y)=>[(x-MM.x0)/MM.res*sc,mc.height-(y-MM.y0)/MM.res*sc];
 if(j.trail&&j.trail.length){c.strokeStyle='#39f';c.lineWidth=2;c.beginPath();j.trail.forEach((p,i)=>{const q=P(p[0],p[1]);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])});c.stroke()}
+const ms=j.marks||[],rg=m=>'rgba('+m.rgba[0]+','+m.rgba[1]+','+m.rgba[2]+','+m.rgba[3]+')';
+ms.filter(m=>m.kind!=9).forEach(m=>{const q=P(m.x,m.y),r=Math.max(m.r/MM.res*sc,3);c.fillStyle=rg(m);c.beginPath();
+if(m.kind==1)c.rect(q[0]-r,q[1]-r,2*r,2*r);else c.arc(q[0],q[1],r,0,7);c.fill()});
+c.font='bold 13px sans-serif';c.lineWidth=3;c.strokeStyle='#000';c.fillStyle='#ff6';ms.filter(m=>m.kind==9).forEach(m=>{const q=P(m.x,m.y),t=m.ns=='target_labels'?m.text.split(' ')[0]:m.text;c.strokeText(t,q[0]+6,q[1]-6);c.fillText(t,q[0]+6,q[1]-6)});
+const tl=ms.filter(m=>m.ns=='target_labels').map(m=>m.text).sort((a,b)=>parseInt(a.slice(1))-parseInt(b.slice(1)));
+document.getElementById('ol').innerHTML=tl.length?'<b>objects ('+tl.length+')</b><br>'+tl.map(t=>t.replace(/[<&]/g,'')).join('<br>'):'';
 if(j.pose){const [x,y,a]=j.pose,q=P(x,y);c.fillStyle='#f50';c.beginPath();c.arc(q[0],q[1],6,0,7);c.fill();c.strokeStyle='#f50';c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(q[0]+14*Math.cos(a),q[1]-14*Math.sin(a));c.stroke()}}
-setInterval(()=>fetch('/map.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(!m)return;if(!MM||m.stamp!=MM.stamp){const im=new Image();im.onload=()=>{MI=im};im.src='/map.png?'+m.stamp}MM=m}).catch(()=>{}),3000);
+mc.addEventListener('click',e=>{if(!MM||!document.getElementById('gk').checked)return;const b=mc.getBoundingClientRect(),sc=mc.width/MM.w/MM.res;
+const px=(e.clientX-b.left)*mc.width/b.width,py=(e.clientY-b.top)*mc.height/b.height,x=MM.x0+px/sc,y=MM.y0+(mc.height-py)/sc;
+fetch('/goal?x='+x.toFixed(3)+'&y='+y.toFixed(3),{method:'POST'}).then(r=>r.text()).then(t=>{gm.textContent=t+' ('+x.toFixed(2)+', '+y.toFixed(2)+')'})});
+setInterval(()=>fetch('/map.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(!m)return;if(m.goal)gl.style.display='block';if(!MM||m.stamp!=MM.stamp){const im=new Image();im.onload=()=>{MI=im};im.src='/map.png?'+m.stamp}MM=m}).catch(()=>{}),3000);
 setInterval(()=>fetch('/trail',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j)drawMap(j)}).catch(()=>{}),1000);
 </script></body></html>"""
 
@@ -228,13 +284,13 @@ class H(BaseHTTPRequestHandler):
         elif p in ("/map.json", "/map.png", "/trail"):
             with lock:
                 png, meta = mapview["png"], mapview["meta"]
-                trail = dict(pose=mapview["pose"], trail=list(mapview["trail"]))
+                trail = dict(pose=mapview["pose"], trail=list(mapview["trail"]), marks=list(mapview["marks"].values()))
             if p == "/trail":
                 return self._send(200, json.dumps(trail), "application/json")
             if png is None:
                 return self._send(404, "no map yet", "text/plain")
             if p == "/map.json":
-                return self._send(200, json.dumps({**meta, "stamp": zlib.crc32(png)}), "application/json")
+                return self._send(200, json.dumps({**meta, "stamp": zlib.crc32(png), "goal": goal["can"]}), "application/json")
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
             self.send_header("Content-Length", str(len(png)))
@@ -255,6 +311,19 @@ class H(BaseHTTPRequestHandler):
                 estop["on"] = False
                 cmd.update(vx=0.0, wz=0.0, t=0.0)
             return self._send(200, "reset", "text/plain")
+        if u.path == "/goal":
+            q = parse_qs(u.query)
+            try:
+                x, y = float(q["x"][0]), float(q["y"][0])
+            except (KeyError, ValueError):
+                return self._send(400, "bad goal", "text/plain")
+            with lock:
+                if not goal["can"]:
+                    return self._send(404, "no Nav2 forwarding (--auto-topic)", "text/plain")
+                if estop["on"] or not (math.isfinite(x) and math.isfinite(y)):
+                    return self._send(423, "E-STOP latched - goal not sent", "text/plain")
+                goal["pending"] = (x, y)
+            return self._send(200, "goal sent", "text/plain")
         if u.path != "/cmd":
             return self._send(404, "not found", "text/plain")
         q = parse_qs(u.query)
@@ -276,10 +345,11 @@ def main():
     ap = argparse.ArgumentParser(description="Deadman-safe web teleop for the LIMO base")
     ap.add_argument("--auto-topic", default="", help="forward this Twist topic when no operator command is live")
     ap.add_argument("--map", action="store_true", help="show /map with the robot pose and trail")
+    ap.add_argument("--markers", default="", help="with --map: also draw this MarkerArray topic (e.g. targets/markers)")
     ap.add_argument("--port", type=int, default=PORT)
     args, ros_args = ap.parse_known_args()
     rclpy.init(args=ros_args)
-    node = Teleop(args.auto_topic, args.map, args.port)
+    node = Teleop(args.auto_topic, args.map, args.port, args.markers)
     srv = ThreadingHTTPServer(("0.0.0.0", args.port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:

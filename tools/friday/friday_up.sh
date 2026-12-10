@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One-command bring-up for the Friday 2026-12-11 robot session (#208). Runs in the Numbat container
-# (workspace built and sourced); the LIMO drivers run in their own container (tools/friday/drivers_up.sh).
+# One-command bring-up for the Friday 2026-12-11 robot session (#208). Runs on the robot in robot_shell.sh nav
+# (lab image, workspace built and sourced); the LIMO drivers run in their own container (drivers_up.sh).
 #
 #   tools/friday/friday_up.sh map                      # SLAM + web remote with the live map (stage 1)
 #   tools/friday/friday_up.sh nav maps/arena_2026-12-11.yaml --initial-pose 0.4,0.4,0
@@ -118,7 +118,9 @@ else
     start objects ros2 launch numbat_target_memory objects_on_map.launch.py backend:="$BACKEND" \
       weights:="$WEIGHTS" rviz:="$RVIZ"
   fi
-  start web_teleop python3 -u "$REPO/tools/capture43/web_teleop.py" --map --auto-topic /cmd_vel_auto --port "$PORT"
+  MARKERS=(); [[ "$OBJECTS" -eq 1 ]] && MARKERS=(--markers targets/markers)
+  start web_teleop python3 -u "$REPO/tools/capture43/web_teleop.py" --map --auto-topic /cmd_vel_auto "${MARKERS[@]}" \
+    --port "$PORT"
   if [[ -n "$INITIAL_POSE" ]]; then
     IFS=, read -r IX IY IYAW <<< "$INITIAL_POSE"
     QZ=$(python3 -c "import math; print(math.sin($IYAW / 2))"); QW=$(python3 -c "import math; print(math.cos($IYAW / 2))")
@@ -128,7 +130,7 @@ else
     start initial_pose bash -c "sleep 8; for i in 1 2 3; do ros2 topic pub --once /initialpose \
       geometry_msgs/msg/PoseWithCovarianceStamped '$POSE'; sleep 3; done"
   fi
-  NEXT="send goals from RViz or: tools/capture_yolo/capture_yolo.py start --mode auto|teleop ..."
+  NEXT="goals: tick \"click = Nav2 goal\" on the web map, or tools/capture_yolo/capture_yolo.py start --mode auto|teleop ..."
 fi
 [[ "$RVIZ" == true && "$STAGE" == map ]] && start rviz rviz2 -d \
   "$(ros2 pkg prefix numbat_target_memory)/share/numbat_target_memory/rviz/numbat_map.rviz"
