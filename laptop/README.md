@@ -119,7 +119,8 @@ Control commands without a task ID use the robot's current `task_id`.
 | `GET /api/status` | | `connected`, `status_age_s`, status: phase (+ name), counts per box, battery, last error, paused, state, last command reply |
 | `GET /api/events` | Server-Sent Events | the same status on every change; keep-alive every 10 s |
 | `GET /api/timings` | | last 50 timing records |
-| `GET /api/config` | | classes (name, label, box) for the buttons, `max_clip_s`, speech on/off |
+| `GET /api/config` | | classes (name, label, box) for the buttons, `max_clip_s`, speech on/off, `tts`, `tts_voices` |
+| `GET /api/tts` | `?text=...&voice=female\|male` | offline neural WAV (`audio/wav`) when `--tts-female-model` / `--tts-male-model` is passed (`pip install -e "laptop[tts]"`), else `503` |
 | `POST /api/heartbeat` | `{"page": "<random id per tab>"}`, sent by every open control page at 2 Hz | `heartbeat`: `sent` / `rate_limited` / `not_sent`, open `pages`, `robot_link` (#126) |
 | `GET /` | (no code needed) | the control page (#50) |
 
@@ -161,6 +162,7 @@ in the browser.
 | Part | What it does | Requirement |
 |---|---|---|
 | Voice | **Hold to talk**, or tap once to start and once to send. Records with `MediaRecorder` (webm/opus or mp4), stops by itself at `max_clip_s`, posts the clip to `/api/clip` with the end-of-speech time. Needs HTTPS or localhost; otherwise the page says so and the buttons still work | CTL-05, SPE-02 |
+| Audio feedback | **Sound: on/off** and **Voice: Female/Male** toggles (`localStorage`). Sequential non-overlapping speech queue + Web Audio chimes for command acks, rejections, confirmed pause, task report, and safety/robot link loss; uses `/api/tts` (Piper) when enabled, or browser `speechSynthesis` offline fallback | CTL-05 |
 | Commands | One button per class from `config/objects.yaml` ("Collect all erasers" …), **Sort everything**, **Pause**, **Continue**, **Stop**, and a text box (fallback, e.g. phone dictation) | CTL-06 |
 | Status | Live through `/api/events`: state, phase, objects per box (with each box's class), found, unresolved, retries, battery, last error. The link badge turns amber when the status is > 3 s old and red when the robot link is down | §3.1 |
 | Pause | Shows **Pausing…** (with "waiting for the robot") until the robot reports `state: paused` **and** `paused: true`; never Paused from the command ack alone | CTL-04 |
