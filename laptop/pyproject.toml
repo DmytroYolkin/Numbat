@@ -11,6 +11,7 @@ dependencies = ["numbat-config>=0.1.0"]
 
 [project.optional-dependencies]
 speech = ["faster-whisper>=1.0"]
+tts = ["piper-tts>=1.2"]
 test = ["pytest>=7"]
 
 [project.scripts]
