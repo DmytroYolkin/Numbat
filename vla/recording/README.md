@@ -83,8 +83,13 @@ deadman; simultaneous episode controls discard. A shutdown discards the active e
 
 ## Timing, action labels and failures
 
-Frames are sampled on a fixed grid starting at the first recording timer tick. Each
-sample uses the most recent image/state received before that tick. Original ROS image
+Frames are sampled on a fixed grid starting at the first recording timer tick. Slot k
+belongs to time start + k/fps, not to the moment the timer fires: once the slot is 0.1 s
+old, it takes the base frame nearest that time (each base frame is used once, never
+duplicated), then the wrist frame and joint state nearest that base frame, and the action
+in effect at the slot time (#216). A late timer therefore no longer loses slots. Cameras,
+labels and the record tick run on their own executor thread, and joint-state reads on
+their own thread, apart from the arm's motion callbacks. Original ROS image
 stamps and monotonic receive times are retained. The USB camera's host timestamps are
 **not hardware synchronization**. The receive-age/skew gates bound software association;
 they do not establish optical capture simultaneity or camera calibration.
@@ -102,8 +107,9 @@ Stale/missing streams, absent dispatched targets, receive skew, image shape chan
 and missed timer slots are counted. The cache holds at most 32 samples per stream.
 At two 640×480 RGB cameras and 10 Hz, raw PPM staging is approximately **18.4 MB/s**
 (calculated, uncompressed; roughly 1.1 GB/min). Collect short episodes, check space,
-and transfer/export regularly. The current implementation does synchronous disk writes;
-slow storage may cause reported drops. It never silently fills recording gaps.
+and transfer/export regularly. Images are encoded and written by two background threads
+(#216); `stop` waits for them, a failed write fails the episode, and a backlog of more than
+40 writes is counted as `writer_backlog` drops. It never silently fills recording gaps.
 
 Commit is an atomic rename; `.pending-*` directories left by a crash are ignored by
 export. Keep them for diagnosis or remove them explicitly after review. Discard never
