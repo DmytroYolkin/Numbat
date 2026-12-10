@@ -29,6 +29,7 @@ def _launch_setup(context, *args, **kwargs):
     launch_localization = LaunchConfiguration("launch_localization")
     odom_topic = LaunchConfiguration("odom_topic")
     log_level = LaunchConfiguration("log_level")
+    cmd_vel_out = LaunchConfiguration("cmd_vel_out").perform(context).strip() or "cmd_vel"
 
     base_yaml = str(default_base_params_path())
     ctrl_yaml = str(controller_params_path(controller))
@@ -144,7 +145,7 @@ def _launch_setup(context, *args, **kwargs):
                 output="screen",
                 parameters=[configured_base],
                 arguments=["--ros-args", "--log-level", log_level],
-                remappings=tf_remaps,
+                remappings=tf_remaps + ([("cmd_vel", cmd_vel_out)] if cmd_vel_out != "cmd_vel" else []),
             ),
             Node(
                 package="nav2_lifecycle_manager",
@@ -197,6 +198,12 @@ def generate_launch_description() -> LaunchDescription:
                 "odom_topic",
                 default_value="/odometry/filtered",
                 description="Odometry topic consumed by Nav2 nodes.",
+            ),
+            DeclareLaunchArgument(
+                "cmd_vel_out",
+                default_value="cmd_vel",
+                description="Topic of the final (collision-checked) command. cmd_vel_auto when web_teleop "
+                "owns the wheels and forwards Nav2 under its caps and E-STOP (#205 capture).",
             ),
             DeclareLaunchArgument(
                 "log_level",
