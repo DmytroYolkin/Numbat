@@ -21,6 +21,7 @@ setup(
             "arena_from_map = numbat_nav.arena_map:main",
             "mark_station = numbat_nav.stations:main",
             "save_map = numbat_nav.map_tools:main",
+            "scan_relay = numbat_nav.scan_relay:main",
         ],
     },
     zip_safe=True,
