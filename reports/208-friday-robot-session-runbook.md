@@ -80,6 +80,7 @@
 - Friday: measure the laser and camera mounts first (defaults are estimates); check `lidar.launch.py` is found (`drivers.log`).
 - Friday: run `robot_shell.sh setup` first; every line must say ok (the lab images were never run with this stack).
 - 2026-12-10 plan change (team): Friday records all 330 VLA **pick** episodes (300 train + 30 val); place moves to the week after (scripted, #141); object localization and navigation tests added (runbook §4.6, §4.7); no teleop approach (B) on the day. Affects #61, #62.
+- 2026-12-10 YOLO split (team): the same objects in train / val / test; val and test are held out by whole capture sessions with their own layouts and light (runbook §4.4), not by held-out specimens (DEC-019). Affects #205.
 
 ### Evidence
 - Mock logs: per-process logs from `friday_up.sh` (map and nav stages), the trial 3 output and the dry-run output.
