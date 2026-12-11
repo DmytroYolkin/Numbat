@@ -70,7 +70,7 @@ planner_server:
     planner_plugins: ["GridBased"]
     GridBased:
       plugin: "nav2_navfn_planner::NavfnPlanner"
-      tolerance: 0.15
+      tolerance: 0.30
       use_astar: true
       allow_unknown: true
 
@@ -155,8 +155,8 @@ collision_monitor:
     PolygonStop:
       type: "polygon"
       action_type: "stop"
-      # 0.15 m ahead of 0.161 m front bumper (covers reaction + braking at 0.3 m/s + safety margin)
-      points: "[[0.311, 0.170], [0.311, -0.170], [-0.241, -0.170], [-0.241, 0.170]]"
+      # 0.04 m ahead of 0.161 m front bumper (allows 5-8 cm box docking without tripping PolygonStop)
+      points: "[[0.20, 0.13], [0.20, -0.13], [-0.18, -0.13], [-0.18, 0.13]]"
       min_points: 4
       visualize: true
       polygon_pub_topic: "polygon_stop"
@@ -170,7 +170,7 @@ collision_monitor:
       visualize: true
       polygon_pub_topic: "polygon_slowdown"
       enabled: true
-    observation_sources: ["scan", "depth_points"]
+    observation_sources: ["scan"]
     scan:
       type: "scan"
       topic: "/scan"
@@ -197,7 +197,7 @@ local_costmap:
       resolution: 0.025
       footprint: "[[0.161, 0.110], [0.161, -0.110], [-0.161, -0.110], [-0.161, 0.110]]"
       footprint_padding: 0.02
-      plugins: ["static_layer", "obstacle_layer", "depth_voxel_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       always_send_full_costmap: true
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
@@ -240,7 +240,7 @@ local_costmap:
           raytrace_max_range: 3.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        inflation_radius: 0.35
+        inflation_radius: 0.22
         cost_scaling_factor: 5.0
 
 global_costmap:
@@ -254,7 +254,7 @@ global_costmap:
       track_unknown_space: true
       footprint: "[[0.161, 0.110], [0.161, -0.110], [-0.161, -0.110], [-0.161, 0.110]]"
       footprint_padding: 0.02
-      plugins: ["static_layer", "obstacle_layer", "depth_obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       always_send_full_costmap: true
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
@@ -291,7 +291,7 @@ global_costmap:
           raytrace_max_range: 3.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        inflation_radius: 0.35
+        inflation_radius: 0.22
         cost_scaling_factor: 5.0
 
 map_server:
