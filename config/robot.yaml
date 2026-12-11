@@ -39,7 +39,7 @@ arm:
     - {joint: J5, min: -165, max: 165}
     - {joint: J6, min: -179, max: 179}
   gripper_max_opening_mm: 42   # EC-02 (#21)
-  carry_pose_deg: [10.0, 30.9, -62.1, -91.4, -15.9, -90.0]  # #21 (2026-12-08): J5=-15.9°, error_info=0
+  carry_pose_deg: [9.9, -15, -56, -10, 4, -126.7]  # updated 2026-12-11
   workspace_box_m:             # every VLA command must stay inside (VLA-06); EC-01 (#21)
     min: {x: -0.05, y: -0.25, z: -0.01}
     max: {x: 0.28, y: 0.25, z: 0.50}
