@@ -112,6 +112,20 @@
           "description": "#140: staging TCP position (m, base_footprint, gripper down) between carry_pose_deg and the pick zone",
           "$ref": "#/$defs/xyz_or_tbd"
         },
+        "pick_zone_arc_m": {
+          "description": "Optional arc of pick zones (base_footprint m): pieces on both sides of the Orbbec camera, each with its staging pose",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["polygon_m", "staging_tcp_m"],
+            "additionalProperties": false,
+            "properties": {
+              "polygon_m": {"type": "array", "minItems": 3, "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}},
+              "staging_tcp_m": {"$ref": "#/$defs/xyz_or_tbd"}
+            }
+          }
+        },
         "grasp_by_class": {
           "description": "#140: scripted-expert grasp per object class (names from objects.yaml); gripper values on the /joint_states scale 0..1",
           "type": "object",

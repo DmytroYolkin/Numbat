@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import math
 import os
 import signal
 import subprocess
@@ -32,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from pick_expert import (  # noqa: E402
-    MOCK_GRASP_OVERRIDES, RosArmTransport, ScriptedPickExpert, require_pick_zone_polygon, schedule_zone_from_polygon,
+    MOCK_GRASP_OVERRIDES, RosArmTransport, ScriptedPickExpert, base_footprint_to_arm_xy, schedule_zone_from_polygon,
 )
 from place_expert import MOCK_PLACE_OVERRIDES, ScriptedPlaceExpert  # noqa: E402
 from session_runner import (  # noqa: E402
@@ -141,6 +142,28 @@ def as_place_schedule(schedule):
                                 noise=False, look_pose_error_deg=0.0) for ep in schedule]
 
 
+def parse_points(text: str) -> list[tuple[float, float]]:
+    """``"x,y;x,y"`` (base_footprint, m) -> points."""
+    pts = []
+    for part in (p for p in text.split(";") if p.strip()):
+        x, y = (float(v) for v in part.split(","))
+        pts.append((x, y))
+    return pts
+
+
+def schedule_at_points(schedule, points, mount):
+    """Test run: the first episodes go to the given floor points (base_footprint), clean (no distractor / recovery /
+    noise / look error), so each point is one put-down + pick."""
+    out = list(schedule)
+    for i, (bx, by) in enumerate(points[:len(out)]):
+        ax, ay = base_footprint_to_arm_xy(bx, by, mount)
+        out[i] = dataclasses.replace(
+            out[i], r_mm=round(math.hypot(ax, ay) * 1000.0, 2), theta_deg=round(math.degrees(math.atan2(ay, ax)), 2),
+            position_cell=f"at_{bx * 1000:.0f}_{by * 1000:+.0f}mm", distractor=False, distractor_class="",
+            distractor_zone="", recovery=False, noise=False, look_pose_error_deg=0.0)
+    return out
+
+
 def committed_episodes(raw_root: Path) -> list[dict]:
     out = []
     for ep in sorted(raw_root.glob("episode-*/episode.json")):
@@ -165,12 +188,15 @@ def main(argv=None) -> int:
     ap.add_argument("--config-dir", type=Path, default=None)
     ap.add_argument("--mock", action="store_true", help="start the mock graph and use mock gripper values")
     ap.add_argument("--limit", type=int, default=0, help="run only the first N scheduled episodes (test run)")
+    ap.add_argument("--zone", default="arc", choices=("arc", "left"),
+                    help="arc: both pieces of robot.yaml arm.pick_zone_arc_m; left: the #139-verified pick_zone_polygon_m")
+    ap.add_argument("--at", default="", help='test run: "x,y;x,y" floor points (base_footprint, m) for the first episodes')
     a = ap.parse_args(argv)
 
     raw_root = a.raw_root.resolve()
     raw_root.mkdir(parents=True, exist_ok=True)
     cfg = load_config(a.config_dir)
-    polygon = require_pick_zone_polygon(cfg.robot)
+    at_points = parse_points(a.at) if a.at else []
     classes = tuple(c for c in a.classes.split(",") if c)
     if a.task == "place":
         if not a.box:
@@ -202,14 +228,20 @@ def main(argv=None) -> int:
                 handover=None if a.mock else prompter.on_handover)
         else:
             expert = ScriptedPickExpert.from_config(transport, config_dir=a.config_dir,
-                                                    grasp_overrides=MOCK_GRASP_OVERRIDES if a.mock else None)
-        zone, contains = schedule_zone_from_polygon(polygon, expert.kin.mount)
+                                                    grasp_overrides=MOCK_GRASP_OVERRIDES if a.mock else None,
+                                                    arc=a.zone == "arc")
+        outside = [p for p in at_points if expert.zone_of(*p) is None]
+        if outside:
+            raise SystemExit(f"--at points outside the pick zone ({a.zone}): {outside}")
+        zone, contains = schedule_zone_from_polygon([z[0] for z in expert.zones], expert.kin.mount)
         sess = SessionConfig(session_id=a.session_id, task_type=a.task, split=a.split, seed=a.seed, light=a.light,
                              calibration_version="mock-cal-v1" if a.mock else "robot")
         schedule = generate_schedule(sess, episodes_per_class=a.per_class, classes=classes, zone=zone,
                                      contains=contains)
         if a.task == "place":
             schedule = as_place_schedule(schedule)
+        if at_points:
+            schedule = schedule_at_points(schedule, at_points, expert.kin.mount)
         if a.limit:
             schedule = schedule[:a.limit]
         save_schedule(sess, schedule, raw_root / f"{a.session_id}-schedule.json")
