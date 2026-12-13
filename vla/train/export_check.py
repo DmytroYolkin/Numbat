@@ -58,18 +58,91 @@ def first_line(exc: BaseException) -> str:
     return text.splitlines()[0][:300]
 
 
-def real_batch(config, data_root: Path | None, torch_mod) -> tuple[dict, str]:
-    """One held-out frame of the dry-run dataset (last episode), or a synthetic observation."""
+def detect_dataset_repo_id(data_root: Path, repo_id: str | None = None) -> str:
+    """Resolve LeRobot ``repo_id`` from an explicit override or ``meta/info.json`` camera schema."""
+    if repo_id:
+        return repo_id
+    info_path = Path(data_root) / "meta" / "info.json"
+    if info_path.is_file():
+        info = json.loads(info_path.read_text(encoding="utf-8"))
+        features = info.get("features", {})
+        is_numbat_cams = (
+            ("observation.images.wrist" in features or "observation.images.base" in features)
+            and "observation.images.front" not in features
+        )
+        if is_numbat_cams or str(info.get("robot_type", "")).startswith("numbat"):
+            return str(info.get("repo_id") or "numbat/local-demonstrations")
+    return "isYes/mycobot280-pick-place"
+
+
+def map_dataset_item_to_batch(item: dict, input_features: dict) -> dict:
+    """Map dataset observation keys (Numbat ``base``/``wrist`` or public ``front``) to ``config.input_features``."""
+    batch: dict = {"observation.state": item["observation.state"], "task": item["task"]}
+    expected_cams = sorted(k for k in input_features if k.startswith("observation.images."))
+    avail_cams = sorted(k for k in item if k.startswith("observation.images."))
+    if not expected_cams:
+        for k in avail_cams:
+            batch[k] = item[k]
+        return batch
+
+    # Exact matches first (e.g. native keys or pre-renamed datasets)
+    unmapped: list[str] = []
+    for key in expected_cams:
+        if key in item:
+            batch[key] = item[key]
+        else:
+            unmapped.append(key)
+
+    if unmapped:
+        has_front = "observation.images.front" in item
+        has_base = "observation.images.base" in item
+        has_wrist = "observation.images.wrist" in item
+
+        if has_front and not (has_base or has_wrist) and "observation.images.camera1" in unmapped:
+            batch["observation.images.camera1"] = item["observation.images.front"]
+        elif has_base or has_wrist:
+            smol_cams = [k for k in expected_cams if k.startswith("observation.images.camera")]
+            if smol_cams == ["observation.images.camera1"] and "observation.images.camera1" in unmapped:
+                # 1-cam SmolVLA (empty_cameras=2): wrist -> camera1
+                batch["observation.images.camera1"] = (
+                    item["observation.images.wrist"] if has_wrist else item["observation.images.base"]
+                )
+            elif "observation.images.camera1" in smol_cams and "observation.images.camera2" in smol_cams:
+                # 2-cam SmolVLA (empty_cameras=1): base -> camera1, wrist -> camera2
+                if "observation.images.camera1" in unmapped:
+                    batch["observation.images.camera1"] = (
+                        item["observation.images.base"] if has_base else item["observation.images.wrist"]
+                    )
+                if "observation.images.camera2" in unmapped and has_wrist and has_base:
+                    batch["observation.images.camera2"] = item["observation.images.wrist"]
+            elif "observation.images.camera1" in unmapped:
+                batch["observation.images.camera1"] = (
+                    item["observation.images.wrist"] if has_wrist else item["observation.images.base"]
+                )
+
+    mapped_cams = [k for k in batch if k.startswith("observation.images.")]
+    if not mapped_cams:
+        raise KeyError(
+            f"Could not map dataset cameras {avail_cams} to policy input_features {expected_cams}"
+        )
+    return batch
+
+
+def real_batch(config, data_root: Path | None, torch_mod, repo_id: str | None = None) -> tuple[dict, str]:
+    """One held-out frame of the dataset (last episode), or a synthetic observation."""
     if data_root is None:
         return smoke.synthetic_batch(config, torch_mod), "synthetic"
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
-    ds = LeRobotDataset("isYes/mycobot280-pick-place", root=data_root, video_backend="pyav")
-    index = int(ds.meta.episodes["dataset_from_index"][-1]) + 100
+    eff_repo = detect_dataset_repo_id(data_root, repo_id)
+    ds = LeRobotDataset(eff_repo, root=data_root, video_backend="pyav")
+    ep_from = int(ds.meta.episodes["dataset_from_index"][-1])
+    ep_to = int(ds.meta.episodes["dataset_to_index"][-1])
+    offset = min(100, max(0, (ep_to - ep_from) // 2))
+    index = ep_from + offset
     item = ds[index]
-    batch = {"observation.state": item["observation.state"], "task": item["task"],
-             "observation.images.camera1": item["observation.images.front"]}
-    return batch, f"dataset frame {index} (episode {int(item['episode_index'])}, held out)"
+    batch = map_dataset_item_to_batch(item, config.input_features)
+    return batch, f"dataset frame {index} (episode {int(item['episode_index'])}, {eff_repo}, held out)"
 
 
 class VisionEncoder(torch.nn.Module):
@@ -124,7 +197,15 @@ def onnx_check(module: torch.nn.Module, args: tuple, path: Path, names: list[str
     return result
 
 
-def run(checkpoint: Path, out: Path, device: str, data_root: Path | None, runs: int, onnx: str = "all") -> dict:
+def run(
+    checkpoint: Path,
+    out: Path,
+    device: str,
+    data_root: Path | None,
+    runs: int,
+    onnx: str = "all",
+    repo_id: str | None = None,
+) -> dict:
     from lerobot.configs.policies import PreTrainedConfig
     from lerobot.policies.factory import make_pre_post_processors
     from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
@@ -144,7 +225,7 @@ def run(checkpoint: Path, out: Path, device: str, data_root: Path | None, runs: 
         preprocessor_overrides={"device_processor": {"device": device}},
         postprocessor_overrides={"device_processor": {"device": "cpu"}},
     )
-    raw, res["input"] = real_batch(config, data_root, torch)
+    raw, res["input"] = real_batch(config, data_root, torch, repo_id=repo_id)
     batch = preprocess(raw)
     action_dim = config.output_features["action"].shape[0]
     noise = torch.randn((1, config.chunk_size, config.max_action_dim), generator=torch.Generator().manual_seed(0))
@@ -180,14 +261,26 @@ def run(checkpoint: Path, out: Path, device: str, data_root: Path | None, runs: 
         shutil.rmtree(merged_dir)
     merged.config.use_peft = False
     if data_root is not None:
-        # LeRobot keeps smolvla_base's declared state shape ([6]) when fine-tuning on other data, although the
-        # model and the normalizer were trained on the dataset's state. Declare the real one: it is the input
+        # LeRobot keeps smolvla_base's declared state/action shape ([6]) when fine-tuning on other data, although the
+        # model and the normalizer were trained on the dataset's shapes. Declare the real ones: they are the I/O
         # contract the ROS adapter (#55) reads.
         info = json.loads((data_root / "meta" / "info.json").read_text(encoding="utf-8"))
-        state_shape = tuple(info["features"]["observation.state"]["shape"])
-        res["declared_state_shape"] = {"checkpoint": list(merged.config.input_features["observation.state"].shape),
-                                       "merged": list(state_shape)}
-        merged.config.input_features["observation.state"].shape = state_shape
+        features = info.get("features", {})
+        if "observation.state" in features and "observation.state" in merged.config.input_features:
+            state_shape = tuple(features["observation.state"]["shape"])
+            res["declared_state_shape"] = {
+                "checkpoint": list(merged.config.input_features["observation.state"].shape),
+                "merged": list(state_shape),
+            }
+            merged.config.input_features["observation.state"].shape = state_shape
+        if "action" in features and "action" in merged.config.output_features:
+            action_shape = tuple(features["action"]["shape"])
+            res["declared_action_shape"] = {
+                "checkpoint": list(merged.config.output_features["action"].shape),
+                "merged": list(action_shape),
+            }
+            merged.config.output_features["action"].shape = action_shape
+            action_dim = int(action_shape[0])
     merged.save_pretrained(merged_dir)
     for f in [*checkpoint.glob("policy_*processor*"), checkpoint / "tokenizer"]:  # processors + their artifacts
         if f.is_dir():
@@ -246,6 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--checkpoint", type=Path, required=True, help=".../checkpoints/<step>/pretrained_model")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--data", type=Path, help="prepared dataset root (a held-out frame is used as input)")
+    parser.add_argument("--repo-id", default=None, help="optional LeRobot repo_id (auto-detected from meta/info.json if omitted)")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--runs", type=int, default=20, help="timed calls for eager / compiled")
     parser.add_argument("--onnx", choices=["all", "vision", "none"], default="all",
@@ -253,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
                              "chunk did not finish within 28 min on the laptop CPU in #16")
     parser.add_argument("--json-name", default="export_check.json")
     args = parser.parse_args(argv)
-    res = run(args.checkpoint, args.out, args.device, args.data, args.runs, onnx=args.onnx)
+    res = run(args.checkpoint, args.out, args.device, args.data, args.runs, onnx=args.onnx, repo_id=args.repo_id)
     text = json.dumps(res, indent=2)
     (args.out / args.json_name).write_text(text + "\n", encoding="utf-8")
     print(text)
