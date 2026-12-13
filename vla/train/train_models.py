@@ -1205,6 +1205,10 @@ def train_model(
     cameras: Sequence[str] | None = None,
     class_names: Sequence[str] | None = None,
     quantize_xvla_bits: int | None = None,
+    use_qlora: bool = False,
+    qlora_quant_type: str = "nf4",
+    qlora_group_size: int = 64,
+    qlora_double_quant: bool = True,
     dry_run: bool = False,
     config_dir: Path | str | None = None,
 ) -> dict[str, Any]:
@@ -1230,6 +1234,134 @@ def train_model(
             f"Policy '{model_name}' is not supported in this environment: {support['error']}\n"
             + "\n".join(f"  - {r}" for r in support["requirements"])
         )
+
+    # Pure-PyTorch 4-bit NF4/INT4 QLoRA path for LoRA models (smolvla_1cam, smolvla_2cam, xvla)
+    if use_qlora and preset.use_lora:
+        qlora_script = Path(__file__).resolve().parent / "train_qlora.py"
+        qlora_cmd = [
+            sys.executable,
+            str(qlora_script),
+            "--model",
+            model_name,
+            "--data-root",
+            str(data_path),
+            "--output-dir",
+            str(out_dir),
+            "--steps",
+            str(int(steps)),
+            "--batch-size",
+            str(eff_batch),
+            "--lora-r",
+            str(int(lora_r)),
+            "--lora-alpha",
+            str(int(lora_alpha)),
+            "--quant-type",
+            qlora_quant_type,
+            "--group-size",
+            str(int(qlora_group_size)),
+            "--device",
+            device,
+            "--seed",
+            str(int(seed)),
+            "--repo-id",
+            repo_id,
+        ]
+        if not qlora_double_quant:
+            qlora_cmd.append("--no-double-quant")
+        if policy_path:
+            qlora_cmd.extend(["--policy-path", str(policy_path)])
+        if dry_run:
+            summary: dict[str, Any] = {
+                "model_name": model_name,
+                "policy_type": preset.policy_type,
+                "method": f"qlora_{qlora_quant_type}",
+                "command": qlora_cmd,
+                "command_shell": format_shell_cmd(qlora_cmd),
+                "hyperparams": {
+                    "steps": int(steps),
+                    "batch_size": eff_batch,
+                    "seed": int(seed),
+                    "eval_split": eff_eval_split,
+                    "use_lora": True,
+                    "use_qlora": True,
+                    "lora_r": int(lora_r),
+                    "lora_alpha": int(lora_alpha),
+                    "quant_type": qlora_quant_type,
+                    "group_size": int(qlora_group_size),
+                    "double_quant": bool(qlora_double_quant),
+                    "mixed_precision": preset.mixed_precision,
+                    "cameras": list(eff_cameras),
+                },
+                "device": device,
+                "gpu_name": _gpu_name(device),
+                "wall_s": 0.0,
+                "gpu_hours": 0.0,
+                "dry_run": True,
+                "status": "dry_run",
+            }
+            (out_dir / "train_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+            return summary
+
+        import train_qlora  # noqa: PLC0415
+
+        qres = train_qlora.train_qlora_model(
+            model_name,
+            data_path,
+            out_dir,
+            steps=int(steps),
+            batch_size=eff_batch,
+            lora_r=int(lora_r),
+            lora_alpha=float(lora_alpha),
+            quant_type=qlora_quant_type,
+            group_size=int(qlora_group_size),
+            double_quant=bool(qlora_double_quant),
+            device=device,
+            seed=int(seed),
+            repo_id=repo_id,
+            policy_path=policy_path,
+        )
+        summary = {
+            "model_name": model_name,
+            "policy_type": preset.policy_type,
+            "method": qres["method"],
+            "git_commit": qres["git_commit"],
+            "dataset_sha256": qres["dataset_sha256"],
+            "data_root": str(data_path),
+            "val_root": str(val_path) if val_path is not None else None,
+            "hyperparams": {
+                "steps": int(steps),
+                "batch_size": eff_batch,
+                "seed": int(seed),
+                "eval_split": eff_eval_split,
+                "use_lora": True,
+                "use_qlora": True,
+                "lora_r": int(lora_r),
+                "lora_alpha": int(lora_alpha),
+                "quant_type": qlora_quant_type,
+                "group_size": int(qlora_group_size),
+                "double_quant": bool(qlora_double_quant),
+                "mixed_precision": preset.mixed_precision,
+                "cameras": list(eff_cameras),
+            },
+            "command": qlora_cmd,
+            "command_shell": format_shell_cmd(qlora_cmd),
+            "device": device,
+            "gpu_name": qres["gpu_name"],
+            "wall_s": qres["training"]["train_wall_s"],
+            "gpu_hours": round(qres["training"]["train_wall_s"] / 3600.0, 4) if str(device).startswith("cuda") else 0.0,
+            "steps": int(steps),
+            "final_loss": qres["training"]["final_loss"],
+            "min_loss": qres["training"]["min_loss"],
+            "mean_step_s": qres["training"]["mean_step_s"],
+            "loss_curve": qres["training"]["loss_curve"],
+            "checkpoint_dir": qres["qlora_dir"],
+            "merged_dir": qres["merged_dir"],
+            "qlora_summary": qres,
+            "dry_run": False,
+            "status": "ok",
+        }
+        (out_dir / "train_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        return summary
 
     # For ACT, prepare class-conditioned dataset (and filter cameras if requested)
     train_data_root = data_path
@@ -1466,6 +1598,10 @@ def run_training_suite(
     cameras: Sequence[str] | None = None,
     class_names: Sequence[str] | None = None,
     quantize_xvla_bits: int | None = None,
+    use_qlora: bool = False,
+    qlora_quant_type: str = "nf4",
+    qlora_group_size: int = 64,
+    qlora_double_quant: bool = True,
     dry_run: bool = False,
     continue_on_error: bool = False,
     config_dir: Path | str | None = None,
@@ -1498,6 +1634,10 @@ def run_training_suite(
                 cameras=cam_override,
                 class_names=class_names,
                 quantize_xvla_bits=quantize_xvla_bits,
+                use_qlora=use_qlora,
+                qlora_quant_type=qlora_quant_type,
+                qlora_group_size=qlora_group_size,
+                qlora_double_quant=qlora_double_quant,
                 dry_run=dry_run,
                 config_dir=config_dir,
             )
@@ -1555,6 +1695,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--classes", default=None, help="Comma-separated class names for ACT one-hot conditioning")
     parser.add_argument("--xvla-path", default=None, help="Override X-VLA policy path (e.g. 2toINF/X-VLA-SoftFold or '')")
     parser.add_argument("--quantize-xvla-bits", type=int, choices=[4, 8], default=None)
+    parser.add_argument("--qlora", action="store_true", help="Use 4-bit NF4/INT4 QLoRA for LoRA presets (smolvla_1cam, smolvla_2cam, xvla)")
+    parser.add_argument("--qlora-quant-type", choices=["nf4", "int4"], default="nf4")
+    parser.add_argument("--qlora-group-size", type=int, default=64)
+    parser.add_argument("--no-double-quant", action="store_true", help="Disable QLoRA scale double quantization")
     parser.add_argument("--dry-run", action="store_true", help="Build commands & summaries without running training")
     parser.add_argument("--probe", action="store_true", help="Inspect lerobot.policies support for requested models and exit")
     parser.add_argument("--continue-on-error", action="store_true")
@@ -1593,6 +1737,10 @@ def main(argv: list[str] | None = None) -> int:
         cameras=cameras,
         class_names=classes,
         quantize_xvla_bits=args.quantize_xvla_bits,
+        use_qlora=args.qlora,
+        qlora_quant_type=args.qlora_quant_type,
+        qlora_group_size=args.qlora_group_size,
+        qlora_double_quant=not args.no_double_quant,
         dry_run=args.dry_run,
         continue_on_error=args.continue_on_error,
     )
