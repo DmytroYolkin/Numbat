@@ -24,8 +24,6 @@ import sys
 import time
 from typing import Any
 
-import numpy as np
-
 REPO = Path(__file__).resolve().parents[2]
 ENV_CONFIG_DIR = "NUMBAT_CONFIG_DIR"
 
@@ -452,20 +450,17 @@ def evaluate_sample(
     else:
         detection_fps = 0.0
 
-    scores_arr = np.asarray(target_scores, dtype=np.float64) if target_scores else None
-    infer_arr = np.asarray(infer_times, dtype=np.float64) if infer_times else None
-
     yolo_stats: dict[str, Any] = {
         "total_frames": total_frames,
         "frames_with_target": frames_with_target,
         "target_detections_count": len(target_scores),
         "detection_rate_pct": round(detection_rate_pct, 2),
-        "mean_confidence": round(float(np.mean(scores_arr)), 4) if scores_arr is not None else None,
-        "max_confidence": round(float(np.max(scores_arr)), 4) if scores_arr is not None else None,
-        "min_confidence": round(float(np.min(scores_arr)), 4) if scores_arr is not None else None,
+        "mean_confidence": round(sum(target_scores) / len(target_scores), 4) if target_scores else None,
+        "max_confidence": round(max(target_scores), 4) if target_scores else None,
+        "min_confidence": round(min(target_scores), 4) if target_scores else None,
         "detection_fps": round(float(detection_fps), 2),
         "model": active_model or None,
-        "mean_inference_ms": round(float(np.mean(infer_arr)), 2) if infer_arr is not None else None,
+        "mean_inference_ms": round(sum(infer_times) / len(infer_times), 2) if infer_times else None,
         "other_classes_detected": dict(sorted(other_classes_detected.items())),
     }
 
