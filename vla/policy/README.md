@@ -31,7 +31,57 @@ bytes, never base64. Size and dtype checks limit headers to 1 MiB and each blob 
 Any error comes back as `{"type": "error", "reason": ...}`.
 
 **Policy interface:** a policy is any class with `info()`, `reset(goal_id, instruction)` and `infer(obs)`
-(see the docstring of `server.py`). The real SmolVLA / X-VLA wrapper is added with the fine-tuned model
-(#58 onward) and loaded with `--policy module:Class`.
+(see the docstring of `server.py`). `SmolVlaPolicy` (`numbat_vla_policy.smolvla:SmolVlaPolicy`, shorthand
+`--policy smolvla`) lazy-imports `torch` and `lerobot` so `numbat_vla_policy.ipc` stays dependency-free in ROS.
 
 Tests: `python -m pytest vla/policy/tests` (also run in CI by `tools/ci/pytest_packages.sh`).
+
+## Running the SmolVLA Pick Pilot (GPU Laptop + Robot)
+
+The Jetson Orin Nano on the robot (`7.3 GiB` RAM, CUDA 11.4) does not have enough free disk/runtime for raw PyTorch
+SmolVLA inference, so run `numbat-vla-policy` on a **CUDA GPU laptop** on the same lab Wi-Fi and connect the robot's
+ROS `numbat_vla_adapter` over TCP.
+
+### 1. Download the trained checkpoint (never commit weights to Git)
+Download `smolvla-pick-pilot-20261214-105409-step001000.zip` from the GitHub Release **`vla-pick-pilot-20261214`**
+and extract it into the git-ignored `outputs/` directory:
+
+```powershell
+mkdir outputs\smolvla-pick-pilot\20261214-105409 -Force
+gh release download vla-pick-pilot-20261214 -p "smolvla-pick-pilot-20261214-105409-step001000.zip" -D outputs\smolvla-pick-pilot\20261214-105409
+Expand-Archive outputs\smolvla-pick-pilot\20261214-105409\smolvla-pick-pilot-20261214-105409-step001000.zip -DestinationPath outputs\smolvla-pick-pilot\20261214-105409
+```
+
+This should leave `outputs/smolvla-pick-pilot/20261214-105409/pretrained_model/` containing `adapter_model.safetensors`,
+`adapter_config.json`, `config.json`, pre/post-processor configs, and `train_config.json`.
+
+### 2. Start the policy server on the GPU laptop
+```bash
+uv sync --frozen --extra cu126 --project vla/env/train
+uv run --frozen --no-sync --project vla/env/train pip install -e vla/policy --no-deps
+uv run --frozen --no-sync --project vla/env/train numbat-vla-policy \
+  --policy smolvla \
+  --checkpoint outputs/smolvla-pick-pilot/20261214-105409/pretrained_model \
+  --endpoint tcp://0.0.0.0:5571
+```
+*(Allow inbound TCP port `5571` in Windows Firewall if prompted.)*
+
+### 3. Start the robot side (`agilex@10.32.4.57`)
+Keep someone at **E-STOP** whenever the arm is enabled. On the robot (`export ROS_DOMAIN_ID=2`, repo `/home/agilex/Numbat`):
+1. Drivers + wrist camera (`/dev/video2`, `mjpeg2rgb`):
+   ```bash
+   bash tools/friday/drivers_up.sh
+   bash tools/friday/robot_shell.sh nav ros2 run usb_cam usb_cam_node_exe --ros-args \
+     -r __node:=wrist_cam -r image_raw:=/wrist_camera/image_raw -r camera_info:=/wrist_camera/camera_info \
+     -p video_device:=/dev/video2 -p pixel_format:=mjpeg2rgb -p image_width:=640 -p image_height:=480 -p framerate:=30.0
+   ```
+2. Base-stopped interlock (`transient_local` QoS required by `arm_driver`):
+   ```bash
+   bash tools/friday/robot_shell.sh arm ros2 topic pub -r 2 \
+     --qos-durability transient_local --qos-reliability reliable \
+     /interlock/base_stopped std_msgs/msg/Bool "{data: true}"
+   ```
+3. Guarded `arm_driver` (start slow with `-p speed:=20` for first test) and `numbat_vla_adapter` pointing at
+   `tcp://<gpu-laptop-ip>:5571`.
+4. Place a **cube** or **glue stick** in the pick zone (the two classes trained in the 180-episode pilot, using both
+   `base` and `wrist` cameras) and send a pick goal with the recorded instruction (e.g. `"pick up the glue stick"`).

@@ -27,6 +27,8 @@ from .dummy import DummyPolicy
 def load_policy(spec: str, **kwargs):
     if spec == "dummy":
         return DummyPolicy(**kwargs)
+    if spec == "smolvla":
+        spec = "numbat_vla_policy.smolvla:SmolVlaPolicy"
     module, _, name = spec.partition(":")
     cls = getattr(importlib.import_module(module), name)
     return cls(**kwargs)
@@ -116,9 +118,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dummy-chunks", type=int, default=3, help="chunks per episode before done (dummy only)")
     ap.add_argument("--dummy-chunk-size", type=int, default=10, help="steps per chunk (dummy only)")
     ap.add_argument("--dummy-dt-s", type=float, default=0.05, help="seconds per step (dummy only)")
+    ap.add_argument("--checkpoint", default=None, help="path to pretrained_model dir (smolvla)")
+    ap.add_argument("--device", default=None, help="torch device, e.g. cuda or cpu (smolvla)")
+    ap.add_argument("--dt-s", type=float, default=0.1, help="seconds per step (smolvla)")
+    ap.add_argument("--max-chunks", type=int, default=20, help="max chunks before done; 0 disables (smolvla)")
+    ap.add_argument("--chunk-steps", type=int, default=None, help="override action chunk length (smolvla)")
     args = ap.parse_args(argv)
-    kwargs = {"delay_ms": args.dummy_delay_ms, "episode_chunks": args.dummy_chunks,
-              "chunk_size": args.dummy_chunk_size, "dt_s": args.dummy_dt_s} if args.policy == "dummy" else {}
+    if args.policy == "dummy":
+        kwargs = {"delay_ms": args.dummy_delay_ms, "episode_chunks": args.dummy_chunks,
+                  "chunk_size": args.dummy_chunk_size, "dt_s": args.dummy_dt_s}
+    elif args.policy == "smolvla" or args.policy.endswith(":SmolVlaPolicy"):
+        kwargs = {"checkpoint_path": args.checkpoint, "device": args.device,
+                  "dt_s": args.dt_s, "max_chunks": args.max_chunks, "chunk_steps": args.chunk_steps}
+    else:
+        kwargs = {}
     server = PolicyServer(load_policy(args.policy, **kwargs), args.endpoint)
     signal.signal(signal.SIGTERM, lambda *_: server.stop())
     print(f"vla_policy: {server.policy.info()} on {args.endpoint}", flush=True)
