@@ -43,16 +43,16 @@ SmolVLA inference, so run `numbat-vla-policy` on a **CUDA GPU laptop** on the sa
 ROS `numbat_vla_adapter` over TCP.
 
 ### 1. Download the trained checkpoint (never commit weights to Git)
-Download `smolvla-pick-pilot-20261214-105409-step001000.zip` from the GitHub Release **`vla-pick-pilot-20261214`**
-and extract it into the git-ignored `outputs/` directory:
+Download `smolvla-pick-full-4class-20261214-193151-step010000.zip` from the GitHub Release **`vla-pick-full-10k-20261214`**
+and extract it into the git-ignored `outputs/` directory (see [the training report](../train/smolvla-pick-2026-12-14-report.md) for metrics):
 
 ```powershell
-mkdir outputs\smolvla-pick-pilot\20261214-105409 -Force
-gh release download vla-pick-pilot-20261214 -p "smolvla-pick-pilot-20261214-105409-step001000.zip" -D outputs\smolvla-pick-pilot\20261214-105409
-Expand-Archive outputs\smolvla-pick-pilot\20261214-105409\smolvla-pick-pilot-20261214-105409-step001000.zip -DestinationPath outputs\smolvla-pick-pilot\20261214-105409
+mkdir outputs\smolvla-pick-full\20261214-193151 -Force
+gh release download vla-pick-full-10k-20261214 -p "smolvla-pick-full-4class-20261214-193151-step010000.zip" -D outputs\smolvla-pick-full\20261214-193151
+Expand-Archive outputs\smolvla-pick-full\20261214-193151\smolvla-pick-full-4class-20261214-193151-step010000.zip -DestinationPath outputs\smolvla-pick-full\20261214-193151
 ```
 
-This should leave `outputs/smolvla-pick-pilot/20261214-105409/pretrained_model/` containing `adapter_model.safetensors`,
+This should leave `outputs/smolvla-pick-full/20261214-193151/pretrained_model/` containing `adapter_model.safetensors`,
 `adapter_config.json`, `config.json`, pre/post-processor configs, and `train_config.json`.
 
 ### 2. Start the policy server on the GPU laptop
@@ -61,7 +61,7 @@ uv sync --frozen --extra cu126 --project vla/env/train
 uv run --frozen --no-sync --project vla/env/train pip install -e vla/policy --no-deps
 uv run --frozen --no-sync --project vla/env/train numbat-vla-policy \
   --policy smolvla \
-  --checkpoint outputs/smolvla-pick-pilot/20261214-105409/pretrained_model \
+  --checkpoint outputs/smolvla-pick-full/20261214-193151/pretrained_model \
   --endpoint tcp://0.0.0.0:5571
 ```
 *(Allow inbound TCP port `5571` in Windows Firewall if prompted.)*
@@ -83,5 +83,6 @@ Keep someone at **E-STOP** whenever the arm is enabled. On the robot (`export RO
    ```
 3. Guarded `arm_driver` (start slow with `-p speed:=20` for first test) and `numbat_vla_adapter` pointing at
    `tcp://<gpu-laptop-ip>:5571`.
-4. Place a **cube** or **glue stick** in the pick zone (the two classes trained in the 180-episode pilot, using both
-   `base` and `wrist` cameras) and send a pick goal with the recorded instruction (e.g. `"pick up the glue stick"`).
+4. Place a **cube**, **glue stick**, **screwdriver**, or **eraser** in the pick zone (all 4 classes trained in the
+   297-episode 10k run, using both `base` and `wrist` cameras) and send a pick goal with the recorded instruction
+   (e.g. `"pick up the glue stick"`).
