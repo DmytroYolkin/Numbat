@@ -39,7 +39,7 @@ arm:
     - {joint: J5, min: -165, max: 165}
     - {joint: J6, min: -179, max: 179}
   gripper_max_opening_mm: 42   # EC-02 (#21)
-  carry_pose_deg: [10.0, 30.9, -62.1, -91.4, -15.9, -90.0]  # #21 (2026-12-08): J5=-15.9°, error_info=0
+  carry_pose_deg: [9.9, -15, -56, -10, 4, -126.7]  # updated 2026-12-11
   workspace_box_m:             # every VLA command must stay inside (VLA-06); EC-01 (#21)
     min: {x: -0.05, y: -0.25, z: -0.01}
     max: {x: 0.28, y: 0.25, z: 0.50}
@@ -61,6 +61,15 @@ arm:
   # carry_pose -> zone move swept the wrist-camera holder over the LIMO bumper (#139 report). Verified on the robot in
   # #139 (staged 9-region check, err_info = 0, no contact).
   staging_tcp_m: {x: 0.220, y: 0.110, z: 0.200}
+  # Arc in front of the bumper (2026-12-11, #139 model: 55 mm bumper clearance + Orbbec keep-out, all classes and
+  # yaws): one piece on each side of the Orbbec camera, each entered from above through its own staging pose.
+  # Left = #139 zone stretched to y 0.135; right = a narrow strip at the edge of reach, NOT yet checked on the robot:
+  # test run with --at first (runbook). run_session.py --zone left = pick_zone_polygon_m only.
+  pick_zone_arc_m:
+    - polygon_m: [[0.225, 0.060], [0.2475, 0.0675], [0.225, 0.135]]
+      staging_tcp_m: {x: 0.220, y: 0.110, z: 0.200}
+    - polygon_m: [[0.235, -0.085], [0.2425, -0.085], [0.255, -0.025], [0.250, -0.025]]
+      staging_tcp_m: {x: 0.230, y: -0.060, z: 0.200}
   # Scripted-expert grasp per class (#140, DEC-018). Here, not in objects.yaml, so the object spec stays frozen
   # (DEC-019; same choice as DEC-017 for detection ranges). Gripper values on the /joint_states scale 0..1.
   # Proposals until EC-02 (#21): open_value = (max grasp width + 10 mm) / gripper_max_opening_mm, capped at 1.0;

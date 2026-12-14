@@ -30,6 +30,7 @@ import threading
 import time
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import rclpy
@@ -51,7 +52,24 @@ auto = {"vx": 0.0, "wz": 0.0, "t": 0.0}
 src = {"now": "idle"}
 mapview = {"png": None, "meta": None, "pose": None, "trail": [], "marks": {}}
 goal = {"pending": None, "can": False}
+map_reset = {"pending": False}
+init_pose = {"pending": None}
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+
+
+def _load_stations():
+    try:
+        import yaml
+        cfg = yaml.safe_load((Path(__file__).resolve().parents[2] / "config" / "arena.yaml").read_text(encoding="utf-8")) or {}
+        out = []
+        for s in cfg.get("stations") or []:
+            p = s.get("pose") or {}
+            x, y, yaw = p.get("x_m"), p.get("y_m"), p.get("yaw_deg")
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)) and isinstance(yaw, (int, float)):
+                out.append(dict(name=str(s["name"]), x=float(x), y=float(y), yaw_deg=float(yaw)))
+        return out
+    except Exception:
+        return []
 
 
 def clamp(v, m):
@@ -96,12 +114,23 @@ class Teleop(Node):
             self.create_subscription(OccupancyGrid, "/map", self.on_map, LATCHED)
             self.create_timer(0.2, self.update_pose)
             if auto_topic:
-                from geometry_msgs.msg import PoseStamped
+                from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
                 self.goal_pub = self.create_publisher(PoseStamped, "/goal_pose", 10)
+                self.initpose_pub = self.create_publisher(PoseWithCovarianceStamped, "/initialpose", 10)
                 goal["can"] = True
             if markers_topic:
                 from visualization_msgs.msg import MarkerArray
                 self.create_subscription(MarkerArray, markers_topic, self.on_markers, LATCHED)
+            try:
+                from slam_toolbox.srv import Reset as SlamReset
+                self._slam_reset_cls = SlamReset
+                self.slam_reset_cli = self.create_client(SlamReset, "/slam_toolbox/reset")
+            except ImportError:
+                self._slam_reset_cls = None
+                self.slam_reset_cli = None
+        else:
+            self._slam_reset_cls = None
+            self.slam_reset_cli = None
         self.create_timer(0.05, self.tick)
         self.last_log = 0.0
         self.out_vx = self.out_wz = 0.0
@@ -126,11 +155,12 @@ class Teleop(Node):
         with lock:
             mapview.update(png=png, meta=meta)
 
-    def send_goal(self, x, y):
+    def send_goal(self, x, y, yaw=None):
         from geometry_msgs.msg import PoseStamped
         with lock:
             pose = mapview["pose"]
-        yaw = math.atan2(y - pose[1], x - pose[0]) if pose else 0.0
+        if yaw is None:
+            yaw = math.atan2(y - pose[1], x - pose[0]) if pose else 0.0
         g = PoseStamped()
         g.header.frame_id = "map"
         g.header.stamp = self.get_clock().now().to_msg()
@@ -138,6 +168,33 @@ class Teleop(Node):
         g.pose.orientation.z, g.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
         self.goal_pub.publish(g)
         self.get_logger().info(f"Nav2 goal from the page: x={x:.2f} y={y:.2f} yaw={yaw:.2f}")
+
+    def send_initpose(self, x, y, yaw=0.0):
+        from geometry_msgs.msg import PoseWithCovarianceStamped
+        p = PoseWithCovarianceStamped()
+        p.header.frame_id = "map"
+        p.header.stamp = self.get_clock().now().to_msg()
+        p.pose.pose.position.x, p.pose.pose.position.y = float(x), float(y)
+        p.pose.pose.orientation.z, p.pose.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
+        p.pose.covariance[0] = 0.25
+        p.pose.covariance[7] = 0.25
+        p.pose.covariance[35] = 3.14
+        self.initpose_pub.publish(p)
+        with lock:
+            mapview["trail"].clear()
+        self.get_logger().info(f"AMCL initialpose from the page: x={x:.2f} y={y:.2f} yaw={yaw:.2f}")
+
+    def clear_map(self):
+        with lock:
+            mapview["png"] = None
+            mapview["meta"] = None
+            mapview["trail"].clear()
+            mapview["marks"].clear()
+        if self.slam_reset_cli is not None and self.slam_reset_cli.service_is_ready():
+            self.slam_reset_cli.call_async(self._slam_reset_cls.Request())
+            self.get_logger().info("SLAM map reset requested")
+        else:
+            self.get_logger().info("Cleared web map & trail (no /slam_toolbox/reset service)")
 
     def on_markers(self, m):
         with lock:
@@ -193,6 +250,12 @@ class Teleop(Node):
                 tvx, twz, src["now"] = 0.0, 0.0, "estop" if estop["on"] else "idle"
             stopped = estop["on"]
             g, goal["pending"] = goal["pending"], None
+            ip, init_pose["pending"] = init_pose["pending"], None
+            do_clear, map_reset["pending"] = map_reset["pending"], False
+        if do_clear:
+            self.clear_map()
+        if ip is not None:
+            self.send_initpose(*ip)
         if g is not None and not stopped:
             self.send_goal(*g)
         if stopped != self.last_estop:
@@ -219,7 +282,9 @@ button.on{background:#7f7}#stop{background:#c22;grid-column:1/4}
 </style></head><body>
 <div id=s>hold a button (or arrow keys) to drive - release = stop</div>
 <canvas id=mc style="display:none;margin:6px auto;max-width:100%;background:#333;border-radius:8px"></canvas>
-<div id=gl style="display:none;text-align:center"><label><input type=checkbox id=gk> click = Nav2 goal</label> <span id=gm></span></div>
+<div id=mb style="display:none;text-align:center;margin:4px 0"><button id=clrmap style="height:40px;font-size:16px;padding:0 16px;background:#642">Clear map</button> <span id=cm></span></div>
+<div id=gl style="display:none;text-align:center"><label><input type=checkbox id=gk> click = Nav2 goal</label><label style="margin-left:10px"><input type=checkbox id=pk> click = Set pose</label> <span id=gm></span></div>
+<div id=stb style="display:none;text-align:center;margin:6px 0"></div>
 <div id=ol style="max-width:600px;margin:0 auto 6px;font-size:14px;line-height:1.5"></div>
 <div style="text-align:center;margin:8px">speed <input id=sp type=range min=0.05 max=0.20 step=0.05 value=0.15> <b id=spv>0.15</b> m/s</div>
 <div class=g>
@@ -250,11 +315,17 @@ if(m.kind==1)c.rect(q[0]-r,q[1]-r,2*r,2*r);else c.arc(q[0],q[1],r,0,7);c.fill()}
 c.font='bold 13px sans-serif';c.lineWidth=3;c.strokeStyle='#000';c.fillStyle='#ff6';ms.filter(m=>m.kind==9).forEach(m=>{const q=P(m.x,m.y),t=m.ns=='target_labels'?m.text.split(' ')[0]:m.text;c.strokeText(t,q[0]+6,q[1]-6);c.fillText(t,q[0]+6,q[1]-6)});
 const tl=ms.filter(m=>m.ns=='target_labels').map(m=>m.text).sort((a,b)=>parseInt(a.slice(1))-parseInt(b.slice(1)));
 document.getElementById('ol').innerHTML=tl.length?'<b>objects ('+tl.length+')</b><br>'+tl.map(t=>t.replace(/[<&]/g,'')).join('<br>'):'';
+(MM.stations||[]).forEach(st=>{const q=P(st.x,st.y);c.fillStyle='#0ef';c.beginPath();c.arc(q[0],q[1],5,0,7);c.fill();c.font='bold 12px sans-serif';c.lineWidth=3;c.strokeStyle='#000';c.strokeText(st.name,q[0]+7,q[1]+4);c.fillText(st.name,q[0]+7,q[1]+4)});
 if(j.pose){const [x,y,a]=j.pose,q=P(x,y);c.fillStyle='#f50';c.beginPath();c.arc(q[0],q[1],6,0,7);c.fill();c.strokeStyle='#f50';c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(q[0]+14*Math.cos(a),q[1]-14*Math.sin(a));c.stroke()}}
-mc.addEventListener('click',e=>{if(!MM||!document.getElementById('gk').checked)return;const b=mc.getBoundingClientRect(),sc=mc.width/MM.w/MM.res;
+document.getElementById('gk').onchange=e=>{if(e.target.checked)document.getElementById('pk').checked=false};
+document.getElementById('pk').onchange=e=>{if(e.target.checked)document.getElementById('gk').checked=false};
+mc.addEventListener('click',e=>{const isP=document.getElementById('pk').checked,isG=document.getElementById('gk').checked;if(!MM||(!isP&&!isG))return;const b=mc.getBoundingClientRect(),sc=mc.width/MM.w/MM.res;
 const px=(e.clientX-b.left)*mc.width/b.width,py=(e.clientY-b.top)*mc.height/b.height,x=MM.x0+px/sc,y=MM.y0+(mc.height-py)/sc;
-fetch('/goal?x='+x.toFixed(3)+'&y='+y.toFixed(3),{method:'POST'}).then(r=>r.text()).then(t=>{gm.textContent=t+' ('+x.toFixed(2)+', '+y.toFixed(2)+')'})});
-setInterval(()=>fetch('/map.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(!m)return;if(m.goal)gl.style.display='block';if(!MM||m.stamp!=MM.stamp){const im=new Image();im.onload=()=>{MI=im};im.src='/map.png?'+m.stamp}MM=m}).catch(()=>{}),3000);
+const url=(isP?'/initpose':'/goal')+'?x='+x.toFixed(3)+'&y='+y.toFixed(3);
+fetch(url,{method:'POST'}).then(r=>r.text()).then(t=>{gm.textContent=t+' ('+x.toFixed(2)+', '+y.toFixed(2)+')'})});
+let ST_DONE=false;
+setInterval(()=>fetch('/map.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(!m)return;document.getElementById('mb').style.display=m.goal?'none':'block';if(m.goal){gl.style.display='block';if(!ST_DONE&&m.stations&&m.stations.length){ST_DONE=true;const stb=document.getElementById('stb');stb.style.display='block';m.stations.forEach(st=>{const b=document.createElement('button');b.textContent=st.name;b.style.cssText='height:42px;font-size:16px;padding:0 12px;margin:3px;background:#268';b.onclick=()=>fetch('/goal?x='+st.x+'&y='+st.y+'&yaw='+st.yaw_deg,{method:'POST'}).then(r=>r.text()).then(t=>{gm.textContent=st.name+': '+t});stb.appendChild(b)})}}if(!MM||m.stamp!=MM.stamp){const im=new Image();im.onload=()=>{MI=im};im.src='/map.png?'+m.stamp}MM=m}).catch(()=>{}),3000);
+document.getElementById('clrmap').onclick=()=>{fetch('/clear_map',{method:'POST'}).then(r=>r.text()).then(t=>{MI=null;MM=null;const c=mc.getContext('2d');c.clearRect(0,0,mc.width,mc.height);document.getElementById('cm').textContent=t;setTimeout(()=>{document.getElementById('cm').textContent=''},3000)}).catch(()=>{})};
 setInterval(()=>fetch('/trail',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j)drawMap(j)}).catch(()=>{}),1000);
 </script></body></html>"""
 
@@ -290,7 +361,7 @@ class H(BaseHTTPRequestHandler):
             if png is None:
                 return self._send(404, "no map yet", "text/plain")
             if p == "/map.json":
-                return self._send(200, json.dumps({**meta, "stamp": zlib.crc32(png), "goal": goal["can"]}), "application/json")
+                return self._send(200, json.dumps({**meta, "stamp": zlib.crc32(png), "goal": goal["can"], "stations": _load_stations()}), "application/json")
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
             self.send_header("Content-Length", str(len(png)))
@@ -311,18 +382,42 @@ class H(BaseHTTPRequestHandler):
                 estop["on"] = False
                 cmd.update(vx=0.0, wz=0.0, t=0.0)
             return self._send(200, "reset", "text/plain")
+        if u.path == "/clear_map":
+            with lock:
+                if goal["can"]:
+                    mapview["trail"].clear()
+                    return self._send(200, "trail cleared", "text/plain")
+                mapview["png"] = None
+                mapview["meta"] = None
+                mapview["trail"].clear()
+                mapview["marks"].clear()
+                map_reset["pending"] = True
+            return self._send(200, "map cleared", "text/plain")
+        if u.path == "/initpose":
+            q = parse_qs(u.query)
+            try:
+                x, y = float(q["x"][0]), float(q["y"][0])
+                yaw = math.radians(float(q.get("yaw", ["0"])[0]))
+            except (KeyError, ValueError):
+                return self._send(400, "bad pose", "text/plain")
+            with lock:
+                if not goal["can"]:
+                    return self._send(404, "no Nav2 (--auto-topic)", "text/plain")
+                init_pose["pending"] = (x, y, yaw)
+            return self._send(200, "pose set", "text/plain")
         if u.path == "/goal":
             q = parse_qs(u.query)
             try:
                 x, y = float(q["x"][0]), float(q["y"][0])
+                yaw = math.radians(float(q["yaw"][0])) if "yaw" in q else None
             except (KeyError, ValueError):
                 return self._send(400, "bad goal", "text/plain")
             with lock:
                 if not goal["can"]:
                     return self._send(404, "no Nav2 forwarding (--auto-topic)", "text/plain")
-                if estop["on"] or not (math.isfinite(x) and math.isfinite(y)):
+                if estop["on"] or not (math.isfinite(x) and math.isfinite(y) and (yaw is None or math.isfinite(yaw))):
                     return self._send(423, "E-STOP latched - goal not sent", "text/plain")
-                goal["pending"] = (x, y)
+                goal["pending"] = (x, y, yaw)
             return self._send(200, "goal sent", "text/plain")
         if u.path != "/cmd":
             return self._send(404, "not found", "text/plain")

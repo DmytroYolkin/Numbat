@@ -57,6 +57,8 @@ LAYER_ARGS = {
     "manipulation": (
         ("policy", "dummy", "vla_policy --policy: dummy (deterministic chunks) or module:Class"),
         ("policy_endpoint", "unix:///tmp/numbat_vla.sock", "IPC endpoint between vla_adapter and vla_policy"),
+        ("use_base_image", "false", "also send base camera frames to vla_policy (2-cam mode)"),
+        ("request_ahead_s", "0.2", "seconds before chunk end to prefetch the next chunk (async chunking)"),
     ),
     "control": (
         ("control_link", "true", "start mock_control_link in mock mode (set false when the real laptop server is connected)"),
@@ -181,13 +183,19 @@ def _manipulation(a: Args) -> list:
     policy_path = str(repo_root() / "vla" / "policy")
     pythonpath = os.pathsep.join(p for p in (policy_path, os.environ.get("PYTHONPATH", "")) if p)
     endpoint = a("policy_endpoint")
+    adapter_params = {
+        **a.config(),
+        "endpoint": endpoint,
+        "use_base_image": a.flag("use_base_image"),
+        "request_ahead_s": float(a("request_ahead_s")),
+    }
     return [
         _node(a, "numbat_mock", "mock_arm", "mock_arm", [a.scenario_file()],
               remappings=[("manipulate", "mock_arm/manipulate")]),
         ExecuteProcess(name="vla_policy", output="screen", additional_env={"PYTHONPATH": pythonpath},
                        cmd=["python3", "-m", "numbat_vla_policy.server", "--policy", a("policy"),
                             "--endpoint", endpoint]),
-        _node(a, "numbat_vla_adapter", "vla_adapter", "vla_adapter", [{**a.config(), "endpoint": endpoint}]),
+        _node(a, "numbat_vla_adapter", "vla_adapter", "vla_adapter", [adapter_params]),
     ]
 
 

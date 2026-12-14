@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import resource
+try:
+    import resource
+except ImportError:  # Windows
+    resource = None  # type: ignore[assignment]
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -50,6 +53,8 @@ def _diff_metrics(actual: np.ndarray, expected: np.ndarray) -> Dict[str, Any]:
 
 def _peak_rss_mb() -> float:
     # Linux ru_maxrss is in KiB.
+    if resource is None or not hasattr(resource, "getrusage"):
+        return 0.0
     return float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) / 1024.0
 
 

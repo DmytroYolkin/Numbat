@@ -164,6 +164,23 @@ def arm_to_base_footprint_xy(ax: float, ay: float, mount: Mount | None) -> tuple
     return mount.x_m + cm * float(ax) - sm * float(ay), mount.y_m + sm * float(ax) + cm * float(ay)
 
 
+def load_pick_zones(robot_cfg: dict[str, Any], *, arc: bool = True) -> list[tuple[tuple[tuple[float, float], ...], np.ndarray]]:
+    """Pick zones as ``[(polygon_bf, staging_bf_xyz), ...]``.
+
+    ``arm.pick_zone_arc_m`` (if set and ``arc``): the arc in front of the bumper, one entry per piece on each side of
+    the Orbbec camera, each with its own staging pose (the way in and out of that piece from above). Otherwise the
+    single verified ``pick_zone_polygon_m`` with ``staging_tcp_m`` (#139).
+    """
+    arm = robot_cfg["arm"]
+    verified = require_pick_zone_polygon(robot_cfg)          # fail closed: no #139 zone = no arc either
+    pieces = arm.get("pick_zone_arc_m") if arc else None
+    if pieces and pieces != "TBD":
+        return [(tuple((float(p[0]), float(p[1])) for p in z["polygon_m"]),
+                 np.array([float(z["staging_tcp_m"][k]) for k in ("x", "y", "z")], dtype=float)) for z in pieces]
+    st = arm["staging_tcp_m"]
+    return [(verified, np.array([float(st[k]) for k in ("x", "y", "z")], dtype=float))]
+
+
 def require_pick_zone_polygon(robot_cfg: dict[str, Any]) -> tuple[tuple[float, float], ...]:
     """``arm.pick_zone_polygon_m`` (#139); raises ``ConfigError`` while it is TBD, so nothing moves outside it."""
     poly = load_pick_zone_polygon(robot_cfg)
@@ -180,17 +197,19 @@ def schedule_zone_from_polygon(
     The schedule samples (r, theta) in the arm frame; the polygon is in ``base_footprint``. The bounds come from the
     polygon interior on a ``grid_m`` grid, so sampling wastes few draws; ``contains`` makes every pose exact.
     """
-    poly = tuple((float(p[0]), float(p[1])) for p in polygon_bf)
-    xs = np.arange(min(p[0] for p in poly), max(p[0] for p in poly) + 1e-9, grid_m)
-    ys = np.arange(min(p[1] for p in poly), max(p[1] for p in poly) + 1e-9, grid_m)
+    nested = bool(polygon_bf) and isinstance(polygon_bf[0][0], (list, tuple))
+    polys = [tuple((float(p[0]), float(p[1])) for p in poly) for poly in (polygon_bf if nested else [polygon_bf])]
     rs: list[float] = []
     ts: list[float] = []
-    for bx in xs:
-        for by in ys:
-            if point_in_polygon(float(bx), float(by), poly):
-                ax, ay = base_footprint_to_arm_xy(float(bx), float(by), mount)
-                rs.append(math.hypot(ax, ay) * 1000.0)
-                ts.append(math.degrees(math.atan2(ay, ax)))
+    for poly in polys:
+        xs = np.arange(min(p[0] for p in poly), max(p[0] for p in poly) + 1e-9, grid_m)
+        ys = np.arange(min(p[1] for p in poly), max(p[1] for p in poly) + 1e-9, grid_m)
+        for bx in xs:
+            for by in ys:
+                if point_in_polygon(float(bx), float(by), poly):
+                    ax, ay = base_footprint_to_arm_xy(float(bx), float(by), mount)
+                    rs.append(math.hypot(ax, ay) * 1000.0)
+                    ts.append(math.degrees(math.atan2(ay, ax)))
     if not rs:
         raise ValueError("pick_zone_polygon_m has no interior points on the sampling grid")
     zone = FeasibleZone(
@@ -201,7 +220,8 @@ def schedule_zone_from_polygon(
     def contains(r_mm: float, theta_deg: float) -> bool:
         ax = r_mm / 1000.0 * math.cos(math.radians(theta_deg))
         ay = r_mm / 1000.0 * math.sin(math.radians(theta_deg))
-        return point_in_polygon(*arm_to_base_footprint_xy(ax, ay, mount), poly)
+        bx, by = arm_to_base_footprint_xy(ax, ay, mount)
+        return any(point_in_polygon(bx, by, poly) for poly in polys)
 
     return zone, contains
 
@@ -371,6 +391,11 @@ class MockArmTransport:
         self.sim_time_s += float(dt_s)
 
 
+GRIPPER_TOL = 0.03          # |reading - command| that counts as reached (0..1 scale)
+GRIPPER_STALL_S = 0.3       # closing onto an object: fingers still for this long ...
+GRIPPER_STALL_BAND = 0.01   # ... within this band = stopped on the object
+
+
 class RosArmTransport:
     """Lazy-imported ROS 2 transport talking to ``arm_driver`` and ``recording_arm``."""
 
@@ -405,6 +430,7 @@ class RosArmTransport:
             node = rclpy.create_node("numbat_pick_expert")
         self._node = node
         self._latest_state: tuple[tuple[float, ...], float] | None = None
+        self._grip_hist: list[tuple[float, float]] = []      # (monotonic s, gripper) of the last ~0.5 s
         self._state_sub = node.create_subscription(JointState, "joint_states", self._on_joint_state, 10)
         self._target_pub = node.create_publisher(JointTrajectory, "arm/joint_targets", 10)
         self._label_pub = node.create_publisher(JointState, "recording/action_label", 10)
@@ -415,6 +441,24 @@ class RosArmTransport:
     def _on_joint_state(self, msg: Any) -> None:
         if len(msg.position) >= 7:
             self._latest_state = (tuple(float(v) for v in msg.position[:6]), float(msg.position[6]))
+            now = time.monotonic()
+            self._grip_hist.append((now, float(msg.position[6])))
+            self._grip_hist = [h for h in self._grip_hist if now - h[0] <= 0.5]
+
+    def gripper_settled(self, commanded: float, measured: float) -> bool:
+        """Gripper done: at the command, or closing onto an object (command below the reading) and stopped there.
+
+        A held object never lets the fingers reach ``close_value``; without this every tick with the object in the
+        gripper would wait for the whole motion timeout.
+        """
+        if abs(measured - commanded) <= GRIPPER_TOL:
+            return True
+        if commanded >= measured:
+            return False
+        now = time.monotonic()
+        recent = [g for t, g in self._grip_hist if now - t <= GRIPPER_STALL_S]
+        span = (self._grip_hist[-1][0] - self._grip_hist[0][0]) if self._grip_hist else 0.0
+        return span >= GRIPPER_STALL_S and len(recent) >= 2 and max(recent) - min(recent) <= GRIPPER_STALL_BAND
 
     def read_joints(self) -> tuple[tuple[float, ...], float]:
         deadline = time.monotonic() + 2.0
@@ -444,7 +488,7 @@ class RosArmTransport:
                 self._rclpy.spin_once(self._node, timeout_sec=0.005)
                 state = self._latest_state
                 if state and all(abs(a - b) <= self._reach_tol_rad for a, b in zip(state[0], target)) \
-                        and abs(state[1] - float(gripper)) <= 0.03:
+                        and self.gripper_settled(float(gripper), state[1]):
                     return
         self.motion_timeouts += 1     # still not there: the closed loop re-plans from the measured state
 
@@ -515,6 +559,7 @@ class ScriptedPickExpert:
         look_planner: LookPlanner | None = None,
         polygon_bf: Sequence[Sequence[float]] | None = None,
         grasp_overrides: dict[str, float] | None = None,
+        arc: bool = True,
     ) -> None:
         self.kin = kin
         self.ik = ik
@@ -525,11 +570,14 @@ class ScriptedPickExpert:
         cfg = load_config(self.config_dir)
         self.look_planner = look_planner or LookPlanner(ik, LookPoseConfig.from_robot_config(cfg.robot))
         # Fail closed: no pick zone (#139) or no staging pose = no motion at all.
-        self.polygon_bf = (
-            tuple((float(p[0]), float(p[1])) for p in polygon_bf) if polygon_bf else require_pick_zone_polygon(cfg.robot)
-        )
         staging = cfg.require("robot", "arm", "staging_tcp_m")
-        self.staging_bf = np.array([float(staging["x"]), float(staging["y"]), float(staging["z"])], dtype=float)
+        if polygon_bf:
+            self.zones = [(tuple((float(p[0]), float(p[1])) for p in polygon_bf),
+                           np.array([float(staging["x"]), float(staging["y"]), float(staging["z"])], dtype=float))]
+        else:
+            self.zones = load_pick_zones(cfg.robot, arc=arc)
+        self.polygon_bf, self.staging_bf = self.zones[0]
+        self._zone_idx: int | None = None        # zone of the current episode target (DART / recovery stay in it)
         self.carry_pose_rad = tuple(math.radians(float(d)) for d in cfg.require("robot", "arm", "carry_pose_deg"))
         self.grasp_overrides = dict(grasp_overrides or {})
         self.last_cycle_durations_s: list[float] = []
@@ -545,6 +593,7 @@ class ScriptedPickExpert:
         ctrl_cfg: PickControllerConfig | None = None,
         polygon_bf: Sequence[Sequence[float]] | None = None,
         grasp_overrides: dict[str, float] | None = None,
+        arc: bool = True,
     ) -> "ScriptedPickExpert":
         cfg_dir = config_dir or (_REPO_ROOT / "config")
         cfg = load_config(cfg_dir)
@@ -559,7 +608,23 @@ class ScriptedPickExpert:
             look_planner=LookPlanner(ik, LookPoseConfig.from_robot_config(cfg.robot)),
             polygon_bf=polygon_bf,
             grasp_overrides=grasp_overrides,
+            arc=arc,
         )
+
+    def zone_of(self, bx: float, by: float) -> int | None:
+        """Index of the pick zone (arc piece) that contains the floor point ``(bx, by)`` in base_footprint, or None."""
+        for i, (poly, _) in enumerate(self.zones):
+            if point_in_polygon(bx, by, poly):
+                return i
+        return None
+
+    def _in_target_zone(self, bx: float, by: float) -> bool:
+        z = self.zone_of(bx, by)
+        return z is not None and (self._zone_idx is None or z == self._zone_idx)
+
+    def _tcp_zone(self, joints_rad: Sequence[float]) -> int | None:
+        p = self.kin.tcp_in_base_footprint(joints_rad)[:3, 3]
+        return self.zone_of(float(p[0]), float(p[1]))
 
     def _fk_pose(self, joints_rad: Sequence[float]) -> tuple[np.ndarray, float]:
         m = self.kin.tcp_in_arm_frame(joints_rad)
@@ -580,8 +645,7 @@ class ScriptedPickExpert:
 
     def tcp_in_pick_zone(self, joints_rad: Sequence[float]) -> bool:
         """True when the TCP is above ``pick_zone_polygon_m`` (xy in ``base_footprint``)."""
-        p = self.kin.tcp_in_base_footprint(joints_rad)[:3, 3]
-        return point_in_polygon(float(p[0]), float(p[1]), self.polygon_bf)
+        return self._tcp_zone(joints_rad) is not None
 
     def _move_joint_path(self, target_rad: Sequence[float], gripper: float) -> None:
         """Joint-space move, checked as a whole before the first command, then <= max_joint_step_deg per tick."""
@@ -594,17 +658,20 @@ class ScriptedPickExpert:
             self.transport.send_joint_target(q, gripper)
             self.transport.sleep_tick(self.dt_s)
 
-    def move_to_staging(self, gripper: float) -> None:
-        """Go to ``arm.staging_tcp_m`` (gripper down) in joint space: the only way into or out of the pick zone (#139)."""
+    def move_to_staging(self, gripper: float, zone: int | None = None) -> None:
+        """Go to the staging pose of ``zone`` (default: the zone the TCP is in, else the first) in joint space,
+        gripper down: the only way into or out of a pick zone (#139); between arc pieces always through two stagings."""
         cur, _ = self.transport.read_joints()
+        if zone is None:
+            zone = self._tcp_zone(cur) or 0
         floor_to_arm = np.linalg.inv(self.kin.mount.matrix() @ _floor_shift(self.kin.mount.z_m))
-        p = floor_to_arm @ np.append(self.staging_bf, 1.0)
+        p = floor_to_arm @ np.append(self.zones[zone][1], 1.0)
         bearing = math.atan2(float(p[1]), float(p[0]))
         sol = self.ik.solve(float(p[0]), float(p[1]), float(p[2]), bearing, seed_rad=cur)
         self._move_joint_path(sol.joints_rad, gripper)
 
     def park(self, gripper: float = 0.0) -> None:
-        """Leave the pick zone: staging, then ``carry_pose_deg`` (arm in carry pose while driving)."""
+        """Leave the pick zone: its staging, then ``carry_pose_deg`` (arm in carry pose while driving)."""
         self.move_to_staging(gripper)
         self._move_joint_path(self.carry_pose_rad, gripper)
 
@@ -668,7 +735,7 @@ class ScriptedPickExpert:
             if not pushed:
                 break
             px, py = float(next_xyz[0] + scale * dx), float(next_xyz[1] + scale * dy)
-            if not point_in_polygon(*arm_to_base_footprint_xy(px, py, self.kin.mount), self.polygon_bf):
+            if not self._in_target_zone(*arm_to_base_footprint_xy(px, py, self.kin.mount)):
                 continue
             try:
                 sol = self.ik.solve(px, py, float(next_xyz[2]), wrap_pi(next_yaw + scale * dyaw), seed_rad=cur_joints)
@@ -709,9 +776,9 @@ class ScriptedPickExpert:
         x_m = r_m * math.cos(theta_rad)
         y_m = r_m * math.sin(theta_rad)
         bx, by = arm_to_base_footprint_xy(x_m, y_m, self.kin.mount)
-        if not point_in_polygon(bx, by, self.polygon_bf):
+        if self.zone_of(bx, by) is None:
             raise ValueError(
-                f"Episode {ep.episode_index} target ({bx:.3f}, {by:.3f}) m in base_footprint is outside pick_zone_polygon_m"
+                f"Episode {ep.episode_index} target ({bx:.3f}, {by:.3f}) m in base_footprint is outside the pick zone"
             )
         yaw_rad = math.radians(ep.gripper_yaw_deg)
         return x_m, y_m, yaw_rad
@@ -720,10 +787,16 @@ class ScriptedPickExpert:
         """Self-reset (not recorded): put down at ``(r, θ, yaw)`` and move to a safe ``LookPlanner`` pose."""
         params = self._grasp(ep.class_id)
         tx, ty, tyaw = self._episode_target(ep)
+        target_zone = self.zone_of(*arm_to_base_footprint_xy(tx, ty, self.kin.mount))
 
         cur_j, _ = self.transport.read_joints()
-        if not self.tcp_in_pick_zone(cur_j):
-            self.move_to_staging(params.close_value)   # e.g. session start from carry_pose_deg
+        cur_zone = self._tcp_zone(cur_j)
+        if cur_zone != target_zone:
+            # never low across the Orbbec camera: up through this piece's staging, across, down through the target's
+            if cur_zone is not None:
+                self.move_to_staging(params.close_value, cur_zone)
+            self.move_to_staging(params.close_value, target_zone)   # also the session start from carry_pose_deg
+        self._zone_idx = target_zone
 
         pre_place = np.array([tx, ty, params.grasp_height_m + params.pre_grasp_offset_m], dtype=float)
         place = np.array([tx, ty, params.grasp_height_m], dtype=float)
@@ -773,6 +846,9 @@ class ScriptedPickExpert:
                 self.ik, [list(cur_j), list(sol.joints_rad)], step_deg=self.cfg.max_joint_step_deg
             )
             if ok:
+                # the move is executed as 10 mm Cartesian steps, not as this joint interpolation: check those too
+                ok, why = self._cartesian_path_ok(cur_j, *self._fk_pose(sol.joints_rad))
+            if ok:
                 adjusted = abs(err_deg - aim_err_deg) > 1e-9 or abs(sh - shift_m) > 1e-9
                 return sol, {
                     "look_pose_error_deg": round(err_deg, 2),
@@ -781,6 +857,27 @@ class ScriptedPickExpert:
                 }
             reasons.append(f"err {err_deg:+.1f} deg, shift {sh * 1000:.0f} mm: {why}")
         raise CollisionRisk("No safe look pose: " + "; ".join(reasons))
+
+    def _cartesian_path_ok(self, cur_j: Sequence[float], target_xyz: np.ndarray, target_yaw: float) -> tuple[bool, str]:
+        """Dry run of ``_move_to_waypoint`` (same steps, same IK seeds) through the #139 checks; nothing is sent."""
+        q = list(cur_j)
+        path = [list(q)]
+        for _ in range(self.cfg.max_waypoint_ticks):
+            xyz, yaw = self._fk_pose(q)
+            delta = np.asarray(target_xyz, dtype=float) - xyz
+            dist = float(np.linalg.norm(delta))
+            nxt = xyz + delta * (self.cfg.max_step_m / dist) if dist > self.cfg.max_step_m else np.asarray(target_xyz, float)
+            dyaw = wrap_pi(target_yaw - yaw)
+            nyaw = wrap_pi(yaw + math.copysign(self.cfg.max_yaw_step_rad, dyaw)) \
+                if abs(dyaw) > self.cfg.max_yaw_step_rad else target_yaw
+            try:
+                q = list(self.ik.solve(float(nxt[0]), float(nxt[1]), float(nxt[2]), nyaw, seed_rad=q).joints_rad)
+            except Unreachable as exc:
+                return False, f"Cartesian path unreachable ({exc})"
+            path.append(list(q))
+            if dist <= self.cfg.pos_tol_m and abs(dyaw) <= self.cfg.yaw_tol_rad:
+                break
+        return check_trajectory_collision_free(self.ik, path, step_deg=self.cfg.max_joint_step_deg)
 
     def episode_metadata_updates(self) -> dict[str, Any]:
         """Look-pose values actually used in the last reset; ``SessionRunner`` merges them into the episode metadata."""
