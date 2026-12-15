@@ -52,7 +52,7 @@ INNER_CMD='
   ros2 launch numbat_nav nav2.launch.py launch_localization:=false \
     map:=/ws/install/numbat_nav/share/numbat_nav/maps/test_arena.yaml \
     odom_topic:=/odom cmd_vel_out:=cmd_vel_auto > "$LOG/nav2.log" 2>&1 &
-  sleep 3
+  sleep 5
   python3 -u /repo/tools/live_nav/numbat_live_dashboard.py \
     --port 8888 --tag-size-m 0.050 \
     --slam-params /repo/tools/live_nav/slam_clean.yaml \
@@ -61,7 +61,7 @@ INNER_CMD='
 '
 
 if [[ "$MODE" == "e2e" ]]; then
-  echo "[sim_up] Running 5-test automated E2E suite..."
+  echo "[sim_up] Running 9-test automated E2E stress suite..."
   docker run --rm --name numbat-sim-test \
     -v "$REPO_ROOT:/repo:ro" \
     -v numbat_sim_ws:/ws \
@@ -70,7 +70,7 @@ if [[ "$MODE" == "e2e" ]]; then
       set +e
       python3 -u /repo/tools/live_nav/run_sim_e2e.py
       rc=\$?
-      cp -f /tmp/sim_verify_map.png /tmp/sim_verify_frame.jpg /tmp_host/ 2>/dev/null || true
+      cp -f /tmp/sim_verify_map.png /tmp/sim_verify_frame.jpg /tmp/sim_verify_overview.png /tmp_host/ 2>/dev/null || true
       if [[ \$rc -ne 0 ]]; then
         for f in sim frames scan_relay slam loc nav2 dash; do
           echo \"=== \$f.log (last 25 lines) ===\"
