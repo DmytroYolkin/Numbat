@@ -1,0 +1,3509 @@
+{
+  "active_episodes": 330,
+  "accepted": [
+    {
+      "number": 1,
+      "name": "episode-20261211-140552-438e1e29",
+      "frames": 60,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 0
+    },
+    {
+      "number": 3,
+      "name": "episode-20261211-140628-e4bc9743",
+      "frames": 87,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 1
+    },
+    {
+      "number": 4,
+      "name": "episode-20261211-140640-f1b06c2c",
+      "frames": 70,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 2
+    },
+    {
+      "number": 5,
+      "name": "episode-20261211-141637-2502900b",
+      "frames": 58,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 3
+    },
+    {
+      "number": 6,
+      "name": "episode-20261211-141649-d13b29f3",
+      "frames": 69,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 4
+    },
+    {
+      "number": 8,
+      "name": "episode-20261211-141718-4ba4b185",
+      "frames": 65,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 5
+    },
+    {
+      "number": 9,
+      "name": "episode-20261211-141827-c58dbe87",
+      "frames": 87,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 6
+    },
+    {
+      "number": 10,
+      "name": "episode-20261211-141928-8a6b861e",
+      "frames": 74,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 7
+    },
+    {
+      "number": 11,
+      "name": "episode-20261211-141942-1a400c1f",
+      "frames": 89,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 8
+    },
+    {
+      "number": 13,
+      "name": "episode-20261211-142054-f0497dd8",
+      "frames": 60,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 9
+    },
+    {
+      "number": 15,
+      "name": "episode-20261211-142202-02aac41d",
+      "frames": 65,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 10
+    },
+    {
+      "number": 17,
+      "name": "episode-20261211-142224-4f4577be",
+      "frames": 71,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 11
+    },
+    {
+      "number": 18,
+      "name": "episode-20261211-142236-8f1d64ae",
+      "frames": 58,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 12
+    },
+    {
+      "number": 20,
+      "name": "episode-20261211-142302-2cac2cb9",
+      "frames": 57,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 13
+    },
+    {
+      "number": 21,
+      "name": "episode-20261211-142312-e5fc7dc2",
+      "frames": 53,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 14
+    },
+    {
+      "number": 22,
+      "name": "episode-20261211-142437-f4e692e8",
+      "frames": 55,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 15
+    },
+    {
+      "number": 23,
+      "name": "episode-20261211-142447-62557748",
+      "frames": 59,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 16
+    },
+    {
+      "number": 25,
+      "name": "episode-20261211-142508-bb1a1a68",
+      "frames": 63,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 17
+    },
+    {
+      "number": 26,
+      "name": "episode-20261211-142519-79731860",
+      "frames": 59,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 18
+    },
+    {
+      "number": 27,
+      "name": "episode-20261211-142530-60c44792",
+      "frames": 55,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 19
+    },
+    {
+      "number": 32,
+      "name": "episode-20261211-142625-6a15b3ae",
+      "frames": 55,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 20
+    },
+    {
+      "number": 33,
+      "name": "episode-20261211-142634-4f242bad",
+      "frames": 52,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 21
+    },
+    {
+      "number": 35,
+      "name": "episode-20261211-142709-f1a884d2",
+      "frames": 56,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 22
+    },
+    {
+      "number": 51,
+      "name": "episode-20261211-144351-69de3ce6",
+      "frames": 59,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 23
+    },
+    {
+      "number": 52,
+      "name": "episode-20261211-144404-88ad2f2c",
+      "frames": 65,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 24
+    },
+    {
+      "number": 56,
+      "name": "episode-20261211-144526-d1e13cce",
+      "frames": 51,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 25
+    },
+    {
+      "number": 57,
+      "name": "episode-20261211-144538-857cdd6b",
+      "frames": 55,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 26
+    },
+    {
+      "number": 58,
+      "name": "episode-20261211-144603-18a2ab09",
+      "frames": 49,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 27
+    },
+    {
+      "number": 78,
+      "name": "episode-20261211-145659-53efc5a9",
+      "frames": 60,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 28
+    },
+    {
+      "number": 80,
+      "name": "episode-20261211-145734-0c5438ff",
+      "frames": 64,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 29
+    },
+    {
+      "number": 84,
+      "name": "episode-20261211-145855-f1b7ea01",
+      "frames": 51,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "episode_index": 30
+    },
+    {
+      "number": 87,
+      "name": "episode-20261211-150247-835cd032",
+      "frames": 61,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 31
+    },
+    {
+      "number": 90,
+      "name": "episode-20261211-150407-593ffefa",
+      "frames": 46,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 32
+    },
+    {
+      "number": 92,
+      "name": "episode-20261211-150456-b61704f0",
+      "frames": 58,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 33
+    },
+    {
+      "number": 94,
+      "name": "episode-20261211-150520-ebcf5b1f",
+      "frames": 50,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "episode_index": 34
+    },
+    {
+      "number": 104,
+      "name": "episode-20261211-151037-d06b4a1d",
+      "frames": 42,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 35
+    },
+    {
+      "number": 105,
+      "name": "episode-20261211-151050-8ece6d0f",
+      "frames": 43,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 36
+    },
+    {
+      "number": 106,
+      "name": "episode-20261211-151059-fd66b4e6",
+      "frames": 44,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 37
+    },
+    {
+      "number": 107,
+      "name": "episode-20261211-151108-938aafce",
+      "frames": 49,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 38
+    },
+    {
+      "number": 123,
+      "name": "episode-20261211-151921-b3fb84b4",
+      "frames": 56,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 39
+    },
+    {
+      "number": 124,
+      "name": "episode-20261211-152234-f3914697",
+      "frames": 50,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 40
+    },
+    {
+      "number": 125,
+      "name": "episode-20261211-152247-253a19aa",
+      "frames": 46,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 41
+    },
+    {
+      "number": 150,
+      "name": "episode-20261211-153431-f26c3807",
+      "frames": 52,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 42
+    },
+    {
+      "number": 151,
+      "name": "episode-20261211-153440-6e1f35e1",
+      "frames": 41,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 43
+    },
+    {
+      "number": 152,
+      "name": "episode-20261211-153448-9c8bf34b",
+      "frames": 42,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 44
+    },
+    {
+      "number": 153,
+      "name": "episode-20261211-153500-76a183c2",
+      "frames": 52,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 45
+    },
+    {
+      "number": 154,
+      "name": "episode-20261211-153511-b2fbe943",
+      "frames": 52,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 46
+    },
+    {
+      "number": 155,
+      "name": "episode-20261211-153528-384448ce",
+      "frames": 45,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 47
+    },
+    {
+      "number": 156,
+      "name": "episode-20261211-153548-4ef82a0e",
+      "frames": 48,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 48
+    },
+    {
+      "number": 171,
+      "name": "episode-20261211-154410-56f416c4",
+      "frames": 44,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 49
+    },
+    {
+      "number": 174,
+      "name": "episode-20261211-154449-97a999be",
+      "frames": 38,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 50
+    },
+    {
+      "number": 177,
+      "name": "episode-20261211-154635-d1fbc063",
+      "frames": 55,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 51
+    },
+    {
+      "number": 184,
+      "name": "episode-20261211-155016-b743a3ff",
+      "frames": 40,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 52
+    },
+    {
+      "number": 186,
+      "name": "episode-20261211-155202-09499d60",
+      "frames": 46,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 53
+    },
+    {
+      "number": 187,
+      "name": "episode-20261211-155214-05cae203",
+      "frames": 42,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 54
+    },
+    {
+      "number": 201,
+      "name": "episode-20261214-121536-b1edcb93",
+      "frames": 51,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "episode_index": 55
+    },
+    {
+      "number": 202,
+      "name": "episode-20261214-124848-44e8cedf",
+      "frames": 89,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "episode_index": 56
+    },
+    {
+      "number": 204,
+      "name": "episode-20261214-124949-37a50319",
+      "frames": 65,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "episode_index": 57
+    },
+    {
+      "number": 207,
+      "name": "episode-20261214-125041-8f837afc",
+      "frames": 60,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "episode_index": 58
+    },
+    {
+      "number": 208,
+      "name": "episode-20261214-125053-5cfd636b",
+      "frames": 58,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "episode_index": 59
+    },
+    {
+      "number": 220,
+      "name": "episode-20261214-125800-0ad4a8c4",
+      "frames": 74,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "episode_index": 60
+    },
+    {
+      "number": 224,
+      "name": "episode-20261214-130223-51e71ed5",
+      "frames": 87,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "episode_index": 61
+    },
+    {
+      "number": 228,
+      "name": "episode-20261214-130409-9cb90715",
+      "frames": 92,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 62
+    },
+    {
+      "number": 235,
+      "name": "episode-20261214-131314-2ba18013",
+      "frames": 72,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 63
+    },
+    {
+      "number": 236,
+      "name": "episode-20261214-131344-2056a6af",
+      "frames": 73,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 64
+    },
+    {
+      "number": 237,
+      "name": "episode-20261214-131356-8349a620",
+      "frames": 72,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 65
+    },
+    {
+      "number": 238,
+      "name": "episode-20261214-131451-96d1883a",
+      "frames": 94,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 66
+    },
+    {
+      "number": 249,
+      "name": "episode-20261214-132143-73098956",
+      "frames": 60,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 67
+    },
+    {
+      "number": 250,
+      "name": "episode-20261214-132158-a22a8a45",
+      "frames": 81,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 68
+    },
+    {
+      "number": 254,
+      "name": "episode-20261214-132318-80a4df77",
+      "frames": 65,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 69
+    },
+    {
+      "number": 255,
+      "name": "episode-20261214-132334-750210f4",
+      "frames": 68,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 70
+    },
+    {
+      "number": 257,
+      "name": "episode-20261214-132542-d8dd4dda",
+      "frames": 75,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "episode_index": 71
+    },
+    {
+      "number": 261,
+      "name": "episode-20261214-132805-f1929321",
+      "frames": 64,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 72
+    },
+    {
+      "number": 264,
+      "name": "episode-20261214-132914-1347ec4b",
+      "frames": 71,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 73
+    },
+    {
+      "number": 265,
+      "name": "episode-20261214-132931-6a030c2e",
+      "frames": 117,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 74
+    },
+    {
+      "number": 267,
+      "name": "episode-20261214-133009-c8cbd24b",
+      "frames": 72,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 75
+    },
+    {
+      "number": 268,
+      "name": "episode-20261214-133042-09aa78e6",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 76
+    },
+    {
+      "number": 269,
+      "name": "episode-20261214-133058-d3e4fc63",
+      "frames": 78,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 77
+    },
+    {
+      "number": 274,
+      "name": "episode-20261214-133309-74d05e97",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 78
+    },
+    {
+      "number": 275,
+      "name": "episode-20261214-133321-5b564ce4",
+      "frames": 67,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 79
+    },
+    {
+      "number": 285,
+      "name": "episode-20261214-134120-ab9a0028",
+      "frames": 57,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 80
+    },
+    {
+      "number": 287,
+      "name": "episode-20261214-134207-c173c5a0",
+      "frames": 60,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 81
+    },
+    {
+      "number": 293,
+      "name": "episode-20261214-134727-07287c5e",
+      "frames": 79,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "episode_index": 82
+    },
+    {
+      "number": 302,
+      "name": "episode-20261214-135313-3667cebe",
+      "frames": 74,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 83
+    },
+    {
+      "number": 303,
+      "name": "episode-20261214-135325-21f974f0",
+      "frames": 68,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 84
+    },
+    {
+      "number": 304,
+      "name": "episode-20261214-135336-9a96ba40",
+      "frames": 63,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 85
+    },
+    {
+      "number": 305,
+      "name": "episode-20261214-135349-634177dd",
+      "frames": 76,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 86
+    },
+    {
+      "number": 307,
+      "name": "episode-20261214-135621-77880d89",
+      "frames": 48,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 87
+    },
+    {
+      "number": 315,
+      "name": "episode-20261214-140140-642c87e4",
+      "frames": 88,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 88
+    },
+    {
+      "number": 316,
+      "name": "episode-20261214-140219-8f17d3ee",
+      "frames": 97,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 89
+    },
+    {
+      "number": 320,
+      "name": "episode-20261214-140349-3fc42964",
+      "frames": 78,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 90
+    },
+    {
+      "number": 327,
+      "name": "episode-20261214-140814-9d77ad19",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "episode_index": 91
+    }
+  ],
+  "excluded": [
+    {
+      "number": 19,
+      "name": "episode-20261211-142250-eb3f9c35",
+      "frames": 45,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "joint step 99.9 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 79,
+      "name": "episode-20261211-145718-c2875ec7",
+      "frames": 84,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "joint step 78.2 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 118,
+      "name": "episode-20261211-151750-be41a168",
+      "frames": 81,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "joint step 348.6 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 119,
+      "name": "episode-20261211-151808-dfe6f7fe",
+      "frames": 66,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "joint step 351.4 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 121,
+      "name": "episode-20261211-151845-64dd6fae",
+      "frames": 41,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "joint step 88.5 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 134,
+      "name": "episode-20261211-153012-a917bc9d",
+      "frames": 78,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "joint step 356.9 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 149,
+      "name": "episode-20261211-153417-ce88b7fe",
+      "frames": 72,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "joint step 359.0 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 185,
+      "name": "episode-20261211-155029-417efac6",
+      "frames": 72,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "joint step 357.9 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 190,
+      "name": "episode-20261214-121052-2527f70c",
+      "frames": 81,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 357.4 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 191,
+      "name": "episode-20261214-121108-cd0101da",
+      "frames": 82,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 353.3 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 192,
+      "name": "episode-20261214-121132-728c69c6",
+      "frames": 51,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 354.8 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 194,
+      "name": "episode-20261214-121205-48a18c3b",
+      "frames": 80,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 357.5 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 195,
+      "name": "episode-20261214-121216-ed023869",
+      "frames": 50,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 355.4 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 196,
+      "name": "episode-20261214-121239-8a242236",
+      "frames": 80,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 352.7 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 197,
+      "name": "episode-20261214-121350-ff377999",
+      "frames": 84,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 357.2 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 203,
+      "name": "episode-20261214-124933-d7148cbb",
+      "frames": 78,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 357.4 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 206,
+      "name": "episode-20261214-125020-9d8d3826",
+      "frames": 96,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 352.8 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 217,
+      "name": "episode-20261214-125656-921bb22b",
+      "frames": 117,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 356.6 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 218,
+      "name": "episode-20261214-125715-2109d759",
+      "frames": 93,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 350.3 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 221,
+      "name": "episode-20261214-125832-b989c2f4",
+      "frames": 99,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "joint step 358.9 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 239,
+      "name": "episode-20261214-131506-80be101c",
+      "frames": 80,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "joint step 357.2 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 242,
+      "name": "episode-20261214-131624-04e64b6d",
+      "frames": 118,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "joint step 358.3 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 251,
+      "name": "episode-20261214-132214-3abc8f30",
+      "frames": 108,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "joint step 356.7 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 256,
+      "name": "episode-20261214-132510-216b59b3",
+      "frames": 95,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "joint step 357.4 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 263,
+      "name": "episode-20261214-132902-bf0eb318",
+      "frames": 91,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "joint step 352.9 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 270,
+      "name": "episode-20261214-133122-b8f524fe",
+      "frames": 77,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "joint step 346.5 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 272,
+      "name": "episode-20261214-133214-e5aa1877",
+      "frames": 103,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "joint step 356.4 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 277,
+      "name": "episode-20261214-133711-54fb372f",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "joint step 113.7 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 279,
+      "name": "episode-20261214-133751-2e09c5f9",
+      "frames": 108,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "joint step 353.2 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 297,
+      "name": "episode-20261214-135040-0b6e7c9c",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "joint step 357.1 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 306,
+      "name": "episode-20261214-135405-c7c07d1c",
+      "frames": 87,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "joint step 354.3 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 308,
+      "name": "episode-20261214-135707-fb0ea8ce",
+      "frames": 101,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "joint step 352.7 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 326,
+      "name": "episode-20261214-140759-900c255e",
+      "frames": 53,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "joint step 357.2 degrees between adjacent frames"
+      ]
+    },
+    {
+      "number": 2,
+      "name": "episode-20261211-140609-8622640a",
+      "frames": 101,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=32.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 7,
+      "name": "episode-20261211-141702-aeae5b89",
+      "frames": 66,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=31.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 12,
+      "name": "episode-20261211-142030-28c189f4",
+      "frames": 75,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=35.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 14,
+      "name": "episode-20261211-142148-640b3223",
+      "frames": 56,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=34.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 16,
+      "name": "episode-20261211-142212-d736c1e0",
+      "frames": 64,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=42.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 24,
+      "name": "episode-20261211-142457-56c327d2",
+      "frames": 53,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=32.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 28,
+      "name": "episode-20261211-142541-aa6fff47",
+      "frames": 59,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=43.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 29,
+      "name": "episode-20261211-142551-b356e328",
+      "frames": 57,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=42.0deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 30,
+      "name": "episode-20261211-142604-11b744ad",
+      "frames": 59,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=40.0deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 31,
+      "name": "episode-20261211-142615-e7e807a9",
+      "frames": 61,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=53.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 34,
+      "name": "episode-20261211-142644-e091a251",
+      "frames": 54,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=34.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 36,
+      "name": "episode-20261211-142943-5c85288f",
+      "frames": 66,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=44.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 37,
+      "name": "episode-20261211-142957-06c81844",
+      "frames": 71,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=51.0deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 38,
+      "name": "episode-20261211-143345-5c80937e",
+      "frames": 80,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=55.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 39,
+      "name": "episode-20261211-143803-5c9c2ba8",
+      "frames": 68,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=78.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 40,
+      "name": "episode-20261211-143819-5567ce5f",
+      "frames": 84,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=76.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 41,
+      "name": "episode-20261211-143842-7fa27933",
+      "frames": 90,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=51.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 42,
+      "name": "episode-20261211-143953-967598b7",
+      "frames": 67,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=51.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 43,
+      "name": "episode-20261211-144037-81f51e6f",
+      "frames": 106,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=75.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 44,
+      "name": "episode-20261211-144101-aa55205f",
+      "frames": 102,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=89.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 45,
+      "name": "episode-20261211-144121-9e5b2434",
+      "frames": 119,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=94.6deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 46,
+      "name": "episode-20261211-144138-4eb61198",
+      "frames": 100,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=93.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 47,
+      "name": "episode-20261211-144155-6b686059",
+      "frames": 111,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=111.6deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 48,
+      "name": "episode-20261211-144250-f76224b2",
+      "frames": 60,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=34.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 49,
+      "name": "episode-20261211-144300-b5eb2e01",
+      "frames": 53,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=38.0deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 50,
+      "name": "episode-20261211-144340-ceae8625",
+      "frames": 65,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=31.2deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 53,
+      "name": "episode-20261211-144417-e849d045",
+      "frames": 55,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=30.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 54,
+      "name": "episode-20261211-144451-650a3fcd",
+      "frames": 64,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=31.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 55,
+      "name": "episode-20261211-144517-80618ba9",
+      "frames": 58,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=37.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 59,
+      "name": "episode-20261211-144720-b10719d6",
+      "frames": 65,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=96.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 60,
+      "name": "episode-20261211-144745-df6f6c93",
+      "frames": 70,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=65.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 61,
+      "name": "episode-20261211-144759-25dc0f1b",
+      "frames": 56,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=50.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 62,
+      "name": "episode-20261211-144813-bff8b969",
+      "frames": 70,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=57.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 63,
+      "name": "episode-20261211-144825-e334e9f8",
+      "frames": 55,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=43.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 64,
+      "name": "episode-20261211-144915-996f67a3",
+      "frames": 92,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=80.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 65,
+      "name": "episode-20261211-144941-a7f56af7",
+      "frames": 97,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=95.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 66,
+      "name": "episode-20261211-144958-956e2c1d",
+      "frames": 87,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=85.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 67,
+      "name": "episode-20261211-145015-4eeed7a6",
+      "frames": 98,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=107.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 68,
+      "name": "episode-20261211-145058-bac89690",
+      "frames": 65,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=91.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 69,
+      "name": "episode-20261211-145109-2b215ce0",
+      "frames": 67,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=72.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 70,
+      "name": "episode-20261211-145121-4135f8be",
+      "frames": 61,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=70.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 71,
+      "name": "episode-20261211-145132-8577d583",
+      "frames": 70,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=55.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 72,
+      "name": "episode-20261211-145145-e90a596a",
+      "frames": 65,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=37.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 73,
+      "name": "episode-20261211-145203-39fb968d",
+      "frames": 116,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=101.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 74,
+      "name": "episode-20261211-145218-d8a2371e",
+      "frames": 97,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=89.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 75,
+      "name": "episode-20261211-145234-827b1331",
+      "frames": 103,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=91.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 76,
+      "name": "episode-20261211-145250-d53d4227",
+      "frames": 107,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=94.2deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 77,
+      "name": "episode-20261211-145307-9b492451",
+      "frames": 86,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=82.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 81,
+      "name": "episode-20261211-145747-e29268dc",
+      "frames": 66,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=55.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 82,
+      "name": "episode-20261211-145802-f1ac2364",
+      "frames": 56,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=34.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 83,
+      "name": "episode-20261211-145820-0025cf8f",
+      "frames": 101,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=81.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 85,
+      "name": "episode-20261211-145911-254dc51f",
+      "frames": 95,
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=79.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 86,
+      "name": "episode-20261211-150233-4ece01d1",
+      "frames": 100,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=94.4deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 88,
+      "name": "episode-20261211-150306-23ea529f",
+      "frames": 70,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=62.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 89,
+      "name": "episode-20261211-150321-73e05416",
+      "frames": 89,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=68.5deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 91,
+      "name": "episode-20261211-150428-c5c3d36f",
+      "frames": 63,
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=64.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 93,
+      "name": "episode-20261211-150509-e54773cd",
+      "frames": 60,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=54.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 95,
+      "name": "episode-20261211-150539-95f7098d",
+      "frames": 88,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=94.4deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 96,
+      "name": "episode-20261211-150558-81c257b4",
+      "frames": 50,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=34.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 97,
+      "name": "episode-20261211-150611-3a159d62",
+      "frames": 52,
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=35.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 98,
+      "name": "episode-20261211-150854-b10b87ae",
+      "frames": 74,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=90.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 99,
+      "name": "episode-20261211-150928-fb3a1397",
+      "frames": 58,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=75.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 100,
+      "name": "episode-20261211-150939-5dfa8225",
+      "frames": 58,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=73.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 101,
+      "name": "episode-20261211-150954-6008cf24",
+      "frames": 79,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=63.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 102,
+      "name": "episode-20261211-151019-9c2d4efd",
+      "frames": 46,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=44.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 103,
+      "name": "episode-20261211-151028-35341892",
+      "frames": 44,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=36.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 108,
+      "name": "episode-20261211-151240-e4a0d704",
+      "frames": 58,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=45.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 109,
+      "name": "episode-20261211-151252-11ca4cd8",
+      "frames": 49,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=42.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 110,
+      "name": "episode-20261211-151308-1cb8b692",
+      "frames": 87,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=99.6deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 111,
+      "name": "episode-20261211-151323-b74f4ed3",
+      "frames": 95,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=104.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 112,
+      "name": "episode-20261211-151342-5e81583e",
+      "frames": 91,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=107.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 113,
+      "name": "episode-20261211-151401-58cfa70f",
+      "frames": 98,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=101.2deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 114,
+      "name": "episode-20261211-151418-7e5fff7c",
+      "frames": 104,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=105.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 115,
+      "name": "episode-20261211-151434-57901faf",
+      "frames": 50,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=74.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 116,
+      "name": "episode-20261211-151444-f44d0e3b",
+      "frames": 47,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=51.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 117,
+      "name": "episode-20261211-151548-8e2c394f",
+      "frames": 45,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=45.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 120,
+      "name": "episode-20261211-151819-62b4af7e",
+      "frames": 54,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=56.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 122,
+      "name": "episode-20261211-151911-e3a32ceb",
+      "frames": 68,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=44.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 126,
+      "name": "episode-20261211-152310-5d9e3f0d",
+      "frames": 90,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=103.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 127,
+      "name": "episode-20261211-152440-7c0531bc",
+      "frames": 74,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=81.5deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 128,
+      "name": "episode-20261211-152454-3e98839e",
+      "frames": 79,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=82.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 129,
+      "name": "episode-20261211-152508-e7d75181",
+      "frames": 89,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=97.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 130,
+      "name": "episode-20261211-152533-9804314d",
+      "frames": 90,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=94.6deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 131,
+      "name": "episode-20261211-152549-279ed8fb",
+      "frames": 85,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=90.2deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 132,
+      "name": "episode-20261211-152928-72d9afc9",
+      "frames": 59,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=99.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 133,
+      "name": "episode-20261211-152958-8723f92d",
+      "frames": 57,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=79.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 135,
+      "name": "episode-20261211-153043-7426272d",
+      "frames": 43,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=70.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 136,
+      "name": "episode-20261211-153055-ca0ea507",
+      "frames": 52,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=67.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 137,
+      "name": "episode-20261211-153107-ca9ee923",
+      "frames": 57,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=59.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 138,
+      "name": "episode-20261211-153118-805c3a4d",
+      "frames": 49,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=52.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 139,
+      "name": "episode-20261211-153128-6df4fdf8",
+      "frames": 43,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=43.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 140,
+      "name": "episode-20261211-153139-541ae755",
+      "frames": 45,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=48.0deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 141,
+      "name": "episode-20261211-153149-95b6feaa",
+      "frames": 46,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=40.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 142,
+      "name": "episode-20261211-153200-96518d2b",
+      "frames": 44,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=50.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 143,
+      "name": "episode-20261211-153218-09f8c832",
+      "frames": 43,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=36.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 144,
+      "name": "episode-20261211-153232-cc563ed0",
+      "frames": 47,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=41.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 145,
+      "name": "episode-20261211-153245-c36fcd08",
+      "frames": 53,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=30.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 146,
+      "name": "episode-20261211-153309-c0203a77",
+      "frames": 61,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=53.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 147,
+      "name": "episode-20261211-153320-6db500d7",
+      "frames": 46,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=31.0deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 148,
+      "name": "episode-20261211-153329-b1dde433",
+      "frames": 51,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=37.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 157,
+      "name": "episode-20261211-153559-15dc5740",
+      "frames": 48,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=38.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 158,
+      "name": "episode-20261211-153642-ec5d2911",
+      "frames": 98,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=35.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 159,
+      "name": "episode-20261211-153745-e1de8fa8",
+      "frames": 45,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=40.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 160,
+      "name": "episode-20261211-153843-af0c0e66",
+      "frames": 46,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=51.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 161,
+      "name": "episode-20261211-153859-6157bc68",
+      "frames": 89,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=106.4deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 162,
+      "name": "episode-20261211-153918-6849d367",
+      "frames": 95,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=77.5deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 163,
+      "name": "episode-20261211-153932-8bf09119",
+      "frames": 88,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=76.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 164,
+      "name": "episode-20261211-153948-e34a15ff",
+      "frames": 88,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=97.4deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 165,
+      "name": "episode-20261211-154010-bf57e334",
+      "frames": 91,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=93.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 166,
+      "name": "episode-20261211-154035-e52c0e11",
+      "frames": 95,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=107.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 167,
+      "name": "episode-20261211-154050-2d95694a",
+      "frames": 84,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=98.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 168,
+      "name": "episode-20261211-154107-8f5f25dc",
+      "frames": 111,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=101.6deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 169,
+      "name": "episode-20261211-154148-dac1c500",
+      "frames": 105,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=90.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 170,
+      "name": "episode-20261211-154203-f6ec39e5",
+      "frames": 87,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=93.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 172,
+      "name": "episode-20261211-154421-fa3000e8",
+      "frames": 53,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=46.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 173,
+      "name": "episode-20261211-154435-ba4daaaf",
+      "frames": 71,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=91.0deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 175,
+      "name": "episode-20261211-154500-6cc802e2",
+      "frames": 54,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=54.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 176,
+      "name": "episode-20261211-154516-636727ba",
+      "frames": 82,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=88.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 178,
+      "name": "episode-20261211-154646-508daedf",
+      "frames": 53,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=37.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 179,
+      "name": "episode-20261211-154832-0b13ce0f",
+      "frames": 55,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=38.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 180,
+      "name": "episode-20261211-154849-98358cb1",
+      "frames": 46,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=35.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 181,
+      "name": "episode-20261211-154901-b3890e76",
+      "frames": 63,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=65.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 182,
+      "name": "episode-20261211-154945-bd7107bd",
+      "frames": 100,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=67.5deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 183,
+      "name": "episode-20261211-155003-26c2ae83",
+      "frames": 46,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=31.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 188,
+      "name": "episode-20261211-155259-966a9e1f",
+      "frames": 89,
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=77.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 189,
+      "name": "episode-20261214-121026-fca38eb1",
+      "frames": 68,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=61.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 193,
+      "name": "episode-20261214-121150-d868ef9e",
+      "frames": 67,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=60.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 198,
+      "name": "episode-20261214-121402-ab674f5d",
+      "frames": 58,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=52.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 199,
+      "name": "episode-20261214-121444-3aeda50c",
+      "frames": 77,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=57.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 200,
+      "name": "episode-20261214-121457-332c734d",
+      "frames": 54,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=38.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 205,
+      "name": "episode-20261214-125005-a3250cca",
+      "frames": 61,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=38.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 209,
+      "name": "episode-20261214-125123-99cbff33",
+      "frames": 98,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=77.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 210,
+      "name": "episode-20261214-125142-f14b039a",
+      "frames": 84,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=51.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 211,
+      "name": "episode-20261214-125200-5e5e67ea",
+      "frames": 115,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=95.2deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 212,
+      "name": "episode-20261214-125221-dc74987c",
+      "frames": 105,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=89.6deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 213,
+      "name": "episode-20261214-125238-f208f04d",
+      "frames": 105,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=89.5deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 214,
+      "name": "episode-20261214-125423-17ed459e",
+      "frames": 121,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=80.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 215,
+      "name": "episode-20261214-125536-646046ec",
+      "frames": 127,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=96.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 216,
+      "name": "episode-20261214-125558-5fd57671",
+      "frames": 101,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=86.4deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 219,
+      "name": "episode-20261214-125735-d075142d",
+      "frames": 80,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=50.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 222,
+      "name": "episode-20261214-125905-291c2ea7",
+      "frames": 91,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=29.0deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 223,
+      "name": "episode-20261214-130101-b5a3a060",
+      "frames": 121,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=96.4deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 225,
+      "name": "episode-20261214-130238-7ef7b44d",
+      "frames": 82,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=72.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 226,
+      "name": "episode-20261214-130308-eb8a678c",
+      "frames": 84,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=52.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 227,
+      "name": "episode-20261214-130330-39edd076",
+      "frames": 130,
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=83.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 229,
+      "name": "episode-20261214-131027-9e135240",
+      "frames": 92,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=88.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 230,
+      "name": "episode-20261214-131048-ebb9140d",
+      "frames": 99,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=71.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 231,
+      "name": "episode-20261214-131107-3359c344",
+      "frames": 79,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=67.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 232,
+      "name": "episode-20261214-131119-f29eccfe",
+      "frames": 81,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=54.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 233,
+      "name": "episode-20261214-131207-607a8d8d",
+      "frames": 78,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=40.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 234,
+      "name": "episode-20261214-131257-896f669b",
+      "frames": 99,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=38.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 240,
+      "name": "episode-20261214-131545-81528a93",
+      "frames": 140,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=85.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 241,
+      "name": "episode-20261214-131604-b2853d31",
+      "frames": 138,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=93.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 243,
+      "name": "episode-20261214-131643-fd31f69b",
+      "frames": 124,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=95.0deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 244,
+      "name": "episode-20261214-131814-9d31b80d",
+      "frames": 76,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=31.6deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 245,
+      "name": "episode-20261214-132013-a67a9d0e",
+      "frames": 116,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=90.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 246,
+      "name": "episode-20261214-132034-56aee913",
+      "frames": 112,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=96.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 247,
+      "name": "episode-20261214-132108-deed9f93",
+      "frames": 71,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=41.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 248,
+      "name": "episode-20261214-132130-b57b718a",
+      "frames": 116,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=85.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 252,
+      "name": "episode-20261214-132232-7472da09",
+      "frames": 120,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=91.2deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 253,
+      "name": "episode-20261214-132248-a8a5113a",
+      "frames": 77,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=91.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 258,
+      "name": "episode-20261214-132559-31717f1e",
+      "frames": 113,
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=84.5deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 259,
+      "name": "episode-20261214-132735-c4738a3e",
+      "frames": 84,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=66.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 260,
+      "name": "episode-20261214-132749-b67abaa8",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=60.4deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 262,
+      "name": "episode-20261214-132821-1e0e4d0e",
+      "frames": 76,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=51.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 266,
+      "name": "episode-20261214-132954-5b8e0e18",
+      "frames": 71,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=34.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 271,
+      "name": "episode-20261214-133156-61cbfae8",
+      "frames": 107,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=86.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 273,
+      "name": "episode-20261214-133232-791a6013",
+      "frames": 117,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=87.5deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 276,
+      "name": "episode-20261214-133521-8604bfc0",
+      "frames": 113,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=61.1deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 278,
+      "name": "episode-20261214-133729-7a2f6326",
+      "frames": 93,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=78.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 280,
+      "name": "episode-20261214-133825-3be11e49",
+      "frames": 121,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=105.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 281,
+      "name": "episode-20261214-133917-a75ee21a",
+      "frames": 127,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=101.0deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 282,
+      "name": "episode-20261214-134023-577f5094",
+      "frames": 114,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=101.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 283,
+      "name": "episode-20261214-134043-3e01446a",
+      "frames": 102,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=83.5deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 284,
+      "name": "episode-20261214-134107-630099c2",
+      "frames": 90,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=77.4deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 286,
+      "name": "episode-20261214-134134-9a9f7201",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=43.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 288,
+      "name": "episode-20261214-134225-51b55466",
+      "frames": 65,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=68.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 289,
+      "name": "episode-20261214-134319-0bccaad1",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=84.5deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 290,
+      "name": "episode-20261214-134436-c0c8382e",
+      "frames": 104,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=87.0deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 291,
+      "name": "episode-20261214-134457-f0325a32",
+      "frames": 104,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=86.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 292,
+      "name": "episode-20261214-134517-e1d32e60",
+      "frames": 107,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=114.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 294,
+      "name": "episode-20261214-134918-9f36a3c2",
+      "frames": 101,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=79.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 295,
+      "name": "episode-20261214-135011-3f185c45",
+      "frames": 76,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=86.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 296,
+      "name": "episode-20261214-135026-1ea77c17",
+      "frames": 72,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=68.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 298,
+      "name": "episode-20261214-135212-b91a0924",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=73.8deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 299,
+      "name": "episode-20261214-135228-c40cb751",
+      "frames": 70,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=53.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 300,
+      "name": "episode-20261214-135247-d00c2ff9",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=33.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 301,
+      "name": "episode-20261214-135300-38bb4408",
+      "frames": 76,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=46.9deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 309,
+      "name": "episode-20261214-135755-a37059ab",
+      "frames": 107,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=90.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 310,
+      "name": "episode-20261214-135829-53d137db",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=82.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 311,
+      "name": "episode-20261214-135912-5bfcd9ff",
+      "frames": 118,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=98.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 312,
+      "name": "episode-20261214-135932-c8ba83ad",
+      "frames": 99,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=76.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 313,
+      "name": "episode-20261214-140013-a3b5c1cf",
+      "frames": 123,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=96.4deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 314,
+      "name": "episode-20261214-140036-a71701ed",
+      "frames": 115,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=111.3deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 317,
+      "name": "episode-20261214-140242-a0b09638",
+      "frames": 93,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=62.7deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 318,
+      "name": "episode-20261214-140300-d4d66686",
+      "frames": 83,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=49.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 319,
+      "name": "episode-20261214-140322-16d822f8",
+      "frames": 85,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=44.3deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 321,
+      "name": "episode-20261214-140500-75ff314a",
+      "frames": 119,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=95.9deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 322,
+      "name": "episode-20261214-140520-7fb4fac6",
+      "frames": 109,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=91.8deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 323,
+      "name": "episode-20261214-140708-d4e66b91",
+      "frames": 85,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=77.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 324,
+      "name": "episode-20261214-140725-981e5729",
+      "frames": 71,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=66.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 325,
+      "name": "episode-20261214-140741-9feed5b3",
+      "frames": 68,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=31.1deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 328,
+      "name": "episode-20261214-140828-132a195d",
+      "frames": 71,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=47.2deg, reversal=False)"
+      ]
+    },
+    {
+      "number": 329,
+      "name": "episode-20261214-140846-9702fd0b",
+      "frames": 119,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=84.7deg, reversal=True)"
+      ]
+    },
+    {
+      "number": 330,
+      "name": "episode-20261214-140902-2112a1dd",
+      "frames": 107,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "reasons": [
+        "spin/search approach (max_abs_dJ1=108.3deg, reversal=True)"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "split": "train",
+      "class_id": "cube",
+      "specimen_id": "cyan",
+      "count": 18
+    },
+    {
+      "split": "train",
+      "class_id": "cube",
+      "specimen_id": "purple",
+      "count": 7
+    },
+    {
+      "split": "train",
+      "class_id": "cube",
+      "specimen_id": "wood",
+      "count": 10
+    },
+    {
+      "split": "train",
+      "class_id": "eraser",
+      "specimen_id": "green",
+      "count": 7
+    },
+    {
+      "split": "train",
+      "class_id": "eraser",
+      "specimen_id": "purple",
+      "count": 10
+    },
+    {
+      "split": "train",
+      "class_id": "glue_stick",
+      "specimen_id": "big",
+      "count": 10
+    },
+    {
+      "split": "train",
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "count": 10
+    },
+    {
+      "split": "train",
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "count": 9
+    },
+    {
+      "split": "train",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "count": 11
+    }
+  ]
+}

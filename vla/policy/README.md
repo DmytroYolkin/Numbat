@@ -43,17 +43,17 @@ SmolVLA inference, so run `numbat-vla-policy` on a **CUDA GPU laptop** on the sa
 ROS `numbat_vla_adapter` over TCP.
 
 ### 1. Download the trained checkpoint (never commit weights to Git)
-Download `smolvla-pick-full-4class-20261214-193151-step010000.zip` from the GitHub Release **`vla-pick-full-10k-20261214`**
+Download `smolvla-pick-wrist-92-20261215-105208-wrist-5k-step005000.zip` from the GitHub Release **`vla-pick-wrist-5k-20261215`**
 and extract it into the git-ignored `outputs/` directory (see [the training report](../train/smolvla-pick-2026-12-14-report.md) for metrics):
 
 ```powershell
-mkdir outputs\smolvla-pick-full\20261214-193151 -Force
-gh release download vla-pick-full-10k-20261214 -p "smolvla-pick-full-4class-20261214-193151-step010000.zip" -D outputs\smolvla-pick-full\20261214-193151
-Expand-Archive outputs\smolvla-pick-full\20261214-193151\smolvla-pick-full-4class-20261214-193151-step010000.zip -DestinationPath outputs\smolvla-pick-full\20261214-193151
+mkdir outputs\smolvla-pick-wrist\20261215-105208-wrist-5k -Force
+gh release download vla-pick-wrist-5k-20261215 -p "smolvla-pick-wrist-92-20261215-105208-wrist-5k-step005000.zip" -D outputs\smolvla-pick-wrist\20261215-105208-wrist-5k
+Expand-Archive outputs\smolvla-pick-wrist\20261215-105208-wrist-5k\smolvla-pick-wrist-92-20261215-105208-wrist-5k-step005000.zip -DestinationPath outputs\smolvla-pick-wrist\20261215-105208-wrist-5k
 ```
 
-This should leave `outputs/smolvla-pick-full/20261214-193151/pretrained_model/` containing `adapter_model.safetensors`,
-`adapter_config.json`, `config.json`, pre/post-processor configs, and `train_config.json`.
+This should leave `outputs/smolvla-pick-wrist/20261215-105208-wrist-5k/pretrained_model/` containing `adapter_model.safetensors`,
+`adapter_config.json`, `config.json`, pre/post-processor configs, `tokenizer/`, and `train_config.json`.
 
 ### 2. Start the policy server on the GPU laptop
 ```bash
@@ -61,7 +61,8 @@ uv sync --frozen --extra cu126 --project vla/env/train
 uv run --frozen --no-sync --project vla/env/train pip install -e vla/policy --no-deps
 uv run --frozen --no-sync --project vla/env/train numbat-vla-policy \
   --policy smolvla \
-  --checkpoint outputs/smolvla-pick-full/20261214-193151/pretrained_model \
+  --checkpoint outputs/smolvla-pick-wrist/20261215-105208-wrist-5k/pretrained_model \
+  --chunk-steps 10 \
   --endpoint tcp://0.0.0.0:5571
 ```
 *(Allow inbound TCP port `5571` in Windows Firewall if prompted.)*
