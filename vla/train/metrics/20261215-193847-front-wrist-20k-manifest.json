@@ -1,0 +1,1922 @@
+{
+  "active_episodes": 192,
+  "cameras": [
+    "wrist"
+  ],
+  "max_adj_jump_deg_threshold": 45.0,
+  "accepted": [
+    {
+      "episode_index": 0,
+      "name": "episode-20261211-153431-f26c3807",
+      "origin": "direct_21_zip",
+      "frames": 52,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 14.59
+    },
+    {
+      "episode_index": 1,
+      "name": "episode-20261211-153440-6e1f35e1",
+      "origin": "direct_21_zip",
+      "frames": 41,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.11
+    },
+    {
+      "episode_index": 2,
+      "name": "episode-20261211-153448-9c8bf34b",
+      "origin": "direct_21_zip",
+      "frames": 42,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 7.3
+    },
+    {
+      "episode_index": 3,
+      "name": "episode-20261211-153500-76a183c2",
+      "origin": "direct_21_zip",
+      "frames": 52,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.68
+    },
+    {
+      "episode_index": 4,
+      "name": "episode-20261211-153511-b2fbe943",
+      "origin": "direct_21_zip",
+      "frames": 52,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.75
+    },
+    {
+      "episode_index": 5,
+      "name": "episode-20261211-153528-384448ce",
+      "origin": "direct_21_zip",
+      "frames": 45,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.49
+    },
+    {
+      "episode_index": 6,
+      "name": "episode-20261211-153548-4ef82a0e",
+      "origin": "direct_21_zip",
+      "frames": 48,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 21.62
+    },
+    {
+      "episode_index": 7,
+      "name": "episode-20261211-154410-56f416c4",
+      "origin": "direct_21_zip",
+      "frames": 44,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.76
+    },
+    {
+      "episode_index": 8,
+      "name": "episode-20261211-154449-97a999be",
+      "origin": "direct_21_zip",
+      "frames": 38,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.19
+    },
+    {
+      "episode_index": 9,
+      "name": "episode-20261211-154635-d1fbc063",
+      "origin": "direct_21_zip",
+      "frames": 55,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.66
+    },
+    {
+      "episode_index": 10,
+      "name": "episode-20261214-132805-f1929321",
+      "origin": "direct_21_zip",
+      "frames": 64,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.05
+    },
+    {
+      "episode_index": 11,
+      "name": "episode-20261214-132914-1347ec4b",
+      "origin": "direct_21_zip",
+      "frames": 71,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.34
+    },
+    {
+      "episode_index": 12,
+      "name": "episode-20261214-132931-6a030c2e",
+      "origin": "direct_21_zip",
+      "frames": 117,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.19
+    },
+    {
+      "episode_index": 13,
+      "name": "episode-20261214-133009-c8cbd24b",
+      "origin": "direct_21_zip",
+      "frames": 72,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.25
+    },
+    {
+      "episode_index": 14,
+      "name": "episode-20261214-133042-09aa78e6",
+      "origin": "direct_21_zip",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.84
+    },
+    {
+      "episode_index": 15,
+      "name": "episode-20261214-133058-d3e4fc63",
+      "origin": "direct_21_zip",
+      "frames": 78,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 14.24
+    },
+    {
+      "episode_index": 16,
+      "name": "episode-20261214-133309-74d05e97",
+      "origin": "direct_21_zip",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.97
+    },
+    {
+      "episode_index": 17,
+      "name": "episode-20261214-133321-5b564ce4",
+      "origin": "direct_21_zip",
+      "frames": 67,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.73
+    },
+    {
+      "episode_index": 18,
+      "name": "episode-20261214-134120-ab9a0028",
+      "origin": "direct_21_zip",
+      "frames": 57,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.91
+    },
+    {
+      "episode_index": 19,
+      "name": "episode-20261214-134207-c173c5a0",
+      "origin": "direct_21_zip",
+      "frames": 60,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.8
+    },
+    {
+      "episode_index": 20,
+      "name": "episode-20261214-134727-07287c5e",
+      "origin": "direct_21_zip",
+      "frames": 79,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.1
+    },
+    {
+      "episode_index": 21,
+      "name": "episode-20261215-125502-da2fa187",
+      "origin": "front_171_20261215",
+      "frames": 104,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 7.82
+    },
+    {
+      "episode_index": 22,
+      "name": "episode-20261215-125517-c9b1a067",
+      "origin": "front_171_20261215",
+      "frames": 89,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.82
+    },
+    {
+      "episode_index": 23,
+      "name": "episode-20261215-125532-81e32561",
+      "origin": "front_171_20261215",
+      "frames": 90,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.01
+    },
+    {
+      "episode_index": 24,
+      "name": "episode-20261215-125651-433a9b2c",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.66
+    },
+    {
+      "episode_index": 25,
+      "name": "episode-20261215-125738-f8c0e220",
+      "origin": "front_171_20261215",
+      "frames": 98,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.14
+    },
+    {
+      "episode_index": 26,
+      "name": "episode-20261215-125754-a5c83427",
+      "origin": "front_171_20261215",
+      "frames": 104,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 20.92
+    },
+    {
+      "episode_index": 27,
+      "name": "episode-20261215-125812-84525dc7",
+      "origin": "front_171_20261215",
+      "frames": 92,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.38
+    },
+    {
+      "episode_index": 28,
+      "name": "episode-20261215-125827-47893ecb",
+      "origin": "front_171_20261215",
+      "frames": 94,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.44
+    },
+    {
+      "episode_index": 29,
+      "name": "episode-20261215-125903-23795c77",
+      "origin": "front_171_20261215",
+      "frames": 99,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.21
+    },
+    {
+      "episode_index": 30,
+      "name": "episode-20261215-125919-c43be14b",
+      "origin": "front_171_20261215",
+      "frames": 92,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.86
+    },
+    {
+      "episode_index": 31,
+      "name": "episode-20261215-125955-d85b9c9e",
+      "origin": "front_171_20261215",
+      "frames": 111,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.41
+    },
+    {
+      "episode_index": 32,
+      "name": "episode-20261215-130011-da416122",
+      "origin": "front_171_20261215",
+      "frames": 103,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.93
+    },
+    {
+      "episode_index": 33,
+      "name": "episode-20261215-130025-b5e6b1e7",
+      "origin": "front_171_20261215",
+      "frames": 93,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.19
+    },
+    {
+      "episode_index": 34,
+      "name": "episode-20261215-130047-02d662a2",
+      "origin": "front_171_20261215",
+      "frames": 115,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.28
+    },
+    {
+      "episode_index": 35,
+      "name": "episode-20261215-130140-80c2abd2",
+      "origin": "front_171_20261215",
+      "frames": 100,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.41
+    },
+    {
+      "episode_index": 36,
+      "name": "episode-20261215-130156-48d343e6",
+      "origin": "front_171_20261215",
+      "frames": 99,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.68
+    },
+    {
+      "episode_index": 37,
+      "name": "episode-20261215-130213-c7dccd7a",
+      "origin": "front_171_20261215",
+      "frames": 111,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.31
+    },
+    {
+      "episode_index": 38,
+      "name": "episode-20261215-130232-b924a6cf",
+      "origin": "front_171_20261215",
+      "frames": 94,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.49
+    },
+    {
+      "episode_index": 39,
+      "name": "episode-20261215-130249-8343c8a9",
+      "origin": "front_171_20261215",
+      "frames": 92,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 21.97
+    },
+    {
+      "episode_index": 40,
+      "name": "episode-20261215-130306-b8bf4f79",
+      "origin": "front_171_20261215",
+      "frames": 73,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.61
+    },
+    {
+      "episode_index": 41,
+      "name": "episode-20261215-130320-d4b5c84c",
+      "origin": "front_171_20261215",
+      "frames": 92,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.79
+    },
+    {
+      "episode_index": 42,
+      "name": "episode-20261215-130337-f66e1539",
+      "origin": "front_171_20261215",
+      "frames": 97,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.14
+    },
+    {
+      "episode_index": 43,
+      "name": "episode-20261215-130700-0af06d29",
+      "origin": "front_171_20261215",
+      "frames": 108,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.85
+    },
+    {
+      "episode_index": 44,
+      "name": "episode-20261215-130716-e44cd10d",
+      "origin": "front_171_20261215",
+      "frames": 95,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.66
+    },
+    {
+      "episode_index": 45,
+      "name": "episode-20261215-130735-9a88cd16",
+      "origin": "front_171_20261215",
+      "frames": 97,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.23
+    },
+    {
+      "episode_index": 46,
+      "name": "episode-20261215-130809-a4817b89",
+      "origin": "front_171_20261215",
+      "frames": 90,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.5
+    },
+    {
+      "episode_index": 47,
+      "name": "episode-20261215-130826-8baf2c1b",
+      "origin": "front_171_20261215",
+      "frames": 110,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.31
+    },
+    {
+      "episode_index": 48,
+      "name": "episode-20261215-130843-723f9453",
+      "origin": "front_171_20261215",
+      "frames": 88,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.73
+    },
+    {
+      "episode_index": 49,
+      "name": "episode-20261215-131007-7757c74b",
+      "origin": "front_171_20261215",
+      "frames": 93,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.29
+    },
+    {
+      "episode_index": 50,
+      "name": "episode-20261215-131023-63b572d0",
+      "origin": "front_171_20261215",
+      "frames": 95,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.59
+    },
+    {
+      "episode_index": 51,
+      "name": "episode-20261215-131119-dfcc4ae2",
+      "origin": "front_171_20261215",
+      "frames": 95,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.05
+    },
+    {
+      "episode_index": 52,
+      "name": "episode-20261215-131137-150423b1",
+      "origin": "front_171_20261215",
+      "frames": 96,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 21.88
+    },
+    {
+      "episode_index": 53,
+      "name": "episode-20261215-131159-f8422adf",
+      "origin": "front_171_20261215",
+      "frames": 115,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.96
+    },
+    {
+      "episode_index": 54,
+      "name": "episode-20261215-131215-caa485cf",
+      "origin": "front_171_20261215",
+      "frames": 85,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.35
+    },
+    {
+      "episode_index": 55,
+      "name": "episode-20261215-131232-c470caa0",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.88
+    },
+    {
+      "episode_index": 56,
+      "name": "episode-20261215-131248-e1e995f4",
+      "origin": "front_171_20261215",
+      "frames": 107,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.58
+    },
+    {
+      "episode_index": 57,
+      "name": "episode-20261215-131306-527eb170",
+      "origin": "front_171_20261215",
+      "frames": 85,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 21.8
+    },
+    {
+      "episode_index": 58,
+      "name": "episode-20261215-131329-e2d07f48",
+      "origin": "front_171_20261215",
+      "frames": 87,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.77
+    },
+    {
+      "episode_index": 59,
+      "name": "episode-20261215-131349-62c0b0e2",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.85
+    },
+    {
+      "episode_index": 60,
+      "name": "episode-20261215-131431-bbba6286",
+      "origin": "front_171_20261215",
+      "frames": 96,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.17
+    },
+    {
+      "episode_index": 61,
+      "name": "episode-20261215-131447-b3d2d4a7",
+      "origin": "front_171_20261215",
+      "frames": 83,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.66
+    },
+    {
+      "episode_index": 62,
+      "name": "episode-20261215-131507-82abe45e",
+      "origin": "front_171_20261215",
+      "frames": 102,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 21.71
+    },
+    {
+      "episode_index": 63,
+      "name": "episode-20261215-131532-1339fcc2",
+      "origin": "front_171_20261215",
+      "frames": 88,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.24
+    },
+    {
+      "episode_index": 64,
+      "name": "episode-20261215-131549-dc2b1f3c",
+      "origin": "front_171_20261215",
+      "frames": 100,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.3
+    },
+    {
+      "episode_index": 65,
+      "name": "episode-20261215-131627-0a2aafb2",
+      "origin": "front_171_20261215",
+      "frames": 81,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.45
+    },
+    {
+      "episode_index": 66,
+      "name": "episode-20261215-131646-6867b30c",
+      "origin": "front_171_20261215",
+      "frames": 87,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.43
+    },
+    {
+      "episode_index": 67,
+      "name": "episode-20261215-131701-5a5f06b4",
+      "origin": "front_171_20261215",
+      "frames": 83,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.32
+    },
+    {
+      "episode_index": 68,
+      "name": "episode-20261215-131716-3c85d9ee",
+      "origin": "front_171_20261215",
+      "frames": 76,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.93
+    },
+    {
+      "episode_index": 69,
+      "name": "episode-20261215-131803-cb72e9c0",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.99
+    },
+    {
+      "episode_index": 70,
+      "name": "episode-20261215-131822-de735813",
+      "origin": "front_171_20261215",
+      "frames": 78,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.76
+    },
+    {
+      "episode_index": 71,
+      "name": "episode-20261215-131837-05efb3d5",
+      "origin": "front_171_20261215",
+      "frames": 76,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.33
+    },
+    {
+      "episode_index": 72,
+      "name": "episode-20261215-131852-8a4e9566",
+      "origin": "front_171_20261215",
+      "frames": 74,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.96
+    },
+    {
+      "episode_index": 73,
+      "name": "episode-20261215-131909-9c3c83cf",
+      "origin": "front_171_20261215",
+      "frames": 91,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.09
+    },
+    {
+      "episode_index": 74,
+      "name": "episode-20261215-131924-d7d59928",
+      "origin": "front_171_20261215",
+      "frames": 74,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.05
+    },
+    {
+      "episode_index": 75,
+      "name": "episode-20261215-131940-d59f8a61",
+      "origin": "front_171_20261215",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 21.71
+    },
+    {
+      "episode_index": 76,
+      "name": "episode-20261215-132037-6ad3b068",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 7.81
+    },
+    {
+      "episode_index": 77,
+      "name": "episode-20261215-132053-68ffdea3",
+      "origin": "front_171_20261215",
+      "frames": 81,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.4
+    },
+    {
+      "episode_index": 78,
+      "name": "episode-20261215-132108-ff9ce4c2",
+      "origin": "front_171_20261215",
+      "frames": 81,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.59
+    },
+    {
+      "episode_index": 79,
+      "name": "episode-20261215-132124-0dfa7a03",
+      "origin": "front_171_20261215",
+      "frames": 90,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.12
+    },
+    {
+      "episode_index": 80,
+      "name": "episode-20261215-132139-647ef5e2",
+      "origin": "front_171_20261215",
+      "frames": 95,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.09
+    },
+    {
+      "episode_index": 81,
+      "name": "episode-20261215-132155-afc1c3b0",
+      "origin": "front_171_20261215",
+      "frames": 97,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.33
+    },
+    {
+      "episode_index": 82,
+      "name": "episode-20261215-132242-c1c76022",
+      "origin": "front_171_20261215",
+      "frames": 98,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.08
+    },
+    {
+      "episode_index": 83,
+      "name": "episode-20261215-132305-f8c404f3",
+      "origin": "front_171_20261215",
+      "frames": 92,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.7
+    },
+    {
+      "episode_index": 84,
+      "name": "episode-20261215-132321-667f6c5b",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.33
+    },
+    {
+      "episode_index": 85,
+      "name": "episode-20261215-132335-13956b0a",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.86
+    },
+    {
+      "episode_index": 86,
+      "name": "episode-20261215-132351-9c7842f9",
+      "origin": "front_171_20261215",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.94
+    },
+    {
+      "episode_index": 87,
+      "name": "episode-20261215-132406-82be69e7",
+      "origin": "front_171_20261215",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.93
+    },
+    {
+      "episode_index": 88,
+      "name": "episode-20261215-132421-5af98a19",
+      "origin": "front_171_20261215",
+      "frames": 87,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.29
+    },
+    {
+      "episode_index": 89,
+      "name": "episode-20261215-132531-fdd8fbb1",
+      "origin": "front_171_20261215",
+      "frames": 95,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 23.03
+    },
+    {
+      "episode_index": 90,
+      "name": "episode-20261215-132549-fe7d982e",
+      "origin": "front_171_20261215",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.55
+    },
+    {
+      "episode_index": 91,
+      "name": "episode-20261215-132603-2090726d",
+      "origin": "front_171_20261215",
+      "frames": 85,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.5
+    },
+    {
+      "episode_index": 92,
+      "name": "episode-20261215-132618-58c41bfc",
+      "origin": "front_171_20261215",
+      "frames": 75,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.76
+    },
+    {
+      "episode_index": 93,
+      "name": "episode-20261215-132633-3ed7b725",
+      "origin": "front_171_20261215",
+      "frames": 92,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.33
+    },
+    {
+      "episode_index": 94,
+      "name": "episode-20261215-132702-e9371d88",
+      "origin": "front_171_20261215",
+      "frames": 85,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.85
+    },
+    {
+      "episode_index": 95,
+      "name": "episode-20261215-132717-f0565863",
+      "origin": "front_171_20261215",
+      "frames": 91,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.26
+    },
+    {
+      "episode_index": 96,
+      "name": "episode-20261215-132734-7842969a",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.57
+    },
+    {
+      "episode_index": 97,
+      "name": "episode-20261215-132750-b25ecc9f",
+      "origin": "front_171_20261215",
+      "frames": 77,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 21.89
+    },
+    {
+      "episode_index": 98,
+      "name": "episode-20261215-132806-61fd697e",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.93
+    },
+    {
+      "episode_index": 99,
+      "name": "episode-20261215-132830-7c1dbd9b",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.58
+    },
+    {
+      "episode_index": 100,
+      "name": "episode-20261215-132900-f86a7c2c",
+      "origin": "front_171_20261215",
+      "frames": 89,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.77
+    },
+    {
+      "episode_index": 101,
+      "name": "episode-20261215-132915-fa568fe5",
+      "origin": "front_171_20261215",
+      "frames": 83,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.96
+    },
+    {
+      "episode_index": 102,
+      "name": "episode-20261215-133043-18df23b5",
+      "origin": "front_171_20261215",
+      "frames": 90,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.44
+    },
+    {
+      "episode_index": 103,
+      "name": "episode-20261215-133100-ab147ffe",
+      "origin": "front_171_20261215",
+      "frames": 87,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.41
+    },
+    {
+      "episode_index": 104,
+      "name": "episode-20261215-133305-d70f51d5",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.78
+    },
+    {
+      "episode_index": 105,
+      "name": "episode-20261215-133403-ae5ddcd5",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.17
+    },
+    {
+      "episode_index": 106,
+      "name": "episode-20261215-133552-f381c7ed",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 26.37
+    },
+    {
+      "episode_index": 107,
+      "name": "episode-20261215-133607-6be3abd7",
+      "origin": "front_171_20261215",
+      "frames": 78,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 8.34
+    },
+    {
+      "episode_index": 108,
+      "name": "episode-20261215-133623-6a313447",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.68
+    },
+    {
+      "episode_index": 109,
+      "name": "episode-20261215-133637-200f52fa",
+      "origin": "front_171_20261215",
+      "frames": 84,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.84
+    },
+    {
+      "episode_index": 110,
+      "name": "episode-20261215-133651-1c831262",
+      "origin": "front_171_20261215",
+      "frames": 81,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 22.94
+    },
+    {
+      "episode_index": 111,
+      "name": "episode-20261215-133752-6b40d248",
+      "origin": "front_171_20261215",
+      "frames": 87,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 24.79
+    },
+    {
+      "episode_index": 112,
+      "name": "episode-20261215-133805-6557b8bc",
+      "origin": "front_171_20261215",
+      "frames": 77,
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "split": "train",
+      "max_adj_jump_deg": 25.32
+    },
+    {
+      "episode_index": 113,
+      "name": "episode-20261215-133924-ad1f1aa4",
+      "origin": "front_171_20261215",
+      "frames": 78,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.26
+    },
+    {
+      "episode_index": 114,
+      "name": "episode-20261215-133938-cb5a9470",
+      "origin": "front_171_20261215",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 25.32
+    },
+    {
+      "episode_index": 115,
+      "name": "episode-20261215-133951-1e68d6a2",
+      "origin": "front_171_20261215",
+      "frames": 72,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.11
+    },
+    {
+      "episode_index": 116,
+      "name": "episode-20261215-134008-8d454a58",
+      "origin": "front_171_20261215",
+      "frames": 87,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.5
+    },
+    {
+      "episode_index": 117,
+      "name": "episode-20261215-134021-ac1e21ee",
+      "origin": "front_171_20261215",
+      "frames": 75,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 26.46
+    },
+    {
+      "episode_index": 118,
+      "name": "episode-20261215-134035-b406a8f6",
+      "origin": "front_171_20261215",
+      "frames": 78,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.68
+    },
+    {
+      "episode_index": 119,
+      "name": "episode-20261215-134049-a582ec36",
+      "origin": "front_171_20261215",
+      "frames": 77,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 24.96
+    },
+    {
+      "episode_index": 120,
+      "name": "episode-20261215-134103-992bc75d",
+      "origin": "front_171_20261215",
+      "frames": 81,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.68
+    },
+    {
+      "episode_index": 121,
+      "name": "episode-20261215-134234-17534109",
+      "origin": "front_171_20261215",
+      "frames": 93,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.94
+    },
+    {
+      "episode_index": 122,
+      "name": "episode-20261215-134252-fc2c01ea",
+      "origin": "front_171_20261215",
+      "frames": 120,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 7.72
+    },
+    {
+      "episode_index": 123,
+      "name": "episode-20261215-134311-5fde7d27",
+      "origin": "front_171_20261215",
+      "frames": 113,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.76
+    },
+    {
+      "episode_index": 124,
+      "name": "episode-20261215-134407-c2867cd3",
+      "origin": "front_171_20261215",
+      "frames": 84,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.94
+    },
+    {
+      "episode_index": 125,
+      "name": "episode-20261215-134449-d7d8cff2",
+      "origin": "front_171_20261215",
+      "frames": 81,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.0
+    },
+    {
+      "episode_index": 126,
+      "name": "episode-20261215-134531-83989258",
+      "origin": "front_171_20261215",
+      "frames": 84,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 24.96
+    },
+    {
+      "episode_index": 127,
+      "name": "episode-20261215-134546-5d21340c",
+      "origin": "front_171_20261215",
+      "frames": 91,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 21.27
+    },
+    {
+      "episode_index": 128,
+      "name": "episode-20261215-134603-1ece7845",
+      "origin": "front_171_20261215",
+      "frames": 97,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 7.91
+    },
+    {
+      "episode_index": 129,
+      "name": "episode-20261215-134619-e147b8ea",
+      "origin": "front_171_20261215",
+      "frames": 88,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.77
+    },
+    {
+      "episode_index": 130,
+      "name": "episode-20261215-134725-44032e61",
+      "origin": "front_171_20261215",
+      "frames": 83,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.43
+    },
+    {
+      "episode_index": 131,
+      "name": "episode-20261215-134747-38710ad7",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.2
+    },
+    {
+      "episode_index": 132,
+      "name": "episode-20261215-134803-2b18ba4e",
+      "origin": "front_171_20261215",
+      "frames": 88,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.12
+    },
+    {
+      "episode_index": 133,
+      "name": "episode-20261215-134817-b97376d3",
+      "origin": "front_171_20261215",
+      "frames": 81,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.59
+    },
+    {
+      "episode_index": 134,
+      "name": "episode-20261215-134833-77d07115",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.03
+    },
+    {
+      "episode_index": 135,
+      "name": "episode-20261215-134848-f489ac24",
+      "origin": "front_171_20261215",
+      "frames": 78,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.2
+    },
+    {
+      "episode_index": 136,
+      "name": "episode-20261215-134904-27ffff25",
+      "origin": "front_171_20261215",
+      "frames": 95,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 27.77
+    },
+    {
+      "episode_index": 137,
+      "name": "episode-20261215-135123-5fe69714",
+      "origin": "front_171_20261215",
+      "frames": 95,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.94
+    },
+    {
+      "episode_index": 138,
+      "name": "episode-20261215-135149-299efc51",
+      "origin": "front_171_20261215",
+      "frames": 79,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 27.42
+    },
+    {
+      "episode_index": 139,
+      "name": "episode-20261215-135203-64cffc2a",
+      "origin": "front_171_20261215",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 25.66
+    },
+    {
+      "episode_index": 140,
+      "name": "episode-20261215-135216-80028509",
+      "origin": "front_171_20261215",
+      "frames": 85,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.59
+    },
+    {
+      "episode_index": 141,
+      "name": "episode-20261215-135249-7bb30ad6",
+      "origin": "front_171_20261215",
+      "frames": 90,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.44
+    },
+    {
+      "episode_index": 142,
+      "name": "episode-20261215-135336-8b4f7535",
+      "origin": "front_171_20261215",
+      "frames": 109,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 7.82
+    },
+    {
+      "episode_index": 143,
+      "name": "episode-20261215-135459-fcc082a1",
+      "origin": "front_171_20261215",
+      "frames": 95,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.68
+    },
+    {
+      "episode_index": 144,
+      "name": "episode-20261215-135514-d6983c3e",
+      "origin": "front_171_20261215",
+      "frames": 77,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 25.05
+    },
+    {
+      "episode_index": 145,
+      "name": "episode-20261215-135532-dd95621b",
+      "origin": "front_171_20261215",
+      "frames": 106,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 9.41
+    },
+    {
+      "episode_index": 146,
+      "name": "episode-20261215-135628-26142cce",
+      "origin": "front_171_20261215",
+      "frames": 76,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.38
+    },
+    {
+      "episode_index": 147,
+      "name": "episode-20261215-135719-377660ad",
+      "origin": "front_171_20261215",
+      "frames": 94,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.2
+    },
+    {
+      "episode_index": 148,
+      "name": "episode-20261215-135739-0ebc2ddf",
+      "origin": "front_171_20261215",
+      "frames": 79,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 19.16
+    },
+    {
+      "episode_index": 149,
+      "name": "episode-20261215-135753-c2e20d3f",
+      "origin": "front_171_20261215",
+      "frames": 76,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 26.01
+    },
+    {
+      "episode_index": 150,
+      "name": "episode-20261215-135808-131f4ec3",
+      "origin": "front_171_20261215",
+      "frames": 79,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.76
+    },
+    {
+      "episode_index": 151,
+      "name": "episode-20261215-135825-f982ee1e",
+      "origin": "front_171_20261215",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.67
+    },
+    {
+      "episode_index": 152,
+      "name": "episode-20261215-135841-84783d84",
+      "origin": "front_171_20261215",
+      "frames": 97,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 20.83
+    },
+    {
+      "episode_index": 153,
+      "name": "episode-20261215-135941-d3fc35e9",
+      "origin": "front_171_20261215",
+      "frames": 105,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 25.32
+    },
+    {
+      "episode_index": 154,
+      "name": "episode-20261215-140142-14d88d01",
+      "origin": "front_171_20261215",
+      "frames": 98,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.85
+    },
+    {
+      "episode_index": 155,
+      "name": "episode-20261215-140156-23e1cc3c",
+      "origin": "front_171_20261215",
+      "frames": 79,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 7.21
+    },
+    {
+      "episode_index": 156,
+      "name": "episode-20261215-140212-ad4f1a53",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.5
+    },
+    {
+      "episode_index": 157,
+      "name": "episode-20261215-140227-c5abd079",
+      "origin": "front_171_20261215",
+      "frames": 74,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 24.87
+    },
+    {
+      "episode_index": 158,
+      "name": "episode-20261215-140245-665fc7a2",
+      "origin": "front_171_20261215",
+      "frames": 84,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.35
+    },
+    {
+      "episode_index": 159,
+      "name": "episode-20261215-140305-c94ebbf1",
+      "origin": "front_171_20261215",
+      "frames": 84,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 26.01
+    },
+    {
+      "episode_index": 160,
+      "name": "episode-20261215-140321-1474938e",
+      "origin": "front_171_20261215",
+      "frames": 79,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.86
+    },
+    {
+      "episode_index": 161,
+      "name": "episode-20261215-140444-ccad510c",
+      "origin": "front_171_20261215",
+      "frames": 86,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.7
+    },
+    {
+      "episode_index": 162,
+      "name": "episode-20261215-140502-c690a629",
+      "origin": "front_171_20261215",
+      "frames": 107,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.03
+    },
+    {
+      "episode_index": 163,
+      "name": "episode-20261215-140522-a5486463",
+      "origin": "front_171_20261215",
+      "frames": 90,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.44
+    },
+    {
+      "episode_index": 164,
+      "name": "episode-20261215-140537-221c7da5",
+      "origin": "front_171_20261215",
+      "frames": 84,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 21.53
+    },
+    {
+      "episode_index": 165,
+      "name": "episode-20261215-140554-359477e3",
+      "origin": "front_171_20261215",
+      "frames": 88,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.18
+    },
+    {
+      "episode_index": 166,
+      "name": "episode-20261215-140709-118b85b7",
+      "origin": "front_171_20261215",
+      "frames": 88,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.59
+    },
+    {
+      "episode_index": 167,
+      "name": "episode-20261215-140724-f5503c4a",
+      "origin": "front_171_20261215",
+      "frames": 82,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.53
+    },
+    {
+      "episode_index": 168,
+      "name": "episode-20261215-140740-c06423cc",
+      "origin": "front_171_20261215",
+      "frames": 84,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.56
+    },
+    {
+      "episode_index": 169,
+      "name": "episode-20261215-140754-d75928c3",
+      "origin": "front_171_20261215",
+      "frames": 80,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 25.93
+    },
+    {
+      "episode_index": 170,
+      "name": "episode-20261215-140814-d2705d1f",
+      "origin": "front_171_20261215",
+      "frames": 89,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 26.72
+    },
+    {
+      "episode_index": 171,
+      "name": "episode-20261215-140828-b1413676",
+      "origin": "front_171_20261215",
+      "frames": 87,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 8.69
+    },
+    {
+      "episode_index": 172,
+      "name": "episode-20261215-140844-b75e8b13",
+      "origin": "front_171_20261215",
+      "frames": 94,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 24.87
+    },
+    {
+      "episode_index": 173,
+      "name": "episode-20261215-140916-c4559b8e",
+      "origin": "front_171_20261215",
+      "frames": 74,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.38
+    },
+    {
+      "episode_index": 174,
+      "name": "episode-20261215-140939-b22e2994",
+      "origin": "front_171_20261215",
+      "frames": 77,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.15
+    },
+    {
+      "episode_index": 175,
+      "name": "episode-20261215-141058-50580341",
+      "origin": "front_171_20261215",
+      "frames": 70,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 21.88
+    },
+    {
+      "episode_index": 176,
+      "name": "episode-20261215-141113-d066f0c0",
+      "origin": "front_171_20261215",
+      "frames": 84,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 23.47
+    },
+    {
+      "episode_index": 177,
+      "name": "episode-20261215-141129-871b1767",
+      "origin": "front_171_20261215",
+      "frames": 78,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.67
+    },
+    {
+      "episode_index": 178,
+      "name": "episode-20261215-141144-7af95bc4",
+      "origin": "front_171_20261215",
+      "frames": 77,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 25.66
+    },
+    {
+      "episode_index": 179,
+      "name": "episode-20261215-141315-85eaa68c",
+      "origin": "front_171_20261215",
+      "frames": 102,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 22.24
+    },
+    {
+      "episode_index": 180,
+      "name": "episode-20261215-141343-fcbf3de4",
+      "origin": "front_171_20261215",
+      "frames": 70,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 25.4
+    },
+    {
+      "episode_index": 181,
+      "name": "episode-20261215-141459-0cf67664",
+      "origin": "front_171_20261215",
+      "frames": 96,
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "split": "train",
+      "max_adj_jump_deg": 7.56
+    }
+  ],
+  "excluded": [
+    {
+      "name": "episode-20261215-125722-154760f7",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "reason": "adjacent jump 356.5 deg on J6 at frame 50"
+    },
+    {
+      "name": "episode-20261215-125846-ec6cdc41",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "reason": "adjacent jump 61.8 deg on J4 at frame 68"
+    },
+    {
+      "name": "episode-20261215-130108-6bef2475",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "reason": "adjacent jump 352.8 deg on J6 at frame 44"
+    },
+    {
+      "name": "episode-20261215-130752-3f429055",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "reason": "adjacent jump 356.6 deg on J6 at frame 15"
+    },
+    {
+      "name": "episode-20261215-133117-7ba4d00d",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "reason": "adjacent jump 354.5 deg on J6 at frame 19"
+    },
+    {
+      "name": "episode-20261215-133136-04135d47",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "reason": "adjacent jump 357.9 deg on J6 at frame 27"
+    },
+    {
+      "name": "episode-20261215-133250-374dc1e1",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "reason": "adjacent jump 356.7 deg on J6 at frame 43"
+    },
+    {
+      "name": "episode-20261215-133322-62fd9f77",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "reason": "adjacent jump 357.9 deg on J6 at frame 34"
+    },
+    {
+      "name": "episode-20261215-134514-6fc3cc85",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "reason": "adjacent jump 62.1 deg on J4 at frame 46"
+    },
+    {
+      "name": "episode-20261215-140618-9a3a7159",
+      "origin": "front_171_20261215",
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "reason": "adjacent jump 113.8 deg on J4 at frame 67"
+    }
+  ],
+  "counts": [
+    {
+      "split": "train",
+      "class_id": "glue_stick",
+      "specimen_id": "small",
+      "count": 17
+    },
+    {
+      "split": "train",
+      "class_id": "screwdriver",
+      "specimen_id": "big",
+      "count": 70
+    },
+    {
+      "split": "train",
+      "class_id": "screwdriver",
+      "specimen_id": "small",
+      "count": 95
+    }
+  ],
+  "total_frames": 15482
+}
