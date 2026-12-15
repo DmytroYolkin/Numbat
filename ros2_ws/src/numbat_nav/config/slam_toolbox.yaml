@@ -31,12 +31,12 @@ slam_toolbox:
     debug_logging: false
     throttle_scans: 1
     transform_publish_period: 0.02 #if 0 never publishes odometry
-    map_update_interval: 2.0   # numbat (#203); default 5.0
+    map_update_interval: 0.8   # numbat (#203); faster live web map updates (was 2.0)
     resolution: 0.025   # numbat (#203); default 0.05
     restamp_tf: false
     min_laser_range: 0.12   # numbat (#203); default 0.0
     max_laser_range: 6.0   # numbat (#203); default 20.0
-    minimum_time_interval: 0.5
+    minimum_time_interval: 0.25
     transform_timeout: 0.5   # numbat (#203); default 0.2
     tf_buffer_duration: 30.0
     stack_size_to_use: 40000000 #// program needs a larger stack size to serialize large maps
@@ -45,8 +45,8 @@ slam_toolbox:
     # General Parameters
     use_scan_matching: true
     use_scan_barycenter: true
-    minimum_travel_distance: 0.2   # numbat (#203); default 0.5
-    minimum_travel_heading: 0.3   # numbat (#203); default 0.5
+    minimum_travel_distance: 0.12   # numbat (#203); faster map updates in 3x3 m arena (was 0.2)
+    minimum_travel_heading: 0.20    # numbat (#203); default 0.5
     check_min_dist_and_heading_precisely: false
     scan_buffer_size: 10
     scan_buffer_maximum_scan_distance: 6.0   # numbat (#203); default 10.0

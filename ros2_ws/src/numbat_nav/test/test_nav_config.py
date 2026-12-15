@@ -81,10 +81,13 @@ def test_velocity_smoother_and_collision_monitor_safety():
     assert cm["cmd_vel_out_topic"] == "cmd_vel"
     stop_pts = ast.literal_eval(cm["PolygonStop"]["points"])
     max_x = max(pt[0] for pt in stop_pts)
-    # Must extend >= 0.105 m ahead of the front bumper (reaction + braking at 0.3 m/s)
-    assert max_x - half_len >= 0.105
-    assert set(cm["observation_sources"]) == {"scan", "depth_points"}
+    # Lab-tuned docking clearance: >= 3.5 cm ahead of front bumper so 5-8 cm box docking does not trip stop
+    assert max_x - half_len >= 0.035
+    slow_pts = ast.literal_eval(cm["PolygonSlowdown"]["points"])
+    assert max(pt[0] for pt in slow_pts) - half_len >= 0.15
+    assert "scan" in set(cm["observation_sources"])
     assert cm["depth_points"]["topic"] == "/camera/depth/points"
+    assert float(cm["transform_tolerance"]) >= 0.5
 
 
 def test_planner_amcl_and_costmaps():

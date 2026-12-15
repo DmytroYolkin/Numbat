@@ -79,6 +79,7 @@ class Settings:
     align_timeout_s: float = 30.0
     max_nav_failures: int = 3        # consecutive drive failures before pausing with an error
     place_retries: int = 1
+    approach_refine_threshold_m: float = 0.04  # re-approach once if target pose sharpened > 4 cm during drive
 
 
 @dataclass
@@ -408,9 +409,12 @@ class Coordinator:
         skip_approach = resume and t.target_id == target.id and t.phase == P_PICK
         if not (resume and t.target_id == target.id):
             t.target_id, t.attempt = target.id, target.attempts
+        refined_first_approach = False
         while t.attempt <= self.s.max_repark:
             if not skip_approach:
                 yield from self._phase(P_APPROACH)
+                cur_before = self.targets.get(target.id, target)
+                before_xy = (float(cur_before.x), float(cur_before.y))
                 r = yield Op("approach_pose", {"target_id": target.id, "attempt": t.attempt})
                 if r.status != OK:
                     t.fail("navigation")
@@ -419,6 +423,14 @@ class Coordinator:
                 r = yield from self._drive(r.data["pose"], "approach")
                 if r.status != OK:
                     self._next_attempt()
+                    continue
+                # Close-range observations during the approach drive can sharpen a far estimate:
+                # if the target shifted beyond the pick-zone tolerance, do one quick final adjustment.
+                cur_after = self.targets.get(target.id, cur_before)
+                if (t.attempt == 0 and not refined_first_approach and self.s.approach_refine_threshold_m > 0.0
+                        and math.hypot(cur_after.x - before_xy[0], cur_after.y - before_xy[1])
+                        > self.s.approach_refine_threshold_m):
+                    refined_first_approach = True
                     continue
             skip_approach = False
             yield from self._phase(P_PICK)

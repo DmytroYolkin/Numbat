@@ -82,12 +82,13 @@ def test_set_floor_polygon_keeps_comments():
 
 def test_set_station_pose_changes_only_that_line():
     text = ARENA.read_text(encoding="utf-8")
+    orig = {s["name"]: s for s in yaml.safe_load(text)["stations"]}
     new = set_station_pose(text, "box_2", "docking_pose", 1.234, -0.5, 90.0)
     d = yaml.safe_load(new)
     st = {s["name"]: s for s in d["stations"]}
     assert st["box_2"]["docking_pose"] == {"x_m": 1.234, "y_m": -0.5, "yaw_deg": 90.0}
-    assert st["box_2"]["pose"] == {"x_m": "TBD", "y_m": "TBD", "yaw_deg": "TBD"}
-    assert st["box_3"]["docking_pose"]["x_m"] == "TBD"
+    assert st["box_2"]["pose"] == orig["box_2"]["pose"]
+    assert st["box_3"]["docking_pose"] == orig["box_3"]["docking_pose"]
     changed = [(a, b) for a, b in zip(text.splitlines(), new.splitlines()) if a != b]
     assert len(changed) == 1
 
@@ -104,5 +105,6 @@ def test_mean_pose_wraps_yaw():
 
 
 def test_saver_command():
-    cmd = saver_command(Path("/m/arena"), 10.0)
-    assert cmd[:4] == ["ros2", "run", "nav2_map_server", "map_saver_cli"] and "/m/arena" in cmd
+    stem = Path("/m/arena")
+    cmd = saver_command(stem, 10.0)
+    assert cmd[:4] == ["ros2", "run", "nav2_map_server", "map_saver_cli"] and str(stem) in cmd

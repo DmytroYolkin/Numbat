@@ -69,3 +69,13 @@ def test_class_boxes_from_config():
     from numbat_target_memory.node import import_numbat_config
     from numbat_target_memory.node import REPO_CONFIG
     assert class_boxes(import_numbat_config().load_config(str(REPO_CONFIG)).objects) == BOXES
+
+
+def test_hide_candidates_when_disabled():
+    arr = targets_to_markers(
+        msg(target(1, "screwdriver", "confirmed"), target(2, "small_block", "candidate", 2.0, 1.0)),
+        BOXES,
+        show_candidates=False,
+    )
+    assert [b.id for b in by_ns(arr, "targets")] == [1]
+    assert [t.id for t in by_ns(arr, "target_labels")] == [1]

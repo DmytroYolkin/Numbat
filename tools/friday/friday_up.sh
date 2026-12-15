@@ -13,7 +13,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MOCK=0; STAGE=""; MAP_YAML=""; PORT=8888; INITIAL_POSE=""; OBJECTS=1; RVIZ=false
-BACKEND=onnx; WEIGHTS="$HOME/numbat_models/yolo11n-seg-b1.onnx"   # pilot model (#43), CPU onnxruntime
+BACKEND=onnx; WEIGHTS=""   # auto-selects yolo26n-seg-opt_480x640_std.onnx -> _640_std.onnx -> yolo11n-seg-b1.onnx
 LASER="0.10 0.0 0.16 0.0"; CAMERA="0.10 0.0 0.174 0.0 -0.038 0.0"; SCAN_IN=/limo_cobot_3363/scan
 LOG_DIR="${LOG_DIR:-$HOME/friday-logs/$(date +%Y-%m-%d_%H-%M-%S)}"
 DRY_RUN=0
@@ -24,7 +24,7 @@ usage() {
 Options:
   --mock                     numbat_mock base, LiDAR and camera instead of the robot
   --initial-pose X,Y,YAW     nav: publish /initialpose (map frame, m, rad) once AMCL is up
-  --backend B --weights W    nav: yolo_seg backend and weights (default onnx, ~/numbat_models/yolo11n-seg-b1.onnx)
+  --backend B --weights W    nav: yolo_seg backend and weights (default onnx, prefers yolo26n-seg-opt_480x640_std.onnx)
   --no-objects               nav: skip YOLO + target memory
   --rviz                     also start RViz (needs a display)
   --laser "X Y Z YAW"        robot: base_link -> laser (measure on the robot)
@@ -63,6 +63,18 @@ if [[ "$STAGE" == nav ]]; then
 fi
 if [[ "$MOCK" -eq 0 && "${ROS_DOMAIN_ID:-0}" =~ ^0*$ ]]; then
   echo "error: ROS_DOMAIN_ID is ${ROS_DOMAIN_ID:-unset}; export the robot's ID (G-15)" >&2; exit 2
+fi
+if [[ -z "$WEIGHTS" ]]; then
+  for cand in \
+    "$HOME/numbat_models/yolo26n-seg-opt_480x640_std.onnx" \
+    "$HOME/numbat_models/yolo26n-seg-opt_640_std.onnx" \
+    "$HOME/numbat_models/yolo11n-seg-b1.onnx"; do
+    if [[ -f "$cand" ]]; then
+      WEIGHTS="$cand"
+      break
+    fi
+  done
+  [[ -n "$WEIGHTS" ]] || WEIGHTS="$HOME/numbat_models/yolo26n-seg-opt_480x640_std.onnx"
 fi
 if [[ "$MOCK" -eq 1 && "$OBJECTS" -eq 1 && "$BACKEND" != mock && ! -f "$WEIGHTS" ]]; then
   BACKEND=mock   # home test without the model file

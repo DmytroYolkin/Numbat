@@ -65,7 +65,8 @@ def label(t, boxes: dict[str, int]) -> str:
     return f"#{t.id} {t.object_class}{to_box} · {t.state} · {t.observations} obs{extra}{size}"
 
 
-def targets_to_markers(msg: TargetArray, boxes: dict[str, int], stations: list[dict] | None = None) -> MarkerArray:
+def targets_to_markers(msg: TargetArray, boxes: dict[str, int], stations: list[dict] | None = None,
+                       *, show_candidates: bool = True) -> MarkerArray:
     out = MarkerArray()
     clear = Marker()
     clear.header = msg.header
@@ -73,6 +74,8 @@ def targets_to_markers(msg: TargetArray, boxes: dict[str, int], stations: list[d
     out.markers.append(clear)
     frame = msg.header.frame_id or "map"
     for t in msg.targets:
+        if not show_candidates and t.state == "candidate":
+            continue
         kind, (sx, sy, sz) = BODY.get(t.object_class, (Marker.SPHERE, (0.05, 0.05, 0.05)))
         body = Marker()
         body.header.frame_id, body.header.stamp = frame, msg.header.stamp
@@ -132,6 +135,7 @@ class TargetMarkers(Node):
     def __init__(self, **kwargs) -> None:
         super().__init__("target_markers", **kwargs)
         self.declare_parameter("show_stations", True)
+        self.declare_parameter("show_candidates", False)
         self.declare_parameter("config_dir", "")
         self.boxes: dict[str, int] = {}
         self.stations: list[dict] = []
@@ -148,7 +152,8 @@ class TargetMarkers(Node):
         self.get_logger().info("target_markers ready: targets → targets/markers")
 
     def _on_targets(self, msg: TargetArray) -> None:
-        self.pub.publish(targets_to_markers(msg, self.boxes, self.stations))
+        show_cands = bool(self.get_parameter("show_candidates").value)
+        self.pub.publish(targets_to_markers(msg, self.boxes, self.stations, show_candidates=show_cands))
 
 
 def main(args=None) -> None:

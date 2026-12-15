@@ -459,3 +459,20 @@ def test_place_has_no_look_pose():
         if op == "place":
             assert ops[i - 1] == "pick"
 
+
+def test_approach_refines_once_when_target_sharpens_during_drive():
+    """If close-range localization shifts a target > 4 cm during approach drive, re-approach once before pick."""
+    w = started()
+    hold_in_phase(w, 3, "drive")
+    # While driving to the initial far-range estimate (1.5, 1.0), close-range observations sharpen it by 12 cm
+    w.found[1].x, w.found[1].y = 1.62, 1.00
+    w._publish_targets()
+    w.hold = set()
+    w.complete("drive")
+    w.run()
+    approaches_t1 = [a for k, a in w.log if k == "approach_pose" and a["target_id"] == 1]
+    assert len(approaches_t1) == 2 and [a["attempt"] for a in approaches_t1] == [0, 0]
+    looks_t1 = [a for k, a in w.log if k == "manipulate" and a["primitive"] == "look_pose" and a["target_id"] == 1]
+    assert (looks_t1[0]["x"], looks_t1[0]["y"]) == (1.62, 1.00)
+    assert w.reports[-1]["objects_per_box"] == [0, 2, 0, 0]
+

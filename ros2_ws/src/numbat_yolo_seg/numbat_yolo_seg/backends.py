@@ -106,7 +106,7 @@ class UltralyticsDetector:
     """Lazy wrapper around Ultralytics YOLO (.pt or TensorRT .engine)."""
 
     def __init__(self, weights_path: str, class_by_index: dict[int, str],
-                 model_name: str, precision: str, input_px: int = 640) -> None:
+                 model_name: str, precision: str, input_px: int = 640, agnostic_nms: bool = True) -> None:
         if not weights_path:
             raise ValueError("weights_path must be set for pytorch/tensorrt backend")
         self._weights_path = weights_path
@@ -114,6 +114,7 @@ class UltralyticsDetector:
         self._model_name = model_name
         self._precision = precision
         self._input_px = int(input_px)
+        self._agnostic_nms = bool(agnostic_nms)
         self._model = None
 
     @property
@@ -129,7 +130,10 @@ class UltralyticsDetector:
 
     def infer(self, rgb: np.ndarray, conf_threshold: float) -> list[RawDetection]:
         model = self._load()
-        results = model.predict(source=rgb, imgsz=self._input_px, conf=conf_threshold, verbose=False)
+        results = model.predict(
+            source=rgb, imgsz=self._input_px, conf=conf_threshold,
+            agnostic_nms=self._agnostic_nms, verbose=False,
+        )
         if not results:
             return []
         res = results[0]
@@ -173,7 +177,11 @@ class UltralyticsDetector:
 
 
 class OnnxDetector:
-    """Lazy ONNX Runtime YOLO-seg detector (expects NCHW float32 input in [0, 1])."""
+    """Lazy ONNX Runtime YOLO-seg detector (expects NCHW float32 input in [0, 1]).
+
+    Automatically adapts to fixed rectangular ONNX input shapes such as ``(1, 3, 480, 640)``
+    as well as standard square ``(1, 3, 640, 640)`` models.
+    """
 
     def __init__(self, weights_path: str, class_by_index: dict[int, str],
                  model_name: str, input_px: int = 640) -> None:
@@ -183,6 +191,7 @@ class OnnxDetector:
         self._class_by_index = dict(class_by_index)
         self._model_name = model_name
         self._input_px = int(input_px)
+        self._input_hw: tuple[int, int] = (self._input_px, self._input_px)
         self._session = None
 
     @property
@@ -191,11 +200,23 @@ class OnnxDetector:
 
     def _load(self):
         if self._session is None:
+            import os  # noqa: PLC0415
             import onnxruntime as ort  # noqa: PLC0415 — lazy optional ML import
 
+            opts = ort.SessionOptions()
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            # Cap CPU threads so YOLO never starves Nav2 / AMCL / web_teleop on Jetson Orin Nano
+            opts.intra_op_num_threads = max(1, min(4, os.cpu_count() or 4))
             providers = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider")
                          if p in ort.get_available_providers()]
-            self._session = ort.InferenceSession(self._weights_path, providers=providers or ["CPUExecutionProvider"])
+            self._session = ort.InferenceSession(
+                self._weights_path, sess_options=opts, providers=providers or ["CPUExecutionProvider"]
+            )
+            shape = self._session.get_inputs()[0].shape
+            if len(shape) == 4 and isinstance(shape[2], int) and isinstance(shape[3], int) and shape[2] > 0 and shape[3] > 0:
+                self._input_hw = (int(shape[2]), int(shape[3]))
+            else:
+                self._input_hw = (self._input_px, self._input_px)
         return self._session
 
     def infer(self, rgb: np.ndarray, conf_threshold: float) -> list[RawDetection]:
@@ -203,17 +224,21 @@ class OnnxDetector:
 
         sess = self._load()
         h, w = rgb.shape[:2]
-        scale = min(self._input_px / w, self._input_px / h)
+        in_h, in_w = self._input_hw
+        scale = min(in_w / w, in_h / h)
         nw, nh = int(round(w * scale)), int(round(h * scale))
-        resized = cv2.resize(rgb, (nw, nh), interpolation=cv2.INTER_LINEAR)
-        canvas = np.full((self._input_px, self._input_px, 3), 114, dtype=np.uint8)
-        dw, dh = (self._input_px - nw) // 2, (self._input_px - nh) // 2
-        canvas[dh:dh + nh, dw:dw + nw] = resized
-        blob = np.transpose(canvas.astype(np.float32) / 255.0, (2, 0, 1))[None, ...]
+        resized = rgb if (nw == w and nh == h) else cv2.resize(rgb, (nw, nh), interpolation=cv2.INTER_LINEAR)
+        dw, dh = (in_w - nw) // 2, (in_h - nh) // 2
+        if dw == 0 and dh == 0 and nw == in_w and nh == in_h:
+            canvas = resized
+        else:
+            canvas = np.full((in_h, in_w, 3), 114, dtype=np.uint8)
+            canvas[dh:dh + nh, dw:dw + nw] = resized
+        blob = np.transpose(canvas.astype(np.float32) * (1.0 / 255.0), (2, 0, 1))[None, ...]
         input_name = sess.get_inputs()[0].name
         outputs = sess.run(None, {input_name: blob})
         return _decode_onnx_seg(outputs, conf_threshold, self._class_by_index,
-                                (w, h), (scale, dw, dh), self._input_px)
+                                (w, h), (scale, dw, dh), self._input_hw)
 
     def unload(self) -> None:
         if self._session is not None:
@@ -223,12 +248,13 @@ class OnnxDetector:
 
 def _decode_onnx_seg(outputs: list[np.ndarray], conf_threshold: float,
                      class_by_index: dict[int, str], orig_wh: tuple[int, int],
-                     pad: tuple[float, int, int], input_px: int) -> list[RawDetection]:
+                     pad: tuple[float, int, int], input_px: int | tuple[int, int]) -> list[RawDetection]:
     """Decode Ultralytics-style YOLO-seg ONNX outputs: det [1, 4+nc+nm, N], proto [1, nm, mh, mw]."""
     import cv2  # noqa: PLC0415
 
     if len(outputs) < 2:
         return []
+    in_h, in_w = (int(input_px), int(input_px)) if isinstance(input_px, int) else (int(input_px[0]), int(input_px[1]))
     preds = outputs[0][0].T  # (N, 4 + nc + nm)
     proto = outputs[1][0]    # (nm, mh, mw)
     nm = proto.shape[0]
@@ -261,6 +287,8 @@ def _decode_onnx_seg(outputs: list[np.ndarray], conf_threshold: float,
     mh, mw = proto.shape[1], proto.shape[2]
     proto_flat = proto.reshape(nm, -1)
     out: list[RawDetection] = []
+    y_end = in_h - dh if dh else in_h
+    x_end = in_w - dw if dw else in_w
     for i in np.asarray(indices).flatten():
         cls_name = class_by_index.get(int(cls_ids[i]))
         if cls_name is None:
@@ -272,9 +300,9 @@ def _decode_onnx_seg(outputs: list[np.ndarray], conf_threshold: float,
         if x1 <= x0 or y1 <= y0:
             continue
         raw_mask = 1.0 / (1.0 + np.exp(-(coeffs[i] @ proto_flat).reshape(mh, mw)))
-        up = cv2.resize(raw_mask.astype(np.float32), (input_px, input_px), interpolation=cv2.INTER_LINEAR)
-        unpadded = up[dh:input_px - dh or input_px, dw:input_px - dw or input_px]
-        full = cv2.resize(unpadded, (ow, oh), interpolation=cv2.INTER_LINEAR) > 0.5
+        up = cv2.resize(raw_mask.astype(np.float32), (in_w, in_h), interpolation=cv2.INTER_LINEAR)
+        unpadded = up[dh:y_end, dw:x_end]
+        full = (unpadded if unpadded.shape == (oh, ow) else cv2.resize(unpadded, (ow, oh), interpolation=cv2.INTER_LINEAR)) > 0.5
         out.append(RawDetection(cls_name, float(scores[i]), x0, y0, x1, y1, crop_mask(full, x0, y0, x1, y1)))
     return out
 

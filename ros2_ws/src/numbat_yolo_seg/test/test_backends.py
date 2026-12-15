@@ -79,3 +79,31 @@ def test_decode_onnx_seg_synthetic_tensors():
     assert dets[0].score == pytest.approx(0.90, abs=1e-4)
     assert dets[0].mask.dtype == np.uint8
     assert dets[0].mask.max() == 255
+
+
+def test_decode_onnx_seg_rectangular_480x640():
+    """Verify native 480x640 rectangular ONNX decoding (no letterbox padding)."""
+    nm, mh, mw = 4, 120, 160
+    nc = 2
+    preds = np.zeros((1, 4 + nc + nm, 1), dtype=np.float32)
+    preds[0, 0, 0] = 320.0
+    preds[0, 1, 0] = 240.0
+    preds[0, 2, 0] = 100.0
+    preds[0, 3, 0] = 60.0
+    preds[0, 4, 0] = 0.05
+    preds[0, 5, 0] = 0.88
+    preds[0, 6:, 0] = 2.0
+    proto = np.ones((1, nm, mh, mw), dtype=np.float32)
+
+    dets = _decode_onnx_seg(
+        [preds, proto],
+        conf_threshold=0.5,
+        class_by_index={0: "screwdriver", 1: "eraser"},
+        orig_wh=(640, 480),
+        pad=(1.0, 0, 0),
+        input_px=(480, 640),
+    )
+    assert len(dets) == 1
+    assert dets[0].object_class == "eraser"
+    assert (dets[0].x_min, dets[0].y_min, dets[0].x_max, dets[0].y_max) == pytest.approx((270.0, 210.0, 370.0, 270.0))
+    assert dets[0].mask.shape == (60, 100)
