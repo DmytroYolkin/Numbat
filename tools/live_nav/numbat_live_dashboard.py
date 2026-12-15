@@ -1,0 +1,1669 @@
+#!/usr/bin/env python3
+"""Unified deadman-safe web teleop + live YOLO/AprilTag camera + dynamic map UI."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import signal
+import struct
+import subprocess
+import threading
+import time
+import zlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+import cv2
+import numpy as np
+import rclpy
+import tf2_ros
+from cv_bridge import CvBridge
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist
+from nav2_msgs.action import NavigateToPose
+from nav_msgs.msg import OccupancyGrid, Odometry
+from numbat_interfaces.msg import DetectionArray
+from numbat_station_align.core import estimate_tag_pose_from_corners
+from rclpy.action import ActionClient
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from sensor_msgs.msg import CameraInfo, Image, Imu, LaserScan
+from std_msgs.msg import Bool
+
+VX_MAX, WZ_MAX, DEADMAN_S, PORT = 0.20, 0.6, 0.3, 8888
+DV_STEP, DW_STEP = 0.02, 0.06
+TAG_SIZE_M = 0.050
+HERE = Path(__file__).resolve().parent
+TAG_NAMES = {0: "home", 1: "box_1", 2: "box_2", 3: "box_3", 4: "box_4"}
+CLASS_COLORS_BGR = {
+    "screwdriver": (0, 120, 255),
+    "eraser": (220, 0, 255),
+    "glue_stick": (255, 140, 0),
+    "small_block": (0, 200, 0),
+}
+LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+
+lock = threading.Lock()
+cmd = {"vx": 0.0, "wz": 0.0, "t": 0.0}
+estop = {"on": False}
+odom = {"vx": 0.0, "wz": 0.0, "max_vx": 0.0, "t": 0.0, "imu_wz": 0.0, "imu_yaw": None, "imu_t": 0.0, "front_scan_m": None}
+auto = {"vx": 0.0, "wz": 0.0, "t": 0.0}
+nav_allow_auto = {"on": False}
+src = {"now": "idle"}
+
+mapview = {"png": None, "meta": None, "ver": 0, "pose": None, "trail": [], "scan_pts": [], "amcl_t": 0.0}
+map_ctl = {"phase": "MAPPING", "err": "", "proc": None, "busy": False}
+scan_job = {"active": False, "cancel": False, "use_auto": False, "status": "", "vx": 0.0, "wz": 0.0}
+goal = {"pending": None}
+init_pose = {"pending": None}
+motion = {"last_moving_t": 0.0}
+item_approach = {"active": False, "x": 0.0, "y": 0.0, "standoff": 0.37, "t": 0.0}
+perception = {
+    "frame_jpg": None,
+    "frame_t": 0.0,
+    "yolo_model": "",
+    "yolo_ms": 0.0,
+    "yolo_dets": [],
+    "front_depth_m": None,
+    "objects": [],
+    "next_obj_id": 1,
+    "apriltags": {},
+    "visible_tags": [],
+    "live_tags": {},
+    "live_yolo": [],
+}
+
+
+def _is_settled(now: float | None = None) -> bool:
+    t = time.monotonic() if now is None else now
+    return (t - motion["last_moving_t"]) >= 0.55
+
+
+def _png_gray(w: int, h: int, rows: bytes) -> bytes:
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(rows, 6))
+        + chunk(b"IEND", b"")
+    )
+
+
+def _quat_to_rot(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
+    x, y, z, w = qx, qy, qz, qw
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ], dtype=np.float64)
+
+
+def _yaw_from_quat(q) -> float:
+    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+
+
+def _step(cur: float, target: float, step: float) -> float:
+    if abs(target) < 1e-6 or (cur * target < 0):
+        return 0.0
+    if abs(target) <= abs(cur):
+        return target
+    return cur + max(-step, min(step, target - cur))
+
+
+class DashboardNode(Node):
+    def __init__(
+        self,
+        tag_size_m: float,
+        slam_params: str = str(HERE / "slam_clean.yaml"),
+        frozen_loc: str = str(HERE / "frozen_loc.launch.py"),
+        log_dir: str = "/home/agilex/friday-logs/live-dash",
+    ):
+        super().__init__("numbat_live_dashboard")
+        self.tag_size_m = tag_size_m
+        self.slam_params = slam_params
+        self.frozen_loc = frozen_loc
+        self.log_dir = log_dir
+        os.makedirs(self.log_dir, exist_ok=True)
+        self.bridge = CvBridge()
+        self.cam_k: np.ndarray | None = None
+        self.depth_m: np.ndarray | None = None
+        self.latest_dets: DetectionArray | None = None
+        self.latest_dets_t = 0.0
+        self.cur = (0.0, 0.0)
+        self.last_estop: bool | None = None
+        self._last_scan_t = 0.0
+
+        if hasattr(cv2.aruco, "getPredefinedDictionary"):
+            self._aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
+        else:
+            self._aruco_dict = cv2.aruco.Dictionary_get(cv2.aruco.DICT_APRILTAG_36h11)
+        if hasattr(cv2.aruco, "DetectorParameters_create"):
+            params = cv2.aruco.DetectorParameters_create()
+        else:
+            params = cv2.aruco.DetectorParameters()
+        params.minMarkerPerimeterRate = 0.015
+        params.adaptiveThreshWinSizeStep = 4
+        if hasattr(cv2.aruco, "CORNER_REFINE_SUBPIX"):
+            params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+        self._aruco_params = params
+        self._aruco_det = cv2.aruco.ArucoDetector(self._aruco_dict, params) if hasattr(cv2.aruco, "ArucoDetector") else None
+
+        self.tf_buffer = tf2_ros.Buffer()
+        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+
+        self.pub_cmd = self.create_publisher(Twist, "/cmd_vel", 10)
+        self.pub_estop = self.create_publisher(Bool, "/teleop/estop", LATCHED)
+        self.pub_init = self.create_publisher(PoseWithCovarianceStamped, "/initialpose", 10)
+        self._nav_client = ActionClient(self, NavigateToPose, "navigate_to_pose")
+        self._nav_goal_handle = None
+        self._nav_goal_seq = 0
+
+        self.create_subscription(Odometry, "/odom", self._on_odom, 10)
+        self.create_subscription(PoseWithCovarianceStamped, "/amcl_pose", self._on_amcl_pose, LATCHED)
+        self.create_subscription(Imu, "/imu", self._on_imu, qos_profile_sensor_data)
+        self.create_subscription(Twist, "/cmd_vel_auto", self._on_auto, 10)
+        self.create_subscription(OccupancyGrid, "/map", self._on_map, LATCHED)
+        self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data)
+        self.create_subscription(CameraInfo, "/camera/color/camera_info", self._on_info, qos_profile_sensor_data)
+        self.create_subscription(Image, "/camera/depth/image_raw", self._on_depth, qos_profile_sensor_data)
+        self.create_subscription(DetectionArray, "/detections", self._on_dets, qos_profile_sensor_data)
+        self.create_subscription(Image, "/camera/color/image_raw", self._on_img, qos_profile_sensor_data)
+
+        self.create_timer(0.05, self._tick)
+        self.create_timer(0.2, self._pose_tick)
+
+        # Start initial blank SLAM session
+        self._start_slam_bg()
+
+    def send_nav2_goal(self, x: float, y: float, yaw: float):
+        self.cancel_nav2()
+        with lock:
+            nav_allow_auto["on"] = True
+            self._nav_goal_seq += 1
+            seq = self._nav_goal_seq
+        if not self._nav_client.wait_for_server(timeout_sec=1.5):
+            return
+        g = NavigateToPose.Goal()
+        g.pose = PoseStamped()
+        g.pose.header.frame_id = "map"
+        g.pose.header.stamp = self.get_clock().now().to_msg()
+        g.pose.pose.position.x = float(x)
+        g.pose.pose.position.y = float(y)
+        g.pose.pose.orientation.z = math.sin(yaw / 2.0)
+        g.pose.pose.orientation.w = math.cos(yaw / 2.0)
+        fut = self._nav_client.send_goal_async(g)
+
+        def _on_resp(f):
+            try:
+                gh = f.result()
+                if gh is not None and gh.accepted:
+                    with lock:
+                        if seq == self._nav_goal_seq and nav_allow_auto["on"]:
+                            self._nav_goal_handle = gh
+                        else:
+                            gh.cancel_goal_async()
+            except Exception:
+                pass
+
+        fut.add_done_callback(_on_resp)
+
+    def cancel_nav2(self):
+        with lock:
+            nav_allow_auto["on"] = False
+            self._nav_goal_seq += 1
+            auto["vx"], auto["wz"], auto["t"] = 0.0, 0.0, 0.0
+            gh = self._nav_goal_handle
+            self._nav_goal_handle = None
+        if gh is not None:
+            try:
+                gh.cancel_goal_async()
+            except Exception:
+                pass
+
+    def _kill_map_proc(self):
+        proc = map_ctl.get("proc")
+        map_ctl["proc"] = None
+        if proc is None:
+            return
+        try:
+            pgid = os.getpgid(proc.pid)
+            os.killpg(pgid, signal.SIGINT)
+            proc.wait(timeout=4.0)
+        except Exception:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except Exception:
+                pass
+
+    def _start_slam_bg(self):
+        os.makedirs(self.log_dir, exist_ok=True)
+        log_f = open(os.path.join(self.log_dir, "slam.log"), "w")
+        proc = subprocess.Popen(
+            ["ros2", "launch", "numbat_nav", "slam.launch.py", "mock:=false", f"slam_params_file:={self.slam_params}"],
+            stdout=log_f,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        map_ctl["proc"] = proc
+        map_ctl["phase"] = "MAPPING"
+        map_ctl["err"] = ""
+
+    def lock_map_async(self):
+        def _worker():
+            with lock:
+                if map_ctl["busy"]:
+                    return
+                map_ctl["busy"] = True
+                map_ctl["phase"] = "LOCKING"
+                map_ctl["err"] = ""
+                cmd["vx"], cmd["wz"] = 0.0, 0.0
+                item_approach["active"] = False
+                saved_pose = mapview["pose"] or (0.0, 0.0, 0.0)
+            try:
+                r = subprocess.run(
+                    ["ros2", "run", "nav2_map_server", "map_saver_cli", "-f", "/tmp/frozen_arena_map",
+                     "--ros-args", "-p", "save_map_timeout:=6.0"],
+                    capture_output=True, text=True, timeout=15,
+                )
+                if r.returncode != 0:
+                    raise RuntimeError(f"map_saver_cli failed: {r.stderr.strip() or r.stdout.strip()}")
+                self._kill_map_proc()
+                os.makedirs(self.log_dir, exist_ok=True)
+                log_f = open(os.path.join(self.log_dir, "loc.log"), "w")
+                proc = subprocess.Popen(
+                    ["ros2", "launch", self.frozen_loc, "map:=/tmp/frozen_arena_map.yaml"],
+                    stdout=log_f,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+                map_ctl["proc"] = proc
+                t_lock_start = time.monotonic()
+                time.sleep(3.0)
+                rx, ry, ryaw = saved_pose
+                for _ in range(12):
+                    with lock:
+                        if mapview["amcl_t"] > t_lock_start:
+                            break
+                        init_pose["pending"] = {"x": rx, "y": ry, "yaw": ryaw, "var_xy": 0.03, "var_yaw": 0.05}
+                    time.sleep(1.5)
+                map_ctl["phase"] = "LOCKED"
+            except Exception as exc:
+                map_ctl["err"] = str(exc)
+                map_ctl["phase"] = "MAPPING"
+            finally:
+                map_ctl["busy"] = False
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def reset_slam_async(self):
+        def _worker():
+            with lock:
+                if map_ctl["busy"]:
+                    return
+                map_ctl["busy"] = True
+                map_ctl["phase"] = "RESETTING"
+                map_ctl["err"] = ""
+                cmd["vx"], cmd["wz"] = 0.0, 0.0
+                item_approach["active"] = False
+            try:
+                self._kill_map_proc()
+                with lock:
+                    mapview["png"] = None
+                    mapview["meta"] = None
+                    mapview["ver"] += 1
+                    mapview["trail"] = []
+                    perception["objects"] = []
+                    perception["apriltags"] = {}
+                self._start_slam_bg()
+            except Exception as exc:
+                map_ctl["err"] = str(exc)
+            finally:
+                map_ctl["busy"] = False
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def start_scan_async(self, auto_lock: bool = True):
+        def _worker():
+            with lock:
+                if map_ctl["phase"] != "MAPPING":
+                    scan_job["status"] = "Map is locked — click 'New Fresh Map' first"
+                    return
+                if scan_job["active"] or estop["on"] or map_ctl["busy"]:
+                    return
+                scan_job["active"] = True
+                scan_job["cancel"] = False
+                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                scan_job["status"] = "Starting 360° scan: locking initial view (0°)..."
+
+            def _sleep_check(dur: float) -> bool:
+                end = time.monotonic() + dur
+                while time.monotonic() < end:
+                    with lock:
+                        if scan_job["cancel"] or estop["on"]:
+                            return False
+                    time.sleep(0.05)
+                return True
+
+            try:
+                if not _sleep_check(2.2):
+                    return
+                target_step = math.radians(45.0)
+                turn_wz = 0.36
+                for step_i in range(1, 9):
+                    with lock:
+                        if scan_job["cancel"] or estop["on"]:
+                            return
+                        scan_job["status"] = f"Step {step_i}/8: rotating smoothly +45°..."
+                        scan_job["vx"], scan_job["wz"] = 0.0, turn_wz
+                        motion["last_moving_t"] = time.monotonic()
+                        y_prev = odom["imu_yaw"]
+
+                    turned = 0.0
+                    t_prev = time.monotonic()
+                    t_start = t_prev
+                    while turned < target_step and (time.monotonic() - t_start) < 5.0:
+                        time.sleep(0.04)
+                        now = time.monotonic()
+                        dt = now - t_prev
+                        t_prev = now
+                        with lock:
+                            if scan_job["cancel"] or estop["on"]:
+                                return
+                            motion["last_moving_t"] = now
+                            y_now = odom["imu_yaw"]
+                            if y_now is not None and y_prev is not None and (now - odom["imu_t"]) < 0.5:
+                                dy = math.atan2(math.sin(y_now - y_prev), math.cos(y_now - y_prev))
+                                turned += abs(dy)
+                                y_prev = y_now
+                            else:
+                                y_prev = y_now
+                                wz_meas = abs(odom["imu_wz"]) if (now - odom["imu_t"]) < 0.5 else turn_wz
+                                if wz_meas < 0.05:
+                                    wz_meas = turn_wz
+                                turned += wz_meas * dt
+
+                    with lock:
+                        scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                        scan_job["status"] = f"Step {step_i}/8 ({step_i * 45}°): pausing 2.2s to lock objects & tags..."
+                    if not _sleep_check(2.2):
+                        return
+
+                with lock:
+                    scan_job["status"] = "360° scan complete!"
+                if auto_lock and map_ctl["phase"] == "MAPPING":
+                    self.lock_map_async()
+            finally:
+                with lock:
+                    scan_job["active"] = False
+                    scan_job["use_auto"] = False
+                    scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                    if scan_job["cancel"]:
+                        scan_job["status"] = "Scan cancelled"
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def start_dock_tag_async(self, tid: int):
+        def _worker():
+            name = TAG_NAMES.get(tid, f"tag_{tid}")
+            with lock:
+                if scan_job["active"] or estop["on"] or map_ctl["busy"]:
+                    return
+                tag_mem = perception["apriltags"].get(tid)
+                live = perception["live_tags"].get(tid)
+                live_fresh = bool(live and (time.monotonic() - live["t"]) < 0.7 and live["dist_m"] < 2.0)
+                if tag_mem is None and not live_fresh:
+                    scan_job["status"] = f"Cannot dock to {name}: not seen yet"
+                    return
+                scan_job["active"] = True
+                scan_job["cancel"] = False
+                scan_job["use_auto"] = False
+                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+
+            def _aborted() -> bool:
+                with lock:
+                    return bool(scan_job["cancel"] or estop["on"])
+
+            try:
+                # Phase A: Aim toward remembered tag if not currently live
+                if not live_fresh and tag_mem is not None:
+                    mx, my = tag_mem["x"], tag_mem["y"]
+                    t_aim_end = time.monotonic() + 7.0
+                    while time.monotonic() < t_aim_end and not _aborted():
+                        with lock:
+                            lv = perception["live_tags"].get(tid)
+                            if lv and (time.monotonic() - lv["t"]) < 0.7:
+                                live_fresh = True
+                                break
+                            p = mapview["pose"]
+                            if p is None:
+                                break
+                            target_yaw = math.atan2(my - p[1], mx - p[0])
+                            yaw_err = math.atan2(math.sin(target_yaw - p[2]), math.cos(target_yaw - p[2]))
+                            if abs(yaw_err) < 0.10:
+                                break
+                            scan_job["vx"] = 0.0
+                            scan_job["wz"] = 0.34 if yaw_err >= 0 else -0.34
+                            scan_job["status"] = f"Aiming toward {name} ({math.degrees(yaw_err):+.0f}°)..."
+                        time.sleep(0.05)
+                    with lock:
+                        scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                    time.sleep(0.3)
+
+                if _aborted():
+                    return
+
+                # Phase B: Nav2 staging ONLY if tag still not visible after aiming
+                with lock:
+                    lv = perception["live_tags"].get(tid)
+                    live_fresh = bool(lv and (time.monotonic() - lv["t"]) < 0.7 and lv["dist_m"] < 2.0)
+                if not live_fresh and tag_mem is not None:
+                    mx, my = tag_mem["x"], tag_mem["y"]
+                    nx = tag_mem["dock_x"] - mx
+                    ny = tag_mem["dock_y"] - my
+                    nn = math.hypot(nx, ny)
+                    nx, ny = (nx / nn, ny / nn) if nn > 1e-6 else (-1.0, 0.0)
+                    sx, sy = mx + 0.80 * nx, my + 0.80 * ny
+                    syaw = math.atan2(-ny, -nx)
+                    with lock:
+                        scan_job["use_auto"] = True
+                        scan_job["status"] = f"Nav2 staging near {name}..."
+                    self.send_nav2_goal(sx, sy, syaw)
+                    t_end = time.monotonic() + 20.0
+                    while time.monotonic() < t_end and not _aborted():
+                        time.sleep(0.1)
+                        with lock:
+                            lv = perception["live_tags"].get(tid)
+                            if lv and (time.monotonic() - lv["t"]) < 0.7 and lv["dist_m"] < 1.85:
+                                break
+                            p = mapview["pose"]
+                            if p and math.hypot(sx - p[0], sy - p[1]) < 0.25:
+                                break
+                    self.cancel_nav2()
+                    with lock:
+                        scan_job["use_auto"] = False
+                    time.sleep(0.3)
+
+                if _aborted():
+                    return
+
+                # Phase C: Live camera visual docking to tag
+                z_target = 0.44 if tid == 0 else 0.18
+                t_end = time.monotonic() + 22.0
+                last_seen_t = time.monotonic()
+                last_x_opt = 0.0
+                while time.monotonic() < t_end and not _aborted():
+                    time.sleep(0.05)
+                    now = time.monotonic()
+                    with lock:
+                        lv = perception["live_tags"].get(tid)
+                        fs = odom["front_scan_m"]
+                        if lv and (now - lv["t"]) < 0.7:
+                            last_seen_t = now
+                            x_opt, z_opt = lv["x_opt"], lv["z_opt"]
+                            last_x_opt = x_opt
+                            if z_opt <= z_target or (fs is not None and fs < 0.20 and z_opt < 0.32):
+                                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                                break
+                            bearing = math.atan2(-x_opt, z_opt)
+                            wz = max(-0.38, min(0.38, 1.3 * bearing))
+                            if abs(bearing) > 0.07 and abs(wz) < 0.24:
+                                wz = 0.24 if wz >= 0 else -0.24
+                            vx = 0.0 if abs(bearing) > 0.22 else (0.12 if z_opt > 0.42 else 0.09)
+                            scan_job["vx"], scan_job["wz"] = vx, wz
+                            scan_job["status"] = f"Visual docking {name} ({z_opt:.2f}m, {math.degrees(bearing):+.0f}°)"
+                        else:
+                            if (now - last_seen_t) > 2.2:
+                                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                                scan_job["status"] = f"{name} tag lost — stopped safely"
+                                return
+                            # Gentle recovery turn back toward where tag was last seen
+                            rec_wz = -0.26 if last_x_opt > 0 else 0.26
+                            scan_job["vx"], scan_job["wz"] = 0.0, rec_wz
+                            scan_job["status"] = f"Recovering sight of {name} tag..."
+
+                # Phase D (Home ID 0 only): 180° IMU-yaw spin + gentle reverse park
+                if tid == 0 and not _aborted():
+                    with lock:
+                        scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                        scan_job["status"] = "Spinning 180° to park back-in at HOME..."
+                    time.sleep(0.4)
+                    turned = 0.0
+                    t_prev = time.monotonic()
+                    t_spin_end = t_prev + 10.0
+                    with lock:
+                        scan_job["vx"], scan_job["wz"] = 0.0, 0.36
+                        y_prev = odom["imu_yaw"]
+                    while turned < math.radians(176.0) and time.monotonic() < t_spin_end and not _aborted():
+                        time.sleep(0.04)
+                        now = time.monotonic()
+                        dt = now - t_prev
+                        t_prev = now
+                        with lock:
+                            y_now = odom["imu_yaw"]
+                            if y_now is not None and y_prev is not None and (now - odom["imu_t"]) < 0.5:
+                                dy = math.atan2(math.sin(y_now - y_prev), math.cos(y_now - y_prev))
+                                turned += abs(dy)
+                                y_prev = y_now
+                            else:
+                                y_prev = y_now
+                                wz_meas = abs(odom["imu_wz"]) if (now - odom["imu_t"]) < 0.5 else 0.36
+                                if wz_meas < 0.05:
+                                    wz_meas = 0.36
+                                turned += wz_meas * dt
+                    with lock:
+                        scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                    if _aborted():
+                        return
+                    time.sleep(0.4)
+                    with lock:
+                        scan_job["vx"], scan_job["wz"] = -0.10, 0.0
+                        scan_job["status"] = "Reversing gently into HOME spot..."
+                    t_rev_end = time.monotonic() + 1.5
+                    while time.monotonic() < t_rev_end and not _aborted():
+                        time.sleep(0.05)
+
+                with lock:
+                    scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                    if not scan_job["cancel"]:
+                        scan_job["status"] = f"Arrived at {name}!"
+            finally:
+                self.cancel_nav2()
+                with lock:
+                    scan_job["active"] = False
+                    scan_job["use_auto"] = False
+                    scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def start_dock_item_async(self, cls_name: str, ix: float, iy: float, gap_m: float):
+        def _worker():
+            with lock:
+                if scan_job["active"] or estop["on"] or map_ctl["busy"]:
+                    return
+                scan_job["active"] = True
+                scan_job["cancel"] = False
+                scan_job["use_auto"] = False
+                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                live_hit = any(
+                    o["class"] == cls_name and (time.monotonic() - o["t"]) < 0.8 and (o["depth_m"] or 9.9) < 1.6
+                    for o in perception["live_yolo"]
+                )
+
+            def _aborted() -> bool:
+                with lock:
+                    return bool(scan_job["cancel"] or estop["on"])
+
+            try:
+                # Phase A: Aim toward remembered item if not currently live
+                if not live_hit:
+                    t_aim_end = time.monotonic() + 7.0
+                    while time.monotonic() < t_aim_end and not _aborted():
+                        with lock:
+                            now = time.monotonic()
+                            if any(o["class"] == cls_name and (now - o["t"]) < 0.8 and (o["depth_m"] or 9.9) < 1.6 for o in perception["live_yolo"]):
+                                live_hit = True
+                                break
+                            p = mapview["pose"]
+                            if p is None:
+                                break
+                            target_yaw = math.atan2(iy - p[1], ix - p[0])
+                            yaw_err = math.atan2(math.sin(target_yaw - p[2]), math.cos(target_yaw - p[2]))
+                            if abs(yaw_err) < 0.10:
+                                break
+                            scan_job["vx"] = 0.0
+                            scan_job["wz"] = 0.34 if yaw_err >= 0 else -0.34
+                            scan_job["status"] = f"Aiming toward {cls_name} ({math.degrees(yaw_err):+.0f}°)..."
+                        time.sleep(0.05)
+                    with lock:
+                        scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                    time.sleep(0.3)
+
+                if _aborted():
+                    return
+
+                # Phase B: Nav2 staging ONLY if still not visible after aiming
+                with lock:
+                    now = time.monotonic()
+                    live_hit = any(
+                        o["class"] == cls_name and (now - o["t"]) < 0.8 and (o["depth_m"] or 9.9) < 1.6
+                        for o in perception["live_yolo"]
+                    )
+                    p = mapview["pose"]
+                if not live_hit and p is not None:
+                    dx, dy = ix - p[0], iy - p[1]
+                    d = math.hypot(dx, dy)
+                    yaw = math.atan2(dy, dx)
+                    sx, sy = (ix - 0.65 * dx / d, iy - 0.65 * dy / d) if d > 0.68 else (p[0], p[1])
+                    with lock:
+                        scan_job["use_auto"] = True
+                        scan_job["status"] = f"Nav2 staging near {cls_name}..."
+                    self.send_nav2_goal(sx, sy, yaw)
+                    t_end = time.monotonic() + 20.0
+                    while time.monotonic() < t_end and not _aborted():
+                        time.sleep(0.1)
+                        with lock:
+                            now = time.monotonic()
+                            if any(o["class"] == cls_name and (now - o["t"]) < 0.7 and (o["depth_m"] or 9.9) < 1.4 for o in perception["live_yolo"]):
+                                break
+                            cp = mapview["pose"]
+                            if cp and math.hypot(sx - cp[0], sy - cp[1]) < 0.25:
+                                break
+                    self.cancel_nav2()
+                    with lock:
+                        scan_job["use_auto"] = False
+                    time.sleep(0.3)
+
+                if _aborted():
+                    return
+
+                # Phase C: Visual approach + final blind-zone creep
+                t_end = time.monotonic() + 18.0
+                last_seen_t = time.monotonic()
+                end_dist = None
+                reached_close = False
+                while time.monotonic() < t_end and not _aborted():
+                    time.sleep(0.05)
+                    now = time.monotonic()
+                    with lock:
+                        cands = [o for o in perception["live_yolo"] if o["class"] == cls_name and (now - o["t"]) < 0.8]
+                        if cands:
+                            last_seen_t = now
+                            best = min(cands, key=lambda o: abs(o["u"] - 320.0))
+                            err_u = (320.0 - best["u"]) / 320.0
+                            dm = best["depth_m"]
+                            if best["y2"] >= 435.0 or (dm is not None and dm <= 0.42):
+                                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                                end_dist = dm if dm is not None else 0.40
+                                reached_close = True
+                                break
+                            wz = max(-0.32, min(0.32, 0.75 * err_u))
+                            if abs(best["u"] - 320.0) > 38.0 and abs(wz) < 0.24:
+                                wz = 0.24 if wz >= 0 else -0.24
+                            vx = 0.0 if abs(best["u"] - 320.0) > 85.0 else 0.10
+                            scan_job["vx"], scan_job["wz"] = vx, wz
+                            d_str = f"{dm:.2f}m" if dm is not None else f"y2={best['y2']:.0f}"
+                            scan_job["status"] = f"Visual approach {cls_name} ({d_str})..."
+                        else:
+                            if (now - last_seen_t) > 1.8:
+                                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                                scan_job["status"] = f"{cls_name} lost — stopped safely"
+                                return
+                            scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+
+                if not _aborted() and reached_close and end_dist is not None and end_dist <= 0.45:
+                    rem = max(0.0, min(0.24, end_dist - (0.061 + gap_m)))
+                    if rem > 0.01:
+                        t_creep_end = time.monotonic() + (rem / 0.08)
+                        with lock:
+                            scan_job["vx"], scan_job["wz"] = 0.08, 0.0
+                            scan_job["status"] = f"Final creep {rem*100:.0f}cm to {cls_name}..."
+                        while time.monotonic() < t_creep_end and not _aborted():
+                            with lock:
+                                fs = odom["front_scan_m"]
+                                if fs is not None and fs < 0.22:
+                                    break
+                            time.sleep(0.05)
+
+                with lock:
+                    scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                    if not scan_job["cancel"]:
+                        scan_job["status"] = f"Stopped in front of {cls_name}!"
+            finally:
+                self.cancel_nav2()
+                with lock:
+                    scan_job["active"] = False
+                    scan_job["use_auto"] = False
+                    scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_odom(self, msg: Odometry):
+        now = time.monotonic()
+        with lock:
+            odom["vx"] = msg.twist.twist.linear.x
+            odom["wz"] = msg.twist.twist.angular.z
+            odom["max_vx"] = max(odom["max_vx"], abs(odom["vx"]))
+            odom["t"] = now
+            if abs(odom["vx"]) > 0.04 or abs(odom["wz"]) > 0.08:
+                motion["last_moving_t"] = now
+
+    def _on_imu(self, msg: Imu):
+        with lock:
+            odom["imu_wz"] = float(msg.angular_velocity.z)
+            odom["imu_yaw"] = _yaw_from_quat(msg.orientation)
+            odom["imu_t"] = time.monotonic()
+
+    def _on_amcl_pose(self, msg: PoseWithCovarianceStamped):
+        with lock:
+            mapview["amcl_t"] = time.monotonic()
+
+    def _on_auto(self, msg: Twist):
+        now = time.monotonic()
+        with lock:
+            auto["vx"] = max(-VX_MAX, min(VX_MAX, msg.linear.x))
+            auto["wz"] = max(-WZ_MAX, min(WZ_MAX, msg.angular.z))
+            auto["t"] = now
+            if abs(auto["vx"]) > 0.01 or abs(auto["wz"]) > 0.02:
+                motion["last_moving_t"] = now
+
+    def _on_info(self, msg: CameraInfo):
+        self.cam_k = np.array(msg.k, dtype=np.float64).reshape(3, 3)
+
+    def _on_depth(self, msg: Image):
+        arr = self.bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+        if msg.encoding == "16UC1" or arr.dtype == np.uint16:
+            self.depth_m = arr.astype(np.float32) * 0.001
+        else:
+            self.depth_m = arr.astype(np.float32)
+
+    def _on_dets(self, msg: DetectionArray):
+        self.latest_dets = msg
+        self.latest_dets_t = time.monotonic()
+        # Update persistent deduplicated object memory ONLY when settled (prevents 420ms turn smear)
+        now_m = time.monotonic()
+        if not _is_settled(now_m) or self.cam_k is None or self.depth_m is None:
+            return
+        frame_id = msg.header.frame_id or "camera_color_optical_frame"
+        try:
+            tf_mc = self.tf_buffer.lookup_transform("map", frame_id, rclpy.time.Time())
+        except Exception:
+            return
+        tr = tf_mc.transform.translation
+        q = tf_mc.transform.rotation
+        R_mc = _quat_to_rot(q.x, q.y, q.z, q.w)
+        t_mc = np.array([tr.x, tr.y, tr.z], dtype=np.float64)
+        fx, fy = float(self.cam_k[0, 0]), float(self.cam_k[1, 1])
+        cx, cy = float(self.cam_k[0, 2]), float(self.cam_k[1, 2])
+        if fx <= 0 or fy <= 0:
+            return
+        depth_arr = self.depth_m
+        dh, dw = depth_arr.shape[:2]
+        w_img = float(msg.image_width or 640)
+        h_img = float(msg.image_height or 480)
+        sx, sy = dw / w_img, dh / h_img
+        now_wall = time.time()
+
+        with lock:
+            objs = perception["objects"]
+            # Expire unconfirmed 1-frame blips after 5s; confirmed objects NEVER expire
+            objs[:] = [o for o in objs if o["state"] == "confirmed" or (now_wall - o["last_t"]) < 5.0]
+            for d in msg.detections:
+                if float(d.score) < 0.45:
+                    continue
+                x1, y1, x2, y2 = float(d.x_min), float(d.y_min), float(d.x_max), float(d.y_max)
+                bx1 = max(0, int((x1 + 0.25 * (x2 - x1)) * sx))
+                bx2 = min(dw, int((x2 - 0.25 * (x2 - x1)) * sx))
+                by1 = max(0, int((y1 + 0.25 * (y2 - y1)) * sy))
+                by2 = min(dh, int((y2 - 0.25 * (y2 - y1)) * sy))
+                if bx2 <= bx1 or by2 <= by1:
+                    continue
+                dp = depth_arr[by1:by2, bx1:bx2]
+                dv = dp[(dp > 0.35) & (dp < 2.2) & np.isfinite(dp)]
+                if dv.size == 0:
+                    continue
+                z = float(np.median(dv))
+                u, v = (x1 + x2) * 0.5, (y1 + y2) * 0.5
+                p_cam = np.array([(u - cx) * z / fx, (v - cy) * z / fy, z], dtype=np.float64)
+                p_map = R_mc @ p_cam + t_mc
+                mx, my = float(p_map[0]), float(p_map[1])
+
+                match = None
+                best_d = 0.28
+                for o in objs:
+                    if o["class"] == d.object_class:
+                        dist = math.hypot(mx - o["x"], my - o["y"])
+                        if dist < best_d:
+                            best_d = dist
+                            match = o
+                if match is not None:
+                    a = 0.25
+                    match["x"] = round((1 - a) * match["x"] + a * mx, 3)
+                    match["y"] = round((1 - a) * match["y"] + a * my, 3)
+                    match["obs"] += 1
+                    match["score"] = round(max(match["score"], float(d.score)), 2)
+                    match["last_t"] = now_wall
+                    if match["obs"] >= 2:
+                        match["state"] = "confirmed"
+                else:
+                    oid = perception["next_obj_id"]
+                    perception["next_obj_id"] += 1
+                    objs.append({
+                        "id": oid,
+                        "class": d.object_class,
+                        "state": "candidate",
+                        "x": round(mx, 3),
+                        "y": round(my, 3),
+                        "obs": 1,
+                        "score": round(float(d.score), 2),
+                        "last_t": now_wall,
+                    })
+
+    def _on_map(self, msg: OccupancyGrid):
+        w, h, res = msg.info.width, msg.info.height, msg.info.resolution
+        ox, oy = msg.info.origin.position.x, msg.info.origin.position.y
+        if not w or not h:
+            return
+        lut = bytes([160 if v < 0 else (245 if v < 50 else 25) for v in msg.data])
+        rows = b"".join(b"\x00" + lut[y * w:(y + 1) * w] for y in range(h - 1, -1, -1))
+        png = _png_gray(w, h, rows)
+        with lock:
+            mapview["png"] = png
+            mapview["meta"] = {"w": w, "h": h, "res": res, "ox": ox, "oy": oy}
+            mapview["ver"] += 1
+
+    def _on_scan(self, msg: LaserScan):
+        now = time.monotonic()
+        if now - self._last_scan_t < 0.25:
+            return
+        self._last_scan_t = now
+        frame = msg.header.frame_id or "laser"
+        try:
+            tf = self.tf_buffer.lookup_transform("map", frame, rclpy.time.Time())
+        except Exception:
+            return
+        tr = tf.transform.translation
+        R = _quat_to_rot(tf.transform.rotation.x, tf.transform.rotation.y, tf.transform.rotation.z, tf.transform.rotation.w)
+        pts = []
+        front_min = None
+        ang = msg.angle_min
+        for i, r in enumerate(msg.ranges):
+            if msg.range_min < r < min(msg.range_max, 6.0) and math.isfinite(r):
+                if abs(ang) <= 0.35:
+                    front_min = r if front_min is None else min(front_min, r)
+                if i % 3 == 0:
+                    p = R @ np.array([r * math.cos(ang), r * math.sin(ang), 0.0]) + np.array([tr.x, tr.y, tr.z])
+                    pts.append([round(float(p[0]), 2), round(float(p[1]), 2)])
+            ang += msg.angle_increment
+        with lock:
+            mapview["scan_pts"] = pts
+            odom["front_scan_m"] = front_min
+
+    def _on_img(self, msg: Image):
+        img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        if self._aruco_det is not None:
+            corners, ids, _ = self._aruco_det.detectMarkers(gray)
+        else:
+            corners, ids, _ = cv2.aruco.detectMarkers(gray, self._aruco_dict, parameters=self._aruco_params)
+
+        frame_id = msg.header.frame_id or "camera_color_optical_frame"
+        tf_map_cam = None
+        try:
+            tf_map_cam = self.tf_buffer.lookup_transform("map", frame_id, rclpy.time.Time())
+        except Exception:
+            pass
+
+        with lock:
+            wz_cur = abs(odom["wz"])
+            dets_msg = self.latest_dets if (time.monotonic() - self.latest_dets_t) < 2.0 else None
+
+        visible_tags = []
+        if ids is not None and self.cam_k is not None:
+            R_mc = None
+            t_mc = None
+            if tf_map_cam is not None:
+                tr = tf_map_cam.transform.translation
+                q = tf_map_cam.transform.rotation
+                R_mc = _quat_to_rot(q.x, q.y, q.z, q.w)
+                t_mc = np.array([tr.x, tr.y, tr.z], dtype=np.float64)
+
+            for c, tid_arr in zip(corners, ids.flatten()):
+                tid = int(tid_arr)
+                pts = c.reshape(4, 2)
+                try:
+                    r_opt, t_opt = estimate_tag_pose_from_corners(pts, self.cam_k, self.tag_size_m)
+                except Exception:
+                    continue
+                dist_m = float(np.linalg.norm(t_opt))
+                if not (0.15 <= dist_m <= 4.5):
+                    continue
+                # Tag outward normal in optical frame (+Z of tag) pointing toward camera
+                n_opt = r_opt[:, 2]
+                if float(np.dot(n_opt, -t_opt)) < 0.0:
+                    n_opt = -n_opt
+
+                map_xy = None
+                dock_pose = None
+                if R_mc is not None and t_mc is not None and _is_settled():
+                    p_map = R_mc @ t_opt + t_mc
+                    n_map = R_mc @ n_opt
+                    n_xy = math.hypot(n_map[0], n_map[1])
+                    if n_xy > 1e-6:
+                        nx, ny = float(n_map[0] / n_xy), float(n_map[1] / n_xy)
+                    else:
+                        nx, ny = -1.0, 0.0
+                    mx, my = float(p_map[0]), float(p_map[1])
+                    map_xy = [round(mx, 3), round(my, 3)]
+                    if tid == 0:
+                        # Home: park back-in (~22 cm from rear bumper, facing straight out from Home tag)
+                        dock_x = mx + 0.38 * nx
+                        dock_y = my + 0.38 * ny
+                        dock_yaw = math.atan2(ny, nx)
+                    else:
+                        # Boxes 1..4: 0.34 m from tag (~18 cm in front of front bumper, clear of Nav2 inflation)
+                        dock_x = mx + 0.34 * nx
+                        dock_y = my + 0.34 * ny
+                        dock_yaw = math.atan2(-ny, -nx)
+                    dock_pose = [round(dock_x, 3), round(dock_y, 3), round(dock_yaw, 3)]
+
+                    if tid in TAG_NAMES:
+                        with lock:
+                            prev = perception["apriltags"].get(tid)
+                            if prev is None or math.hypot(mx - prev["x"], my - prev["y"]) > 0.25:
+                                perception["apriltags"][tid] = {
+                                    "id": tid,
+                                    "name": TAG_NAMES[tid],
+                                    "x": round(mx, 3),
+                                    "y": round(my, 3),
+                                    "dock_x": dock_pose[0],
+                                    "dock_y": dock_pose[1],
+                                    "dock_yaw": dock_pose[2],
+                                    "dist_m": round(dist_m, 2),
+                                    "seen_t": time.time(),
+                                }
+                            else:
+                                # Smooth EMA update while stationary/slow
+                                a = 0.25
+                                sx = (1 - a) * prev["x"] + a * mx
+                                sy = (1 - a) * prev["y"] + a * my
+                                perception["apriltags"][tid] = {
+                                    "id": tid,
+                                    "name": TAG_NAMES[tid],
+                                    "x": round(sx, 3),
+                                    "y": round(sy, 3),
+                                    "dock_x": dock_pose[0],
+                                    "dock_y": dock_pose[1],
+                                    "dock_yaw": dock_pose[2],
+                                    "dist_m": round(dist_m, 2),
+                                    "seen_t": time.time(),
+                                }
+
+                visible_tags.append({"id": tid, "name": TAG_NAMES.get(tid, f"tag_{tid}"), "dist_m": round(dist_m, 2), "map_xy": map_xy})
+                with lock:
+                    perception["live_tags"][tid] = {
+                        "x_opt": float(t_opt[0]),
+                        "z_opt": float(t_opt[2]),
+                        "dist_m": dist_m,
+                        "t": time.monotonic(),
+                    }
+                cv2.polylines(img, [pts.astype(np.int32).reshape(-1, 1, 2)], True, (0, 255, 255), 2)
+                lbl = f"TAG {tid}:{TAG_NAMES.get(tid, tid)} {dist_m:.2f}m"
+                cv2.putText(img, lbl, (max(5, int(pts[:, 0].min())), max(18, int(pts[:, 1].min()) - 6)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 255, 255), 2)
+
+        yolo_list = []
+        depth_arr = self.depth_m
+        h_img, w_img = img.shape[:2]
+        front_depth = None
+        center_det_depth = None
+        if depth_arr is not None:
+            dh, dw = depth_arr.shape[:2]
+            cy0, cy1 = int(dh * 0.55), int(dh * 0.85)
+            cx0, cx1 = int(dw * 0.42), int(dw * 0.58)
+            patch = depth_arr[cy0:cy1, cx0:cx1]
+            valid = patch[(patch > 0.20) & (patch < 4.0) & np.isfinite(patch)]
+            if valid.size > 0:
+                front_depth = round(float(np.median(valid)), 2)
+
+        live_yolo = []
+        now_m = time.monotonic()
+        if dets_msg is not None:
+            for d in dets_msg.detections:
+                col = CLASS_COLORS_BGR.get(d.object_class, (255, 255, 255))
+                x1, y1, x2, y2 = int(d.x_min), int(d.y_min), int(d.x_max), int(d.y_max)
+                det_dist = None
+                if depth_arr is not None:
+                    dh, dw = depth_arr.shape[:2]
+                    sx, sy = dw / float(w_img), dh / float(h_img)
+                    bx1 = max(0, int((x1 + 0.25 * (x2 - x1)) * sx))
+                    bx2 = min(dw, int((x2 - 0.25 * (x2 - x1)) * sx))
+                    by1 = max(0, int((y1 + 0.25 * (y2 - y1)) * sy))
+                    by2 = min(dh, int((y2 - 0.25 * (y2 - y1)) * sy))
+                    if bx2 > bx1 and by2 > by1:
+                        dp = depth_arr[by1:by2, bx1:bx2]
+                        dv = dp[(dp > 0.20) & (dp < 4.0) & np.isfinite(dp)]
+                        if dv.size > 0:
+                            det_dist = round(float(np.median(dv)), 2)
+                            if abs(((x1 + x2) * 0.5) - w_img * 0.5) < w_img * 0.18:
+                                center_det_depth = det_dist if center_det_depth is None else min(center_det_depth, det_dist)
+                cv2.rectangle(img, (x1, y1), (x2, y2), col, 2)
+                lbl = f"{d.object_class} {d.score:.2f}" + (f" {det_dist:.2f}m" if det_dist is not None else "")
+                cv2.putText(img, lbl, (x1, max(16, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 2)
+                yolo_list.append({"class": d.object_class, "score": round(float(d.score), 2), "depth_m": det_dist})
+                live_yolo.append({
+                    "class": d.object_class,
+                    "score": float(d.score),
+                    "u": (x1 + x2) * 0.5,
+                    "y2": float(y2),
+                    "depth_m": det_dist,
+                    "t": now_m,
+                })
+
+        ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+        if ok:
+            with lock:
+                perception["frame_jpg"] = buf.tobytes()
+                perception["frame_t"] = time.time()
+                perception["visible_tags"] = visible_tags
+                perception["yolo_dets"] = yolo_list
+                perception["live_yolo"] = live_yolo
+                perception["front_depth_m"] = front_depth
+                if item_approach["active"] and center_det_depth is not None and center_det_depth <= 0.34:
+                    # Object directly in front of camera near depth blind zone (~18 cm ahead of bumper)
+                    item_approach["active"] = False
+                    auto["vx"], auto["wz"], auto["t"] = 0.0, 0.0, 0.0
+                if dets_msg is not None:
+                    perception["yolo_ms"] = round(float(dets_msg.inference_ms), 1)
+                    perception["yolo_model"] = dets_msg.model
+
+    def _pose_tick(self):
+        try:
+            tf = self.tf_buffer.lookup_transform("map", "base_link", rclpy.time.Time())
+            tr = tf.transform.translation
+            yaw = _yaw_from_quat(tf.transform.rotation)
+            p = (round(tr.x, 3), round(tr.y, 3), round(yaw, 3))
+            with lock:
+                mapview["pose"] = p
+                if not mapview["trail"] or math.hypot(p[0] - mapview["trail"][-1][0], p[1] - mapview["trail"][-1][1]) > 0.08:
+                    mapview["trail"].append([p[0], p[1]])
+                    if len(mapview["trail"]) > 500:
+                        mapview["trail"] = mapview["trail"][-500:]
+        except Exception:
+            pass
+
+    def _tick(self):
+        now = time.monotonic()
+        need_cancel_nav = False
+        with lock:
+            stopped = estop["on"]
+            op_live = (now - cmd["t"] <= DEADMAN_S) and (abs(cmd["vx"]) > 1e-6 or abs(cmd["wz"]) > 1e-6)
+            auto_live = (nav_allow_auto["on"] or scan_job["use_auto"]) and (now - auto["t"] <= DEADMAN_S) and (abs(auto["vx"]) > 1e-6 or abs(auto["wz"]) > 1e-6)
+            if stopped:
+                tvx, twz, who = 0.0, 0.0, "estop"
+                if scan_job["active"]:
+                    scan_job["cancel"] = True
+                if nav_allow_auto["on"] or self._nav_goal_handle is not None:
+                    need_cancel_nav = True
+            elif op_live:
+                tvx, twz, who = cmd["vx"], cmd["wz"], "operator"
+                if scan_job["active"]:
+                    scan_job["cancel"] = True
+                if nav_allow_auto["on"] or self._nav_goal_handle is not None:
+                    need_cancel_nav = True
+            elif scan_job["active"] and not scan_job["use_auto"]:
+                tvx, twz, who = scan_job["vx"], scan_job["wz"], "visual_dock"
+            elif auto_live:
+                # If approaching a clicked item and already within standoff + 3 cm, stop cleanly
+                if item_approach["active"] and mapview["pose"] is not None:
+                    rx, ry, _ = mapview["pose"]
+                    if math.hypot(item_approach["x"] - rx, item_approach["y"] - ry) <= item_approach["standoff"] + 0.03:
+                        item_approach["active"] = False
+                        tvx, twz, who = 0.0, 0.0, "item_arrived"
+                    else:
+                        tvx, twz, who = auto["vx"], auto["wz"], "auto"
+                else:
+                    tvx, twz, who = auto["vx"], auto["wz"], "auto"
+            else:
+                tvx, twz, who = 0.0, 0.0, "idle"
+            src["now"] = who
+            g = goal["pending"]
+            goal["pending"] = None
+            ip = init_pose["pending"]
+            init_pose["pending"] = None
+
+        if need_cancel_nav:
+            self.cancel_nav2()
+        if stopped != self.last_estop:
+            self.pub_estop.publish(Bool(data=stopped))
+            self.last_estop = stopped
+        if stopped:
+            self.cur = (0.0, 0.0)
+        else:
+            self.cur = (_step(self.cur[0], tvx, DV_STEP), _step(self.cur[1], twz, DW_STEP))
+
+        tw = Twist()
+        tw.linear.x, tw.angular.z = self.cur
+        self.pub_cmd.publish(tw)
+
+        if g is not None and not stopped:
+            self.send_nav2_goal(g["x"], g["y"], g["yaw"])
+
+        if ip is not None:
+            pwc = PoseWithCovarianceStamped()
+            pwc.header.frame_id = "map"
+            pwc.header.stamp.sec = 0
+            pwc.header.stamp.nanosec = 0
+            pwc.pose.pose.position.x = ip["x"]
+            pwc.pose.pose.position.y = ip["y"]
+            pwc.pose.pose.orientation.z = math.sin(ip["yaw"] / 2.0)
+            pwc.pose.pose.orientation.w = math.cos(ip["yaw"] / 2.0)
+            vxy = ip.get("var_xy", 0.09)
+            vyaw = ip.get("var_yaw", 0.12)
+            cov = [0.0] * 36
+            cov[0] = vxy
+            cov[7] = vxy
+            cov[35] = vyaw
+            pwc.pose.covariance = cov
+            self.pub_init.publish(pwc)
+
+
+HTML = r"""<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Numbat Live Control + Perception</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:#111318;color:#eee;margin:0;padding:12px}
+.wrap{display:flex;flex-wrap:wrap;gap:12px;max-width:1380px;margin:0 auto}
+.col{background:#1b1f27;border:1px solid #2b313d;border-radius:10px;padding:12px}
+.left{flex:1.15 1 500px}.right{flex:1 1 440px}
+h2{margin:0 0 8px;font-size:16px;color:#fff}
+h3{margin:10px 0 6px;font-size:13px;color:#9fb0c7;text-transform:uppercase;letter-spacing:.4px}
+img.view{width:100%;border-radius:6px;background:#000;display:block}
+canvas{width:100%;border-radius:6px;background:#222;cursor:crosshair;display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+button{padding:8px 12px;border-radius:6px;border:1px solid #3c4657;background:#2a3240;color:#fff;cursor:pointer;font-size:13px}
+button:hover{background:#374255}
+button.active{background:#2a6f97;border-color:#4fa3d1}
+button.stop{background:#b91c1c;border-color:#ef4444;font-weight:700;padding:10px 18px}
+button.go{background:#166534;border-color:#22c55e;padding:4px 9px;font-size:12px}
+.pad{display:grid;grid-template-columns:repeat(3,66px);gap:6px;justify-content:center;margin:8px 0}
+.pad button{height:48px;font-size:18px;font-weight:700}
+.list{max-height:175px;overflow:auto;font-size:13px;background:#13161c;border-radius:6px;padding:6px 8px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #232833}
+.item:last-child{border-bottom:none}
+.pill{display:inline-block;padding:2px 7px;border-radius:99px;font-size:11px;font-weight:600;background:#2d3646}
+.ok{color:#4ade80}.warn{color:#facc15}.err{color:#f87171}
+.muted{color:#94a3b8;font-size:12px}
+</style></head><body>
+<div class=wrap>
+  <div class="col left">
+    <h2>Live Camera (YOLO26n-seg + AprilTag tag36h11)</h2>
+    <img id=cam class=view src="/frame.jpg" alt="camera">
+    <div class="row muted" id=cam_info>Loading camera...</div>
+    <div class=row>
+      <button class=stop onclick="post('/estop')">STOP (Space)</button>
+      <button onclick="post('/reset')">Clear Stop</button>
+      <button onclick="post('/clear_boxes')">Clear Box Tags</button>
+      <button onclick="post('/clear_objects')">Clear Objects</button>
+    </div>
+    <div class=row>
+      <div class=pad>
+        <div></div><button onpointerdown="hold(0.16,0)" onpointerup="rel()" onpointerleave="rel()">▲</button><div></div>
+        <button onpointerdown="hold(0,0.32)" onpointerup="rel()" onpointerleave="rel()">↺</button>
+        <button onpointerdown="hold(-0.14,0)" onpointerup="rel()" onpointerleave="rel()">▼</button>
+        <button onpointerdown="hold(0,-0.32)" onpointerup="rel()" onpointerleave="rel()">↻</button>
+      </div>
+      <div style="flex:1;min-width:200px">
+        <div id=status class=muted>Status: ...</div>
+        <div class=muted style="margin-top:4px">Arrow keys / WASD (0.32 rad/s smooth turn). Pause 0.5s to lock objects/tags. Space = E-STOP.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col right">
+    <h2>Arena Map + Objects + AprilTag Boxes</h2>
+    <div class=row>
+      <span id=phase_badge class=pill>PHASE 1: MAPPING</span>
+      <button id=btn_scan style="background:#1d4ed8;border-color:#3b82f6;font-weight:700" onclick="toggleScan()">Scan Map (360°)</button>
+      <label class=muted><input type=checkbox id=auto_lock checked> Auto-lock</label>
+      <button id=btn_lock class=go style="padding:7px 12px;font-size:13px;font-weight:700" onclick="post('/lock_map')">Lock Map (Freeze)</button>
+      <button onclick="post('/reset_slam')">New Fresh Map</button>
+    </div>
+    <div id=scan_status class=muted style="margin:2px 0 6px"></div>
+    <div class=row>
+      <button id=m_goal class=active onclick="setMode('goal')">Click = Nav2 Goal</button>
+      <button id=m_pose onclick="setMode('pose')">Set Pose (optional)</button>
+      <label class=muted>Item gap:
+        <select id=item_gap style="background:#2a3240;color:#fff;border:1px solid #3c4657;border-radius:4px;padding:4px">
+          <option value="0.10">10 cm</option>
+          <option value="0.15" selected>15 cm</option>
+          <option value="0.20">20 cm</option>
+        </select>
+      </label>
+    </div>
+    <canvas id=map width=520 height=520></canvas>
+    <div class=row muted>Blue arrow = Robot | Red dots = Live LiDAR | Yellow squares = Live AprilTags | Colored dots = YOLO objects</div>
+
+    <h3>Live AprilTag Boxes &amp; Home (Dynamic)</h3>
+    <div id=boxes class=list><span class=muted>Rotate robot to scan tags ID 0..4...</span></div>
+
+    <h3>YOLO Objects on Map</h3>
+    <div id=objs class=list><span class=muted>No objects confirmed yet...</span></div>
+  </div>
+</div>
+
+<script>
+let mode = 'goal';
+let mapImg = new Image(), mapLoaded = false, meta = null, lastMapVer = -1;
+let dragStart = null, dragCur = null, driveTimer = null, curCmd = null;
+let lastState = null, lastBoxesHtml = '', lastObjsHtml = '';
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('m_pose').className = m === 'pose' ? 'active' : '';
+  document.getElementById('m_goal').className = m === 'goal' ? 'active' : '';
+}
+function post(url, body) {
+  return fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : '{}'});
+}
+function hold(vx, wz) {
+  curCmd = {vx, wz};
+  post('/cmd', curCmd);
+  if (driveTimer) clearInterval(driveTimer);
+  driveTimer = setInterval(() => { if (curCmd) post('/cmd', curCmd); }, 100);
+}
+function rel() {
+  curCmd = null;
+  if (driveTimer) { clearInterval(driveTimer); driveTimer = null; }
+  post('/cmd', {vx:0, wz:0});
+}
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (e.code === 'Space') { e.preventDefault(); rel(); post('/estop'); return; }
+  if (e.key === 'ArrowUp' || e.key === 'w') { e.preventDefault(); hold(0.16, 0); }
+  else if (e.key === 'ArrowDown' || e.key === 's') { e.preventDefault(); hold(-0.14, 0); }
+  else if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); hold(0, 0.32); }
+  else if (e.key === 'ArrowRight' || e.key === 'd') { e.preventDefault(); hold(0, -0.32); }
+});
+window.addEventListener('keyup', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].includes(e.key)) rel();
+});
+
+function pxToWorld(px, py, cw, ch) {
+  const mx = (px / cw) * meta.w;
+  const my = meta.h - (py / ch) * meta.h;
+  return [meta.ox + mx * meta.res, meta.oy + my * meta.res];
+}
+function worldToPx(wx, wy, cw, ch) {
+  const mx = (wx - meta.ox) / meta.res;
+  const my = meta.h - (wy - meta.oy) / meta.res;
+  return [(mx / meta.w) * cw, (my / meta.h) * ch];
+}
+
+const cv = document.getElementById('map');
+cv.addEventListener('pointerdown', e => {
+  if (!meta) return;
+  const r = cv.getBoundingClientRect();
+  dragStart = [(e.clientX - r.left) * (cv.width / r.width), (e.clientY - r.top) * (cv.height / r.height)];
+  dragCur = dragStart;
+});
+cv.addEventListener('pointermove', e => {
+  if (!dragStart) return;
+  const r = cv.getBoundingClientRect();
+  dragCur = [(e.clientX - r.left) * (cv.width / r.width), (e.clientY - r.top) * (cv.height / r.height)];
+  drawMap();
+});
+cv.addEventListener('pointerup', e => {
+  if (!dragStart || !meta) return;
+  const r = cv.getBoundingClientRect();
+  const end = [(e.clientX - r.left) * (cv.width / r.width), (e.clientY - r.top) * (cv.height / r.height)];
+  const [wx, wy] = pxToWorld(dragStart[0], dragStart[1], cv.width, cv.height);
+  const dx = end[0] - dragStart[0], dy = -(end[1] - dragStart[1]);
+  let yaw = 0.0;
+  if (Math.hypot(dx, dy) > 8) yaw = Math.atan2(dy, dx);
+  else if (lastState && lastState.pose) yaw = lastState.pose[2];
+  if (mode === 'pose') {
+    post('/initialpose', {x: wx, y: wy, yaw: yaw});
+  } else {
+    if (Math.hypot(dx, dy) <= 8 && lastState && lastState.pose) {
+      yaw = Math.atan2(wy - lastState.pose[1], wx - lastState.pose[0]);
+    }
+    post('/goal', {x: wx, y: wy, yaw: yaw});
+  }
+  dragStart = null; dragCur = null;
+});
+
+function drawMap() {
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!mapLoaded || !meta) return;
+  ctx.drawImage(mapImg, 0, 0, cv.width, cv.height);
+
+  if (lastState) {
+    // Live LiDAR scan points (red)
+    ctx.fillStyle = '#ef4444';
+    for (const pt of (lastState.scan_pts || [])) {
+      const [px, py] = worldToPx(pt[0], pt[1], cv.width, cv.height);
+      ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+    }
+    // Trail
+    if (lastState.trail && lastState.trail.length > 1) {
+      ctx.strokeStyle = 'rgba(59,130,246,0.5)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      lastState.trail.forEach((pt, i) => {
+        const [px, py] = worldToPx(pt[0], pt[1], cv.width, cv.height);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+    // YOLO objects
+    const clsCol = {screwdriver:'#fb923c', eraser:'#e879f9', glue_stick:'#38bdf8', small_block:'#4ade80'};
+    for (const tg of (lastState.targets || [])) {
+      const [px, py] = worldToPx(tg.x, tg.y, cv.width, cv.height);
+      ctx.fillStyle = clsCol[tg.class] || '#fff';
+      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#111'; ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(tg.class, px + 8, py + 4);
+    }
+    // Dynamic AprilTag boxes + dock spots
+    for (const b of (lastState.apriltags || [])) {
+      const [px, py] = worldToPx(b.x, b.y, cv.width, cv.height);
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+      ctx.fillRect(px - 6, py - 6, 12, 12); ctx.strokeRect(px - 6, py - 6, 12, 12);
+      if (b.dock_x !== undefined) {
+        const [dx, dy] = worldToPx(b.dock_x, b.dock_y, cv.width, cv.height);
+        const [ax, ay] = worldToPx(b.dock_x + 0.16 * Math.cos(b.dock_yaw), b.dock_y + 0.16 * Math.sin(b.dock_yaw), cv.width, cv.height);
+        ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(ax, ay); ctx.stroke();
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(dx, dy, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#111'; ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(`TAG ${b.id}:${b.name}`, px + 8, py - 5);
+    }
+    // Robot pose
+    if (lastState.pose) {
+      const [rx, ry, ryaw] = lastState.pose;
+      const [px, py] = worldToPx(rx, ry, cv.width, cv.height);
+      const [ax, ay] = worldToPx(rx + 0.30 * Math.cos(ryaw), ry + 0.30 * Math.sin(ryaw), cv.width, cv.height);
+      ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ax, ay); ctx.stroke();
+    }
+  }
+  if (dragStart && dragCur) {
+    ctx.strokeStyle = mode === 'pose' ? '#22c55e' : '#f97316'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(dragStart[0], dragStart[1]); ctx.lineTo(dragCur[0], dragCur[1]); ctx.stroke();
+  }
+}
+
+function toggleScan() {
+  if (lastState && lastState.scan_active) {
+    post('/cancel_scan');
+  } else {
+    const al = document.getElementById('auto_lock').checked;
+    post('/scan_map', {auto_lock: al});
+  }
+}
+
+function sendGoal(x, y, yaw, label, extra) {
+  const payload = Object.assign({x, y, yaw}, extra || {});
+  post('/goal', payload).then(() => {
+    document.getElementById('scan_status').textContent = `Sent Nav2 goal -> ${label} (${x.toFixed(2)}, ${y.toFixed(2)}, ${(yaw*57.3).toFixed(0)}°)`;
+  });
+}
+
+function goItem(wx, wy, clsName) {
+  const gap = parseFloat(document.getElementById('item_gap').value || '0.15');
+  post('/dock_item', {class: clsName, x: wx, y: wy, gap_m: gap});
+}
+
+async function refreshState() {
+  try {
+    const r = await fetch('/state');
+    const st = await r.json();
+    lastState = st;
+    if (st.map_meta && st.map_ver && st.map_ver !== lastMapVer) {
+      meta = st.map_meta;
+      lastMapVer = st.map_ver;
+      mapImg.onload = () => { mapLoaded = true; drawMap(); };
+      mapImg.src = '/map.png?v=' + st.map_ver;
+    } else {
+      drawMap();
+    }
+    const ptxt = st.pose ? `(${st.pose[0].toFixed(2)}, ${st.pose[1].toFixed(2)}, ${(st.pose[2]*57.3).toFixed(0)}°)` : 'unknown';
+    const dtxt = st.front_depth_m !== null && st.front_depth_m !== undefined ? `${st.front_depth_m.toFixed(2)}m` : 'n/a';
+    const lockBadge = st.settled ? '<span class=ok>LOCKED/SETTLED</span>' : '<span class=warn>MOVING</span>';
+    document.getElementById('status').innerHTML =
+      `Source: <span class="${st.estop ? 'err' : 'ok'}">${st.estop ? 'E-STOP' : st.src}</span> | ${lockBadge} | Pose: ${ptxt} | v=${st.odom_vx.toFixed(2)} m/s | front depth=${dtxt}`;
+    const pb = document.getElementById('phase_badge');
+    const bl = document.getElementById('btn_lock');
+    if (st.map_phase === 'LOCKED') {
+      pb.innerHTML = '<span class=ok>PHASE 2: STATIC MAP LOCKED</span>';
+      bl.disabled = true; bl.style.opacity = '0.45';
+    } else if (st.map_phase === 'LOCKING' || st.map_phase === 'RESETTING') {
+      pb.innerHTML = `<span class=warn>${st.map_phase}...</span>`;
+      bl.disabled = true; bl.style.opacity = '0.45';
+    } else {
+      pb.innerHTML = '<span class=warn>PHASE 1: MAPPING (rotate 360° &amp; pause on items)</span>';
+      bl.disabled = false; bl.style.opacity = '1.0';
+    }
+    if (st.map_err) pb.innerHTML += ` <span class=err>${st.map_err}</span>`;
+    const bs = document.getElementById('btn_scan');
+    if (st.scan_active) {
+      bs.textContent = 'Cancel Scan';
+      bs.style.background = '#b45309'; bs.style.borderColor = '#f59e0b';
+    } else {
+      bs.textContent = 'Scan Map (360°)';
+      bs.style.background = '#1d4ed8'; bs.style.borderColor = '#3b82f6';
+    }
+    if (st.scan_status) document.getElementById('scan_status').textContent = st.scan_status;
+    document.getElementById('cam_info').textContent =
+      `YOLO: ${st.yolo_model || '?'} (${st.yolo_ms} ms) | Visible dets: ${st.yolo_dets.length} | Visible tags: ${st.visible_tags.length}`;
+
+    const bx = document.getElementById('boxes');
+    let newBoxesHtml = '<span class=muted>No AprilTags seen yet — rotate robot toward boxes 1–4 or Home.</span>';
+    if (st.apriltags && st.apriltags.length) {
+      newBoxesHtml = st.apriltags.map(b => {
+        const btnLabel = b.id === 0 ? 'Park at home (back-in)' : `Go to ${b.name} (~10cm)`;
+        return `<div class=item><span><b>ID ${b.id} (${b.name})</b> @ (${b.x.toFixed(2)}, ${b.y.toFixed(2)}) <span class=muted>${b.dist_m}m</span></span>` +
+        `<button class=go onclick="post('/dock_tag',{id:${b.id}})">${btnLabel}</button></div>`;
+      }).join('');
+    }
+    if (newBoxesHtml !== lastBoxesHtml) {
+      lastBoxesHtml = newBoxesHtml;
+      bx.innerHTML = newBoxesHtml;
+    }
+
+    const ob = document.getElementById('objs');
+    let newObjsHtml = '<span class=muted>Pause ~0.5s facing an object to lock it onto the map.</span>';
+    if (st.targets && st.targets.length) {
+      newObjsHtml = st.targets.map(t =>
+        `<div class=item><span><b>${t.class}</b> <span class=pill>${t.state}</span> @ (${t.x.toFixed(2)}, ${t.y.toFixed(2)}) <span class=muted>obs=${t.obs}</span></span>` +
+        `<span><button class=go onclick="goItem(${t.x},${t.y},'${t.class}')">Go to item</button> ` +
+        `<button onclick="post('/delete_object',{id:${t.id}})" style="padding:3px 7px;font-size:11px">×</button></span></div>`
+      ).join('');
+    }
+    if (newObjsHtml !== lastObjsHtml) {
+      lastObjsHtml = newObjsHtml;
+      ob.innerHTML = newObjsHtml;
+    }
+  } catch (e) {}
+}
+
+setInterval(refreshState, 350);
+function refreshCam() {
+  const im = document.getElementById('cam');
+  const next = new Image();
+  next.onload = () => { im.src = next.src; setTimeout(refreshCam, 120); };
+  next.onerror = () => setTimeout(refreshCam, 400);
+  next.src = '/frame.jpg?t=' + Date.now();
+}
+refreshCam();
+</script></body></html>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        return
+
+    def _send(self, code: int, ctype: str, body: bytes):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path in ("/", "/index.html"):
+            self._send(200, "text/html; charset=utf-8", HTML.encode("utf-8"))
+        elif path == "/frame.jpg":
+            with lock:
+                jpg = perception["frame_jpg"]
+            if jpg is None:
+                self._send(503, "text/plain", b"No frame yet")
+            else:
+                self._send(200, "image/jpeg", jpg)
+        elif path == "/map.png":
+            with lock:
+                png = mapview["png"]
+            if png is None:
+                self._send(503, "text/plain", b"No map yet")
+            else:
+                self._send(200, "image/png", png)
+        elif path == "/state":
+            with lock:
+                st = {
+                    "src": src["now"],
+                    "estop": estop["on"],
+                    "odom_vx": odom["vx"],
+                    "odom_wz": odom["wz"],
+                    "pose": mapview["pose"],
+                    "trail": mapview["trail"],
+                    "scan_pts": mapview["scan_pts"],
+                    "map_meta": mapview["meta"],
+                    "map_ver": mapview["ver"],
+                    "map_phase": map_ctl["phase"],
+                    "map_err": map_ctl["err"],
+                    "scan_active": scan_job["active"],
+                    "scan_status": scan_job["status"],
+                    "front_depth_m": perception["front_depth_m"],
+                    "settled": _is_settled(),
+                    "yolo_model": perception["yolo_model"],
+                    "yolo_ms": perception["yolo_ms"],
+                    "yolo_dets": perception["yolo_dets"],
+                    "visible_tags": perception["visible_tags"],
+                    "targets": [o for o in perception["objects"] if o["state"] == "confirmed"],
+                    "apriltags": sorted(perception["apriltags"].values(), key=lambda x: x["id"]),
+                }
+            self._send(200, "application/json", json.dumps(st).encode("utf-8"))
+        else:
+            self._send(404, "text/plain", b"Not found")
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        ln = int(self.headers.get("Content-Length", "0") or "0")
+        raw = self.rfile.read(ln) if ln > 0 else b"{}"
+        try:
+            data = json.loads(raw.decode("utf-8")) if raw else {}
+        except Exception:
+            data = {}
+
+        if path == "/cmd":
+            vx = max(-VX_MAX, min(VX_MAX, float(data.get("vx", 0.0))))
+            wz = max(-WZ_MAX, min(WZ_MAX, float(data.get("wz", 0.0))))
+            now = time.monotonic()
+            with lock:
+                cmd["vx"], cmd["wz"], cmd["t"] = vx, wz, now
+                if abs(vx) > 0.01 or abs(wz) > 0.02:
+                    motion["last_moving_t"] = now
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/estop":
+            with lock:
+                estop["on"] = True
+                cmd["vx"], cmd["wz"] = 0.0, 0.0
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/reset":
+            with lock:
+                estop["on"] = False
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/clear_boxes":
+            with lock:
+                perception["apriltags"] = {}
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/clear_objects":
+            with lock:
+                perception["objects"] = []
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/delete_object":
+            oid = int(data.get("id", -1))
+            with lock:
+                perception["objects"] = [o for o in perception["objects"] if o["id"] != oid]
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/lock_map":
+            DASH_NODE.lock_map_async()
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/reset_slam":
+            DASH_NODE.reset_slam_async()
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/scan_map":
+            DASH_NODE.start_scan_async(bool(data.get("auto_lock", True)))
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/cancel_scan":
+            with lock:
+                scan_job["cancel"] = True
+                scan_job["use_auto"] = False
+                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/dock_tag":
+            DASH_NODE.start_dock_tag_async(int(data.get("id", 0)))
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/dock_item":
+            DASH_NODE.start_dock_item_async(
+                str(data.get("class", "")),
+                float(data.get("x", 0.0)),
+                float(data.get("y", 0.0)),
+                float(data.get("gap_m", 0.15)),
+            )
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/initialpose":
+            with lock:
+                init_pose["pending"] = {
+                    "x": float(data["x"]), "y": float(data["y"]), "yaw": float(data.get("yaw", 0.0)),
+                    "var_xy": 0.12, "var_yaw": 0.25,
+                }
+            self._send(200, "application/json", b'{"ok":true}')
+        elif path == "/goal":
+            with lock:
+                goal["pending"] = {"x": float(data["x"]), "y": float(data["y"]), "yaw": float(data.get("yaw", 0.0))}
+                if "item_x" in data and "item_y" in data:
+                    item_approach["active"] = True
+                    item_approach["x"] = float(data["item_x"])
+                    item_approach["y"] = float(data["item_y"])
+                    item_approach["standoff"] = float(data.get("standoff", 0.37))
+                    item_approach["t"] = time.monotonic()
+                else:
+                    item_approach["active"] = False
+            self._send(200, "application/json", b'{"ok":true}')
+        else:
+            self._send(404, "text/plain", b"Not found")
+
+
+DASH_NODE = None
+
+
+def main() -> int:
+    global DASH_NODE
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument("--tag-size-m", type=float, default=TAG_SIZE_M)
+    ap.add_argument("--slam-params", default=str(HERE / "slam_clean.yaml"))
+    ap.add_argument("--frozen-loc", default=str(HERE / "frozen_loc.launch.py"))
+    ap.add_argument("--log-dir", default="/home/agilex/friday-logs/live-dash")
+    args = ap.parse_args()
+
+    rclpy.init()
+    node = DashboardNode(args.tag_size_m, args.slam_params, args.frozen_loc, args.log_dir)
+    DASH_NODE = node
+    srv = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    node.get_logger().info(f"numbat_live_dashboard listening on :{args.port} (tag_size={args.tag_size_m} m)")
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node._kill_map_proc()
+        srv.shutdown()
+        node.destroy_node()
+        rclpy.shutdown()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

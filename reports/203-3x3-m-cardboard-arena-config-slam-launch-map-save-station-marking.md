@@ -59,3 +59,12 @@ For the 3 × 3 m cardboard arena (DEC-021) we prepared the whole mapping step be
 
 ### Follow-ups
 - Friday (#208): map the real arena, `arena_from_map --write`, mark home and boxes 1–4, list wall deviations (cm); commit the map.
+
+### 2026-12-15 live-robot session update (Maksym)
+- **Added `tools/live_nav/`** (`scan_relay_fixed.py`, `slam_clean.yaml`, `frozen_loc.launch.py`, `numbat_live_dashboard.py`, `make_apriltags_boxes_4x4.py`, `README.md`) for live arena mapping, YOLO26n-seg object memory, AprilTag station docking (`ID 0 = home`, `ID 1..4 = box_1..4`, 50 mm `tag36h11`), and deadman-safe web teleop (`:8888`).
+- **Root causes identified on hardware:**
+  1. **YDLidar `/limo/scan` CW mirroring + 180° offset:** Depth camera wall fit in `base_link` measured normal `-6.84°` (perp `1.430 m`), whereas raw `/limo/scan` with `yaw = 180°, roll = 0` measured `+6.24°` (opposite sign, perp `1.438 m`); un-mirroring via `theta_base = wrap(pi - theta_raw)` matched the camera at `-6.24°` (perp `1.438 m`). `scan_relay_fixed.py` now publishes un-mirrored, fixed-length `N = 720` CCW scans in frame `laser` (`yaw = 0` relative to `base_link`) with rear arm self-hits masked and stale USB scan stamps clamped.
+  2. **`limo_base` IMU yaw deadband:** `limo_driver.cpp` drops IMU yaw deltas `< 0.1°` per tick at `/imu = 89.5 Hz` (`0.156 rad/s` threshold), eating slow `0.18 rad/s` `/odom` turns. `numbat_live_dashboard.py` now rotates at `0.36 rad/s` (min `0.24 rad/s` docking) and tracks un-deadbanded `/imu.orientation` yaw.
+  3. **Nav2 / AMCL fixes:** Switched from fire-and-forget `/goal_pose` to `NavigateToPose` `ActionClient` with `cancel_nav2()` + `nav_allow_auto` gate, fixed `/initialpose` stamp (`0`) for AMCL, and removed the hardcoded `Reset to Arena Center` button.
+- **Verified before robot return:** `scan_relay_fixed.py` + `numbat_live_dashboard.py` + `slam_toolbox` + Nav2 + `yolo26n-seg-opt_640_std.onnx` ran cleanly in `numbat-nav-live` (`ROS_DOMAIN_ID=2`) with `/scan` length constant at `720`, `0` unmasked rear self-hits, `0.3 cm` perpendicular wall agreement (`1.427 m` vs `1.430 m`), and crisp SLAM walls with zero errors in logs.
+- **Remaining / unverified due to robot return:** On the second robot pose right before power-off, the `±25°` wall-normal fit reported `-12.61°` (LiDAR) vs `+2.67°` (camera); run the point-by-point check and one manual `+45°` turn test in `tools/live_nav/README.md`, then verify `Scan Map (360°)`, `Lock Map (Freeze)`, `Go to box_1..4`, `Go to item`, and `Park at home (back-in)` end to end.
