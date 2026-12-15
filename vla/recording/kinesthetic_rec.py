@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import math
 import re
 import signal
+import stat
 import sys
 import tempfile
 import threading
@@ -34,6 +36,7 @@ from pymycobot import MyCobot280  # noqa: E402
 
 FPS = 10
 DT = 1.0 / FPS
+LIFT_J4_DEG = 105.0
 RAW_ROOT = Path("/home/agilex/recordings/demos-raw")
 ARCHIVE_ROOT = RAW_ROOT.with_name("demos-rejected")
 EPISODE_NAME = re.compile(r"episode-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}")
@@ -128,9 +131,15 @@ class ArmIO:
             grip = 50.0
         return [float(a) for a in angles], float(grip) / 100.0
 
-    def release(self) -> None:
+    def release(self, keep_gripper_open: bool = True) -> None:
         with self.lock:
-            self.mc.release_all_servos()
+            if keep_gripper_open:
+                for sid in range(1, 7):
+                    self.mc.release_servo(sid)
+                    time.sleep(0.015)
+                self.mc.set_gripper_value(100, 60)
+            else:
+                self.mc.release_all_servos()
 
     def send_angles(self, deg: list[float], speed: int = 45) -> None:
         with self.lock:
@@ -252,9 +261,17 @@ class RecorderApp:
             }
             self.state = "moving"
             self.msg = "opening gripper & relaxing arm..."
-        self.arm.set_gripper(95, 60)
-        time.sleep(0.6)
-        self.arm.release()
+        self.arm.set_gripper(100, 60)
+        deadline = time.monotonic() + 1.4
+        while time.monotonic() < deadline:
+            try:
+                _, g_now = self.arm.read_state()
+                if g_now >= 0.90:
+                    break
+            except Exception:
+                pass
+            time.sleep(0.08)
+        self.arm.release(keep_gripper_open=True)
         with self.lock:
             self.state = "recording"
             self.msg = f"RECORDING {cls} ({specimen}): guide arm to object, then press 2. CLOSE & RETURN"
@@ -276,6 +293,20 @@ class RecorderApp:
             time.sleep(0.15)
             self.arm.set_gripper(0, 65)
             time.sleep(1.0)
+            cur_deg, _ = self.arm.read_state()
+            if cur_deg[3] < 100.0:
+                with self.lock:
+                    self.msg = "lifting j4 to 105 deg..."
+                lift_deg = list(cur_deg)
+                lift_deg[3] = LIFT_J4_DEG
+                self.arm.send_angles(lift_deg, 45)
+                lift_deadline = time.monotonic() + 2.5
+                while time.monotonic() < lift_deadline:
+                    cur_deg, _ = self.arm.read_state()
+                    if cur_deg[3] >= 100.0:
+                        break
+                    time.sleep(0.1)
+                time.sleep(0.15)
             with self.lock:
                 self.msg = "returning to starting pose..."
             self.arm.send_angles(self.carry_deg, 45)
@@ -405,6 +436,48 @@ class RecorderApp:
             paths = active_episodes()
             return review_index(paths, episode_numbers(paths, self.session_id))
 
+    def relabel_episode(self, form: dict) -> tuple[bool, str]:
+        name, class_id, specimen = (form.get(key) for key in ("name", "class_id", "specimen_id"))
+        if not isinstance(name, str) or not EPISODE_NAME.fullmatch(name):
+            return False, "Invalid episode"
+        if not isinstance(class_id, str) or class_id not in SPECIMENS or class_id not in self.catalog:
+            return False, "Choose an object class"
+        if specimen not in SPECIMENS[class_id]:
+            return False, "Choose a specimen for that class"
+
+        with self.lock:
+            folder = RAW_ROOT / name
+            metadata_path = folder / "episode.json"
+            if folder not in active_episodes() or metadata_path.is_symlink():
+                return False, "Episode is unavailable"
+            try:
+                data = json.loads(metadata_path.read_text(encoding="utf-8"))
+                metadata = data["metadata"]
+                if not isinstance(metadata, dict) or metadata.get("task_type") != "pick":
+                    return False, "This episode is not a pick recording"
+                info = self.catalog[class_id]
+                metadata.update(
+                    class_id=class_id,
+                    specimen_id=specimen,
+                    instruction=info["pick_instruction"],
+                    box_id=f"box {info['box']}",
+                )
+                mode = stat.S_IMODE(metadata_path.stat().st_mode)
+                staged = None
+                try:
+                    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=folder, delete=False) as handle:
+                        staged = Path(handle.name)
+                        json.dump(data, handle)
+                        handle.write("\n")
+                    staged.chmod(mode)
+                    staged.replace(metadata_path)
+                finally:
+                    if staged is not None:
+                        staged.unlink(missing_ok=True)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                return False, f"Could not update episode label: {error}"
+        return True, "Episode label updated"
+
     def archive_episode(self, name: Any) -> tuple[bool, str]:
         if not isinstance(name, str) or not EPISODE_NAME.fullmatch(name):
             return False, "Invalid episode"
@@ -486,8 +559,8 @@ select,input{font-size:16px;padding:6px;background:#2a2a2a;color:#eee;border:1px
 </div>
 <div id=st>loading...</div>
 <script>
-camBase.src='http://'+location.hostname+':8891/base.mjpg';
-camWrist.src='http://'+location.hostname+':8891/wrist.mjpg';
+camBase.src='/base.mjpg';
+camWrist.src='/wrist.mjpg';
 const specimensByClass = SPECIMEN_OPTIONS;
 function updateSpecimens() {
   const specimens = specimensByClass[cls.value] || [];
@@ -520,6 +593,9 @@ REVIEW_PAGE = """<!doctype html>
 body{background:#111;color:#eee;font:16px system-ui;max-width:1100px;margin:24px auto;padding:0 12px}
 .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 select,button{font:inherit;padding:8px} input{width:100%;margin:12px 0}
+details{margin:12px 0}
+summary{cursor:pointer;width:fit-content}
+details form{margin-top:8px}
 .views{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
 figure{margin:0} figcaption{margin-bottom:5px} img{width:100%;background:#000;aspect-ratio:4/3;object-fit:contain}
 a{color:#8ed2ff}
@@ -535,6 +611,14 @@ th:nth-last-child(-n+3),td:nth-last-child(-n+3){text-align:right}
 <button id="archive" disabled>Archive episode</button>
 <button id="refresh">Refresh list</button>
 </div>
+<details id="labelEditor" hidden>
+<summary>Edit label</summary>
+<form id="labelForm" class="controls">
+<label>Class <select id="labelClass" required></select></label>
+<label>Specimen <select id="labelSpecimen" required></select></label>
+<button id="saveLabel" type="submit">Save label</button>
+</form>
+</details>
 <label>Frame <output id="position">0 / 0</output><input id="frame" type="range" min="0" max="0" value="0" disabled></label>
 <div class="views">
 <figure><figcaption>Base camera</figcaption><img id="base" alt="Saved base camera frame"></figure>
@@ -557,8 +641,16 @@ const message = document.querySelector('#message');
 const cameras = [...document.querySelectorAll('figure img')];
 const countBody = document.querySelector('#counts');
 const specimenCatalog = REVIEW_SPECIMEN_CATALOG;
+const labelEditor = document.querySelector('#labelEditor');
+const labelForm = document.querySelector('#labelForm');
+const labelClass = document.querySelector('#labelClass');
+const labelSpecimen = document.querySelector('#labelSpecimen');
+const saveLabel = document.querySelector('#saveLabel');
+labelClass.replaceChildren(new Option('Choose class', ''), ...Object.keys(specimenCatalog).map(
+  name => new Option(name.replaceAll('_', ' '), name)));
 let entries = [];
 let timer = null;
+let savingLabel = false;
 
 function pause() {
   clearInterval(timer);
@@ -575,12 +667,28 @@ function render(index) {
     camera.src = '/review/image/' + item.name + '/' + camera.id + '_' + number + '.jpg';
   }
 }
+function updateLabelButton() {
+  const item = entries[episode.selectedIndex];
+  saveLabel.disabled = savingLabel || !item || !labelClass.value || !labelSpecimen.value
+    || (labelClass.value === item.class_id && labelSpecimen.value === item.specimen_id);
+}
+function setLabelSpecimens(selected = '') {
+  const options = specimenCatalog[labelClass.value] || [];
+  labelSpecimen.replaceChildren(new Option('Choose specimen', ''),
+    ...options.map(name => new Option(name, name)));
+  labelSpecimen.value = options.includes(selected) ? selected : '';
+  updateLabelButton();
+}
 function selectEpisode() {
   pause();
   const item = entries[episode.selectedIndex];
   const canPlay = Boolean(item && item.frames);
   play.disabled = frame.disabled = !canPlay;
   archive.disabled = !item;
+  labelEditor.hidden = !item;
+  labelEditor.open = false;
+  labelClass.value = item && Object.hasOwn(specimenCatalog, item.class_id) ? item.class_id : '';
+  setLabelSpecimens(item?.specimen_id);
   frame.max = canPlay ? item.frames - 1 : 0;
   if (canPlay) render(0);
   else {
@@ -650,6 +758,31 @@ function updateList() {
   loadEpisodes().catch(error => { message.textContent = error.message; });
 }
 episode.addEventListener('change', selectEpisode);
+labelClass.addEventListener('change', () => setLabelSpecimens());
+labelSpecimen.addEventListener('change', updateLabelButton);
+labelForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const item = entries[episode.selectedIndex];
+  if (!item || saveLabel.disabled) return;
+  const body = {name: item.name, class_id: labelClass.value, specimen_id: labelSpecimen.value};
+  pause();
+  savingLabel = true;
+  updateLabelButton();
+  try {
+    const response = await fetch('/review/relabel', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.msg || 'Could not save label');
+    await loadEpisodes();
+    message.textContent = 'Updated label for episode ' + item.number;
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    savingLabel = false;
+    updateLabelButton();
+  }
+});
 frame.addEventListener('input', () => { pause(); render(Number(frame.value)); });
 refresh.addEventListener('click', updateList);
 play.addEventListener('click', () => {
@@ -721,7 +854,36 @@ def main() -> int:
             self.end_headers()
             self.wfile.write(body)
 
+        def _stream_mjpg(self, key: str):
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                while not app._stop.is_set():
+                    with cams.lock:
+                        arr = cams.imgs.get(key)
+                    if arr is not None:
+                        buf = io.BytesIO()
+                        Image.fromarray(arr).save(buf, format="JPEG", quality=75)
+                        jpg = buf.getvalue()
+                        self.wfile.write(
+                            b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                            + str(len(jpg)).encode()
+                            + b"\r\n\r\n"
+                            + jpg
+                            + b"\r\n"
+                        )
+                        self.wfile.flush()
+                    time.sleep(0.1)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+
         def do_GET(self):
+            if self.path == "/base.mjpg":
+                return self._stream_mjpg("base")
+            if self.path == "/wrist.mjpg":
+                return self._stream_mjpg("wrist")
             if self.path == "/":
                 return self._send(200, page, "text/html")
             if self.path == "/status":
@@ -752,6 +914,8 @@ def main() -> int:
                 return self._send(400, b"{}")
             if self.path == "/review/archive":
                 ok, m = app.archive_episode(body.get("name"))
+            elif self.path == "/review/relabel":
+                ok, m = app.relabel_episode(body)
             elif self.path == "/start":
                 ok, m = app.start_episode(body)
             elif self.path == "/close_return":

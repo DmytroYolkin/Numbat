@@ -40,12 +40,14 @@ class SmolVlaPolicy:
         dt_s: float = 0.1,
         max_chunks: int = 20,
         chunk_steps: int | None = None,
+        stride: int = 1,
         _policy: Any = None,
         _preprocessor: Any = None,
         _postprocessor: Any = None,
     ) -> None:
         self.dt_s = float(dt_s)
         self.max_chunks = int(max_chunks)
+        self.stride = max(1, int(stride))
         self.goal_id = ""
         self.instruction = ""
         self.count = 0
@@ -71,26 +73,43 @@ class SmolVlaPolicy:
                 self._load_lerobot(ckpt, device)
             )
 
-        cfg = getattr(self._policy, "config", None)
+        base = self._policy.get_base_model() if hasattr(self._policy, "get_base_model") else self._policy
+        cfg = getattr(base, "config", None)
         default_steps = getattr(cfg, "n_action_steps", None) or getattr(cfg, "chunk_size", None) or 50
         self.chunk_size = int(chunk_steps if chunk_steps is not None else default_steps)
 
     @staticmethod
     def _load_lerobot(ckpt: Path, device: str | None):
         import torch  # noqa: PLC0415
-        from lerobot.configs.train import TrainPipelineConfig  # noqa: PLC0415
-        from lerobot.policies.factory import make_policy, make_pre_post_processors  # noqa: PLC0415
+        from lerobot.configs.policies import PreTrainedConfig  # noqa: PLC0415
+        from lerobot.policies.factory import get_policy_class, make_pre_post_processors  # noqa: PLC0415
 
         dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        train_cfg = TrainPipelineConfig.from_pretrained(str(ckpt))
-        train_cfg.policy.pretrained_path = str(ckpt)
-        train_cfg.policy.device = dev
-        policy = make_policy(cfg=train_cfg.policy, ds_meta=None, rename_map=train_cfg.rename_map)
-        preprocessor, postprocessor = make_pre_post_processors(
-            policy_cfg=train_cfg.policy,
-            pretrained_path=str(ckpt),
-        )
+        policy_cfg = PreTrainedConfig.from_pretrained(str(ckpt))
+        policy_cfg.device = dev
+        policy_cls = get_policy_class(policy_cfg.type)
+
+        if (ckpt / "adapter_config.json").is_file():
+            from peft import PeftConfig, PeftModel  # noqa: PLC0415
+
+            peft_cfg = PeftConfig.from_pretrained(str(ckpt))
+            base_path = peft_cfg.base_model_name_or_path or policy_cfg.pretrained_path
+            if not base_path:
+                raise ValueError(f"No base_model_name_or_path found in {ckpt / 'adapter_config.json'}")
+            base_policy = policy_cls.from_pretrained(str(base_path), config=policy_cfg)
+            policy = PeftModel.from_pretrained(base_policy, str(ckpt), config=peft_cfg, is_trainable=False)
+            if hasattr(policy, "merge_and_unload"):
+                policy = policy.merge_and_unload()
+        else:
+            policy = policy_cls.from_pretrained(str(ckpt), config=policy_cfg)
+
+        policy.to(dev)
         policy.eval()
+        preprocessor, postprocessor = make_pre_post_processors(
+            policy_cfg=policy_cfg,
+            pretrained_path=str(ckpt),
+            preprocessor_overrides={"device_processor": {"device": dev}},
+        )
         return policy, preprocessor, postprocessor, dev, torch
 
     def info(self) -> dict[str, Any]:
@@ -143,7 +162,11 @@ class SmolVlaPolicy:
 
         if self._torch is not None:
             with self._torch.inference_mode():
-                chunk = self._policy.predict_action_chunk(batch)
+                if self.device.startswith("cuda"):
+                    with self._torch.autocast("cuda", dtype=self._torch.bfloat16):
+                        chunk = self._policy.predict_action_chunk(batch)
+                else:
+                    chunk = self._policy.predict_action_chunk(batch)
         else:
             chunk = self._policy.predict_action_chunk(batch)
 
@@ -155,6 +178,11 @@ class SmolVlaPolicy:
             raise ValueError(f"expected action chunk shape (N, 7), got {arr.shape}")
 
         arr = arr[: self.chunk_size]
+        if self.stride > 1:
+            sub = arr[:: self.stride]
+            if len(arr) > 1 and (len(arr) - 1) % self.stride != 0:
+                sub = np.vstack([sub, arr[-1:]])
+            arr = sub
         positions = arr[:, :6].tolist()
         gripper = np.clip(arr[:, 6], 0.0, 1.0).tolist()
 

@@ -799,6 +799,7 @@ class SmolVlaTrtPolicy:
         engines: Tuple[Callable, Callable, Callable] | None = None,
         num_steps: int | None = None,
         chunk_steps: int | None = None,
+        stride: int = 1,
         dt_s: float | None = None,
         precision: str | None = None,
         seed: int | None = None,
@@ -856,6 +857,7 @@ class SmolVlaTrtPolicy:
         if resolved_chunk <= 0 or resolved_chunk > self.model_chunk_size:
             raise ValueError(f"chunk_steps must be in 1..{self.model_chunk_size}, got {resolved_chunk}")
         self.chunk_steps = int(resolved_chunk)
+        self.stride = max(1, int(stride))
 
         env_dt = os.environ.get("NUMBAT_VLA_DT_S", "").strip()
         self.dt_s = float(dt_s if dt_s is not None else (float(env_dt) if env_dt else 0.1))
@@ -902,6 +904,25 @@ class SmolVlaTrtPolicy:
 
         self._goal_id = ""
         self._instruction = ""
+
+    @property
+    def chunk_size(self) -> int:
+        return self.chunk_steps
+
+    @chunk_size.setter
+    def chunk_size(self, value: int) -> None:
+        v = int(value)
+        if v <= 0 or v > self.model_chunk_size:
+            raise ValueError(f"chunk_steps must be in 1..{self.model_chunk_size}, got {v}")
+        self.chunk_steps = v
+
+    @property
+    def max_chunks(self) -> int:
+        return self.done_detector.max_chunks
+
+    @max_chunks.setter
+    def max_chunks(self, value: int) -> None:
+        self.done_detector.max_chunks = max(1, int(value))
 
     def info(self) -> Dict[str, Any]:
         return {
@@ -982,6 +1003,11 @@ class SmolVlaTrtPolicy:
         actions = raw_actions * self._action_scale + self._action_bias
         if not np.isfinite(actions).all():
             raise RuntimeError("SmolVlaTrtPolicy produced non-finite actions")
+        if self.stride > 1 and len(actions) > 1:
+            sub = actions[:: self.stride]
+            if (len(actions) - 1) % self.stride != 0:
+                sub = np.vstack([sub, actions[-1:]])
+            actions = sub
 
         positions = actions[:, :6].astype(np.float64)
         if self.action_dim >= 7:
@@ -989,7 +1015,7 @@ class SmolVlaTrtPolicy:
         else:
             obs_g = obs.get("gripper")
             g_val = float(np.clip(obs_g, 0.0, 1.0)) if (obs_g is not None and math.isfinite(float(obs_g))) else 1.0
-            gripper_seq = np.full((self.chunk_steps,), g_val, dtype=np.float64)
+            gripper_seq = np.full((len(positions),), g_val, dtype=np.float64)
 
         phase = int(obs.get("phase") or PICK)
         done, outcome, reason = self.done_detector.update(
@@ -1021,6 +1047,7 @@ class ActTrtPolicy:
         backend: str | None = None,
         engine: Callable | None = None,
         chunk_steps: int | None = None,
+        stride: int = 1,
         dt_s: float | None = None,
         precision: str | None = None,
         done_detector: DoneDetector | None = None,
@@ -1060,6 +1087,7 @@ class ActTrtPolicy:
         if resolved_chunk <= 0 or resolved_chunk > self.model_chunk_size:
             raise ValueError(f"chunk_steps must be in 1..{self.model_chunk_size}, got {resolved_chunk}")
         self.chunk_steps = int(resolved_chunk)
+        self.stride = max(1, int(stride))
 
         env_dt = os.environ.get("NUMBAT_VLA_DT_S", "").strip()
         self.dt_s = float(dt_s if dt_s is not None else (float(env_dt) if env_dt else 0.1))
@@ -1099,6 +1127,25 @@ class ActTrtPolicy:
 
         self._goal_id = ""
         self._instruction = ""
+
+    @property
+    def chunk_size(self) -> int:
+        return self.chunk_steps
+
+    @chunk_size.setter
+    def chunk_size(self, value: int) -> None:
+        v = int(value)
+        if v <= 0 or v > self.model_chunk_size:
+            raise ValueError(f"chunk_steps must be in 1..{self.model_chunk_size}, got {v}")
+        self.chunk_steps = v
+
+    @property
+    def max_chunks(self) -> int:
+        return self.done_detector.max_chunks
+
+    @max_chunks.setter
+    def max_chunks(self, value: int) -> None:
+        self.done_detector.max_chunks = max(1, int(value))
 
     def info(self) -> Dict[str, Any]:
         return {

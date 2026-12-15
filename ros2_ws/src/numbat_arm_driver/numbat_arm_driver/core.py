@@ -182,6 +182,8 @@ class ArmDriver:
                     self.last_dispatch_time = self.clock()
                     sent += 1
             # Feedback, not a successful serial write, establishes motion completion.
+            grip_stable_since = None
+            last_grip = None
             while True:
                 if self.superseded.is_set():
                     self.last_motion = list(points)
@@ -193,7 +195,17 @@ class ArmDriver:
                 if self.clock() >= deadline:
                     self.cancel()
                     return Result("uncertain", "Motion completion not confirmed before timeout", self.clock() - start_time, sent)
-                if not self.cancelled.is_set() and self.base_stopped and all(abs(a - b) <= math.radians(1) for a, b in zip(current, final.positions_rad)) and abs(gripper - final.gripper) <= 0.02:
+                joints_ok = all(abs(a - b) <= math.radians(3.0) for a, b in zip(current, final.positions_rad))
+                if joints_ok:
+                    if last_grip is None or abs(gripper - last_grip) > 0.03:
+                        last_grip = gripper
+                        grip_stable_since = self.clock()
+                    grip_ok = abs(gripper - final.gripper) <= 0.15 or (self.clock() - grip_stable_since >= 0.35)
+                else:
+                    grip_stable_since = None
+                    last_grip = None
+                    grip_ok = False
+                if not self.cancelled.is_set() and self.base_stopped and joints_ok and grip_ok:
                     self.last_motion = list(points)
                     return Result("success", "Commanded motion reached; no object-outcome verification", self.clock() - start_time, sent)
                 self.sleep(0.01)
