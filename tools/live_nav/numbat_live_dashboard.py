@@ -11,6 +11,8 @@ import struct
 import subprocess
 import threading
 import time
+import types
+import urllib.request
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -121,12 +123,17 @@ class DashboardNode(Node):
         slam_params: str = str(HERE / "slam_clean.yaml"),
         frozen_loc: str = str(HERE / "frozen_loc.launch.py"),
         log_dir: str = "/home/agilex/friday-logs/live-dash",
+        yolo_trt_url: str = "",
     ):
         super().__init__("numbat_live_dashboard")
         self.tag_size_m = tag_size_m
         self.slam_params = slam_params
         self.frozen_loc = frozen_loc
         self.log_dir = log_dir
+        self.yolo_trt_url = yolo_trt_url.strip()
+        self._trt_lock = threading.Lock()
+        self._trt_pending = None
+        self._trt_last_ok_t = 0.0
         os.makedirs(self.log_dir, exist_ok=True)
         self.bridge = CvBridge()
         self.cam_k: np.ndarray | None = None
@@ -145,7 +152,7 @@ class DashboardNode(Node):
             params = cv2.aruco.DetectorParameters_create()
         else:
             params = cv2.aruco.DetectorParameters()
-        params.minMarkerPerimeterRate = 0.015
+        params.minMarkerPerimeterRate = 0.025
         params.adaptiveThreshWinSizeStep = 4
         if hasattr(cv2.aruco, "CORNER_REFINE_SUBPIX"):
             params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
@@ -178,6 +185,8 @@ class DashboardNode(Node):
 
         # Start initial blank SLAM session
         self._start_slam_bg()
+        if self.yolo_trt_url:
+            threading.Thread(target=self._yolo_trt_worker, daemon=True).start()
 
     def send_nav2_goal(self, x: float, y: float, yaw: float):
         self.cancel_nav2()
@@ -435,7 +444,7 @@ class DashboardNode(Node):
                     while time.monotonic() < t_aim_end and not _aborted():
                         with lock:
                             lv = perception["live_tags"].get(tid)
-                            if lv and (time.monotonic() - lv["t"]) < 0.7:
+                            if lv and (time.monotonic() - lv["t"]) < 0.7 and lv["dist_m"] < 1.25:
                                 live_fresh = True
                                 break
                             p = mapview["pose"]
@@ -443,7 +452,7 @@ class DashboardNode(Node):
                                 break
                             target_yaw = math.atan2(my - p[1], mx - p[0])
                             yaw_err = math.atan2(math.sin(target_yaw - p[2]), math.cos(target_yaw - p[2]))
-                            if abs(yaw_err) < 0.10:
+                            if abs(yaw_err) < 0.12:
                                 break
                             scan_job["vx"] = 0.0
                             scan_job["wz"] = 0.34 if yaw_err >= 0 else -0.34
@@ -456,17 +465,19 @@ class DashboardNode(Node):
                 if _aborted():
                     return
 
-                # Phase B: Nav2 staging ONLY if tag still not visible after aiming
+                # Phase B: Nav2 staging ONLY if tag is not visible/aimed within 2.20 m
                 with lock:
                     lv = perception["live_tags"].get(tid)
-                    live_fresh = bool(lv and (time.monotonic() - lv["t"]) < 0.7 and lv["dist_m"] < 2.0)
-                if not live_fresh and tag_mem is not None:
+                    p = mapview["pose"]
+                    map_dist = math.hypot(tag_mem["x"] - p[0], tag_mem["y"] - p[1]) if (tag_mem and p) else 0.0
+                    live_close = bool(lv and (time.monotonic() - lv["t"]) < 0.7 and lv["dist_m"] < 2.20 and map_dist < 2.40)
+                if not live_close and tag_mem is not None:
                     mx, my = tag_mem["x"], tag_mem["y"]
                     nx = tag_mem["dock_x"] - mx
                     ny = tag_mem["dock_y"] - my
                     nn = math.hypot(nx, ny)
                     nx, ny = (nx / nn, ny / nn) if nn > 1e-6 else (-1.0, 0.0)
-                    sx, sy = mx + 0.80 * nx, my + 0.80 * ny
+                    sx, sy = mx + 0.95 * nx, my + 0.95 * ny
                     syaw = math.atan2(-ny, -nx)
                     with lock:
                         scan_job["use_auto"] = True
@@ -477,9 +488,10 @@ class DashboardNode(Node):
                         time.sleep(0.1)
                         with lock:
                             lv = perception["live_tags"].get(tid)
-                            if lv and (time.monotonic() - lv["t"]) < 0.7 and lv["dist_m"] < 1.85:
-                                break
                             p = mapview["pose"]
+                            md = math.hypot(tag_mem["x"] - p[0], tag_mem["y"] - p[1]) if p else 9.9
+                            if lv and (time.monotonic() - lv["t"]) < 0.7 and lv["dist_m"] < 1.85 and md < 2.10:
+                                break
                             if p and math.hypot(sx - p[0], sy - p[1]) < 0.25:
                                 break
                     self.cancel_nav2()
@@ -491,10 +503,13 @@ class DashboardNode(Node):
                     return
 
                 # Phase C: Live camera visual docking to tag
-                z_target = 0.44 if tid == 0 else 0.18
+                z_target = 0.44 if tid == 0 else 0.22
                 t_end = time.monotonic() + 22.0
                 last_seen_t = time.monotonic()
                 last_x_opt = 0.0
+                last_z_opt = 9.9
+                close_hits = 0
+                docked_ok = False
                 while time.monotonic() < t_end and not _aborted():
                     time.sleep(0.05)
                     now = time.monotonic()
@@ -505,18 +520,28 @@ class DashboardNode(Node):
                             last_seen_t = now
                             x_opt, z_opt = lv["x_opt"], lv["z_opt"]
                             last_x_opt = x_opt
-                            if z_opt <= z_target or (fs is not None and fs < 0.20 and z_opt < 0.32):
+                            last_z_opt = z_opt
+                            if z_opt <= z_target or (fs is not None and fs < 0.20 and z_opt < 0.34):
+                                close_hits += 1
                                 scan_job["vx"], scan_job["wz"] = 0.0, 0.0
-                                break
+                                if close_hits >= 2:
+                                    docked_ok = True
+                                    break
+                                continue
+                            close_hits = 0
                             bearing = math.atan2(-x_opt, z_opt)
-                            wz = max(-0.38, min(0.38, 1.3 * bearing))
-                            if abs(bearing) > 0.07 and abs(wz) < 0.24:
+                            wz = max(-0.38, min(0.38, 1.2 * bearing))
+                            if abs(bearing) > 0.14 and abs(wz) < 0.24:
                                 wz = 0.24 if wz >= 0 else -0.24
-                            vx = 0.0 if abs(bearing) > 0.22 else (0.12 if z_opt > 0.42 else 0.09)
+                            vx = 0.0 if abs(bearing) > 0.22 else (0.12 if z_opt > 0.45 else 0.09)
                             scan_job["vx"], scan_job["wz"] = vx, wz
                             scan_job["status"] = f"Visual docking {name} ({z_opt:.2f}m, {math.degrees(bearing):+.0f}°)"
                         else:
-                            if (now - last_seen_t) > 2.2:
+                            if tid != 0 and last_z_opt < 0.38:
+                                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                                docked_ok = True
+                                break
+                            if (now - last_seen_t) > 1.5:
                                 scan_job["vx"], scan_job["wz"] = 0.0, 0.0
                                 scan_job["status"] = f"{name} tag lost — stopped safely"
                                 return
@@ -524,6 +549,11 @@ class DashboardNode(Node):
                             rec_wz = -0.26 if last_x_opt > 0 else 0.26
                             scan_job["vx"], scan_job["wz"] = 0.0, rec_wz
                             scan_job["status"] = f"Recovering sight of {name} tag..."
+                if not docked_ok and not _aborted():
+                    with lock:
+                        scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                        scan_job["status"] = f"Timed out docking to {name}"
+                    return
 
                 # Phase D (Home ID 0 only): 180° IMU-yaw spin + gentle reverse park
                 if tid == 0 and not _aborted():
@@ -675,9 +705,9 @@ class DashboardNode(Node):
                             best = min(cands, key=lambda o: abs(o["u"] - 320.0))
                             err_u = (320.0 - best["u"]) / 320.0
                             dm = best["depth_m"]
-                            if best["y2"] >= 435.0 or (dm is not None and dm <= 0.42):
+                            if (dm is not None and dm <= 0.42) or (dm is None and best["y2"] >= 455.0):
                                 scan_job["vx"], scan_job["wz"] = 0.0, 0.0
-                                end_dist = dm if dm is not None else 0.40
+                                end_dist = dm if dm is not None else 0.34
                                 reached_close = True
                                 break
                             wz = max(-0.32, min(0.32, 0.75 * err_u))
@@ -694,8 +724,8 @@ class DashboardNode(Node):
                                 return
                             scan_job["vx"], scan_job["wz"] = 0.0, 0.0
 
-                if not _aborted() and reached_close and end_dist is not None and end_dist <= 0.45:
-                    rem = max(0.0, min(0.24, end_dist - (0.061 + gap_m)))
+                if not _aborted() and reached_close and end_dist is not None and end_dist <= 0.55:
+                    rem = max(0.0, min(0.30, end_dist - (0.061 + gap_m)))
                     if rem > 0.01:
                         t_creep_end = time.monotonic() + (rem / 0.08)
                         with lock:
@@ -760,10 +790,52 @@ class DashboardNode(Node):
         else:
             self.depth_m = arr.astype(np.float32)
 
+    def _yolo_trt_worker(self):
+        while rclpy.ok():
+            item = None
+            with self._trt_lock:
+                item = self._trt_pending
+                self._trt_pending = None
+            if item is None:
+                time.sleep(0.015)
+                continue
+            bgr, frame_id = item
+            try:
+                ok, jpg = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+                if not ok:
+                    continue
+                req = urllib.request.Request(
+                    self.yolo_trt_url,
+                    data=jpg.tobytes(),
+                    headers={"Content-Type": "application/octet-stream"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=0.35) as resp:
+                    res = json.loads(resp.read().decode("utf-8"))
+                msg = types.SimpleNamespace(
+                    header=types.SimpleNamespace(frame_id=frame_id),
+                    image_width=int(res.get("image_width", bgr.shape[1])),
+                    image_height=int(res.get("image_height", bgr.shape[0])),
+                    model=str(res.get("model", "yolo26n-seg-trt-fp16")),
+                    inference_ms=float(res.get("inference_ms", 0.0)),
+                    detections=[types.SimpleNamespace(**d) for d in res.get("detections", [])],
+                )
+                self._trt_last_ok_t = time.monotonic()
+                self.latest_dets = msg
+                self.latest_dets_t = self._trt_last_ok_t
+                self._update_object_memory(msg)
+            except Exception:
+                time.sleep(0.15)
+
     def _on_dets(self, msg: DetectionArray):
+        if self.yolo_trt_url and (time.monotonic() - self._trt_last_ok_t) < 2.0:
+            return
         self.latest_dets = msg
         self.latest_dets_t = time.monotonic()
-        # Update persistent deduplicated object memory ONLY when settled (prevents 420ms turn smear)
+        self._update_object_memory(msg)
+
+    def _update_object_memory(self, msg):
+        # Update persistent deduplicated object memory ONLY when settled (prevents turn smear)
         now_m = time.monotonic()
         if not _is_settled(now_m) or self.cam_k is None or self.depth_m is None:
             return
@@ -884,13 +956,16 @@ class DashboardNode(Node):
 
     def _on_img(self, msg: Image):
         img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
+        frame_id = msg.header.frame_id or "camera_color_optical_frame"
+        if self.yolo_trt_url:
+            with self._trt_lock:
+                self._trt_pending = (img.copy(), frame_id)
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         if self._aruco_det is not None:
             corners, ids, _ = self._aruco_det.detectMarkers(gray)
         else:
             corners, ids, _ = cv2.aruco.detectMarkers(gray, self._aruco_dict, parameters=self._aruco_params)
 
-        frame_id = msg.header.frame_id or "camera_color_optical_frame"
         tf_map_cam = None
         try:
             tf_map_cam = self.tf_buffer.lookup_transform("map", frame_id, rclpy.time.Time())
@@ -918,6 +993,32 @@ class DashboardNode(Node):
                     r_opt, t_opt = estimate_tag_pose_from_corners(pts, self.cam_k, self.tag_size_m)
                 except Exception:
                     continue
+                u_c, v_c = float(pts[:, 0].mean()), float(pts[:, 1].mean())
+                side_px = max(float(np.linalg.norm(pts[(k + 1) % 4] - pts[k])) for k in range(4))
+                fx, fy = float(self.cam_k[0, 0]), float(self.cam_k[1, 1])
+                cx, cy = float(self.cam_k[0, 2]), float(self.cam_k[1, 2])
+                z_geom = fx * self.tag_size_m / max(side_px, 1.0)
+                z_depth = None
+                if self.depth_m is not None:
+                    dh, dw = self.depth_m.shape[:2]
+                    sx_d = dw / float(img.shape[1])
+                    sy_d = dh / float(img.shape[0])
+                    du, dv = int(round(u_c * sx_d)), int(round(v_c * sy_d))
+                    rad = max(2, int(round(side_px * 0.25 * sx_d)))
+                    y0, y1 = max(0, dv - rad), min(dh, dv + rad + 1)
+                    x0, x1 = max(0, du - rad), min(dw, du + rad + 1)
+                    if y1 > y0 and x1 > x0:
+                        patch = self.depth_m[y0:y1, x0:x1]
+                        valid = patch[(patch > 0.30) & (patch < 4.5) & np.isfinite(patch)]
+                        if valid.size > 0:
+                            z_depth = float(np.median(valid))
+                if z_depth is not None and abs(z_depth - z_geom) < max(0.45, 0.55 * z_geom):
+                    z_use = z_depth
+                elif t_opt[2] < 0.70 * z_geom or t_opt[2] > 1.65 * z_geom:
+                    z_use = z_geom
+                else:
+                    z_use = float(t_opt[2])
+                t_opt = np.array([(u_c - cx) * z_use / fx, (v_c - cy) * z_use / fy, z_use], dtype=np.float64)
                 dist_m = float(np.linalg.norm(t_opt))
                 if not (0.15 <= dist_m <= 4.5):
                     continue
@@ -953,7 +1054,7 @@ class DashboardNode(Node):
                     if tid in TAG_NAMES:
                         with lock:
                             prev = perception["apriltags"].get(tid)
-                            if prev is None or math.hypot(mx - prev["x"], my - prev["y"]) > 0.25:
+                            if prev is None:
                                 perception["apriltags"][tid] = {
                                     "id": tid,
                                     "name": TAG_NAMES[tid],
@@ -965,6 +1066,19 @@ class DashboardNode(Node):
                                     "dist_m": round(dist_m, 2),
                                     "seen_t": time.time(),
                                 }
+                            elif math.hypot(mx - prev["x"], my - prev["y"]) > 0.25:
+                                if map_ctl["phase"] != "LOCKED":
+                                    perception["apriltags"][tid] = {
+                                        "id": tid,
+                                        "name": TAG_NAMES[tid],
+                                        "x": round(mx, 3),
+                                        "y": round(my, 3),
+                                        "dock_x": dock_pose[0],
+                                        "dock_y": dock_pose[1],
+                                        "dock_yaw": dock_pose[2],
+                                        "dist_m": round(dist_m, 2),
+                                        "seen_t": time.time(),
+                                    }
                             else:
                                 # Smooth EMA update while stationary/slow
                                 a = 0.25
@@ -1645,10 +1759,11 @@ def main() -> int:
     ap.add_argument("--slam-params", default=str(HERE / "slam_clean.yaml"))
     ap.add_argument("--frozen-loc", default=str(HERE / "frozen_loc.launch.py"))
     ap.add_argument("--log-dir", default="/home/agilex/friday-logs/live-dash")
+    ap.add_argument("--yolo-trt-url", default="")
     args = ap.parse_args()
 
     rclpy.init()
-    node = DashboardNode(args.tag_size_m, args.slam_params, args.frozen_loc, args.log_dir)
+    node = DashboardNode(args.tag_size_m, args.slam_params, args.frozen_loc, args.log_dir, args.yolo_trt_url)
     DASH_NODE = node
     srv = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

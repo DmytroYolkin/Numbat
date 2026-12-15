@@ -95,6 +95,39 @@ Before running `Scan Map (360°)` or docking tomorrow:
 2. Open `http://<robot-ip>:8888` and do one slow manual `+45°` turn (`↺`) while watching the red LiDAR dots on the map: confirm they stay locked onto the black SLAM walls without rotating in the opposite direction.
 3. Once confirmed, run `Scan Map (360°)` (auto-locks to static AMCL map) and test `Go to box_1..4`, `Go to item`, and `Park at home (back-in)`.
 
+## One-Command Jetson Bring-Up (with GPU TensorRT FP16 YOLO)
+
+Running `640×640` ONNX on CPU inside the container took `~420 ms` (`~2 FPS`), causing YOLO boxes to lag behind turns. Use `jetson_up.sh` on the Jetson host (with `numbat-drivers` already up) to:
+1. Download `yolo26n-seg-opt_480x640_std.onnx` (from Release `yolo26n-seg-v1`) if missing.
+2. Compile `yolo26n-seg-opt_480x640_fp16.engine` via `tools/build_trt_engine.sh` (one-time ~60s build, cached).
+3. Start `jetson_yolo_trt_server.py` (`127.0.0.1:8895`, TensorRT 8.5 FP16 + class-agnostic NMS, `~15–25 ms` GPU inference) and pass `--yolo-trt-url http://127.0.0.1:8895/infer` to the dashboard (with automatic fallback to `480×640` CPU ONNX if TRT is unavailable).
+
+```bash
+bash tools/live_nav/jetson_up.sh
+```
+
+## Local ROS 2 Hardware-in-the-Loop Simulator (`numbat-dev:jazzy`)
+
+To test mapping, `Scan Map (360°)`, `Lock Map`, and docking locally without the physical robot (`sim_limo_arena.py` reproduces the 3.00 × 3.025 m uneven walls, mirrored + 180° YDLidar, `0.1°`/tick `limo_base` IMU deadband, Orbbec depth blind zone `< 0.30 m`, and `50 mm` `tag36h11` markers):
+
+```bash
+bash tools/live_nav/sim_up.sh          # interactive UI at http://localhost:8888
+bash tools/live_nav/sim_up.sh --e2e    # automated 5-test E2E suite
+```
+
+**Verified 5/5 E2E simulation results (2026-12-15):**
+- **Test 1 (LiDAR un-mirroring & wall-normal alignment):** `720` beams, `0` unmasked rear self-hits, `lidar_norm = -11.46°` vs `cam_norm = -11.47°` (`diff = 0.00°`, `perp_diff = 0.08 cm`).
+- **Test 2 (`Scan Map 360°` + `Auto-Lock`):** `120 × 121` (`3.00 × 3.025 m`) static AMCL map locked, all 5 AprilTags (`0..4`) and all 4 item classes mapped, zero `LaserRangeScan` errors.
+- **Test 3 (`Go to box_1`):** `bumper_dist = 0.142 m`, `heading_err = 5.7°`, held stationary `3 s`.
+- **Test 4 (`Go to item: screwdriver`, `gap_m = 0.15`):** `bumper_dist = 0.189 m`, held stationary `3 s`.
+- **Test 5 (`Park at home` back-in):** `rear_bumper_dist = 0.178 m`, `yaw = +11.7°` (facing outward), held stationary `3 s`.
+
+## Overnight Colab YOLO Training (`colab_train_yolo26_seg.ipynb`)
+
+`colab_train_yolo26_seg.ipynb` trains high-res (`imgsz=800`) `yolo26s-seg` / `yolo26n-seg-opt` and exports 3 static opset-17 ONNX models (`640_std`, `480x640_std`, `608x800_std`).
+> [!NOTE]
+> Dmytro's Release `yolo26n-seg-v1` (`yolo26n-seg-opt`) was already trained on the 3,139-frame cleaned dataset (`0.8603` Mask mAP@50). Only run the Colab notebook if using the cleaned `numbat-yolo-merged-3139.zip` dataset (training on the raw uncleaned `2,418`-frame zip will underperform `yolo26n-seg-v1`).
+
 ## Out-of-Band Artifacts (Not Committed to Git)
 
 - **Auto-labeled & audited YOLO-seg dataset (`numbat-yolo-labeled-20261215.zip`, 145 MB):** 2,418 frames (`2,400` `yolo-fast` + `18` `pilot-yolo-stationary`), 4 classes (`screwdriver`, `eraser`, `glue_stick`, `small_block`), 6,868 valid polygons, 0 corrupted/blurry frames.
