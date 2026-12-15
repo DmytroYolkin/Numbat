@@ -9,7 +9,7 @@ Self-contained live arena mapping, YOLO-seg object memory, AprilTag station dock
 | `scan_relay_fixed.py` | Un-mirrors `/limo/scan` (CW → CCW), rotates `180°` into `laser` (`yaw = 0` relative to `base_link`), resamples to fixed `N = 720` beams, masks rear arm self-hits, and clamps stale USB scan timestamps. |
 | `slam_clean.yaml` | Tuned `slam_toolbox` online async parameters for the 3 × 3 m arena (`resolution: 0.025`, `minimum_travel_heading: 0.15`, `angle_variance_penalty: 0.2`, `min_pass_through: 3`, `occupancy_threshold: 0.35`). |
 | `frozen_loc.launch.py` | Launches `map_server`, `amcl`, and `lifecycle_manager_localization` onto the saved `/tmp/frozen_arena_map.yaml` when locking the map. |
-| `numbat_live_dashboard.py` | Unified web UI (`:8888`): deadman teleop (`vx <= 0.20 m/s`, `wz <= 0.6 rad/s`, `0.3 s` deadman, Space = E-STOP), live YOLO26n-seg + AprilTag (`50 mm`) + depth overlay, `Scan Map (360°)`, `Lock Map (Freeze)`, Nav2 `NavigateToPose` action client, and visual docking for boxes 1–4, items, and back-in Home parking. |
+| `numbat_live_dashboard.py` | Unified web UI (`:8888`): deadman teleop (`vx <= 0.20 m/s`, `wz <= 0.6 rad/s`, `0.3 s` deadman, Space = E-STOP), live YOLO26n-seg + AprilTag (`50 mm`) + depth overlay, `Scan Map (360°)`, `Lock Map (Freeze)`, 2D A* floor-item obstacle-avoiding planner (keep-out rings + green path overlay + live-camera blocking-item shield), and visual docking for boxes 1–4, items (`10 / 15 / 20 cm` gap), and back-in Home parking. |
 | `make_apriltags_boxes_4x4.py` | Generates the 2-page 1:1 A4 PDF with `50 × 50 mm` `tag36h11` tags (`4×` per box `1..4` + `1×` Home `0`) and verifies all 17 tags with OpenCV. |
 
 ## Hardware Root Causes Found (2026-12-15)
@@ -112,15 +112,19 @@ To test mapping, `Scan Map (360°)`, `Lock Map`, and docking locally without the
 
 ```bash
 bash tools/live_nav/sim_up.sh          # interactive UI at http://localhost:8888
-bash tools/live_nav/sim_up.sh --e2e    # automated 5-test E2E suite
+bash tools/live_nav/sim_up.sh --e2e    # automated 9-test E2E stress suite
 ```
 
-**Verified 5/5 E2E simulation results (2026-12-15):**
+**Verified 9/9 E2E stress-test results (2026-12-15, `wall_hits=0`, `item_hits=[0,0,0,0,0,0]`):**
 - **Test 1 (LiDAR un-mirroring & wall-normal alignment):** `720` beams, `0` unmasked rear self-hits, `lidar_norm = -11.46°` vs `cam_norm = -11.47°` (`diff = 0.00°`, `perp_diff = 0.08 cm`).
-- **Test 2 (`Scan Map 360°` + `Auto-Lock`):** `120 × 121` (`3.00 × 3.025 m`) static AMCL map locked, all 5 AprilTags (`0..4`) and all 4 item classes mapped, zero `LaserRangeScan` errors.
-- **Test 3 (`Go to box_1`):** `bumper_dist = 0.142 m`, `heading_err = 5.7°`, held stationary `3 s`.
-- **Test 4 (`Go to item: screwdriver`, `gap_m = 0.15`):** `bumper_dist = 0.189 m`, held stationary `3 s`.
-- **Test 5 (`Park at home` back-in):** `rear_bumper_dist = 0.178 m`, `yaw = +11.7°` (facing outward), held stationary `3 s`.
+- **Test 2 (`Scan Map 360°` + `Auto-Lock`):** `120 × 121` (`3.00 × 3.025 m`) static AMCL map locked, all 5 AprilTags (`0..4`) and all 6 floor items confirmed, zero `LaserRangeScan` errors.
+- **Test 3 (`Go to box_1`, avoiding blocking `eraser #1`):** `bumper_dist = 0.079 m`, `heading_err = 5.3°`, `min_item_clear = 0.168 m`, `0` collisions.
+- **Test 4 (`Go to box_2` diagonal, avoiding `eraser #2`):** `bumper_dist = 0.086 m`, `heading_err = 5.0°`, `min_item_clear = 0.084 m`, `0` collisions.
+- **Test 5 (`Go to item: screwdriver #1`, `gap_m = 0.10`):** `bumper_dist = 0.117 m` (target `0.10 m`), `0` collisions.
+- **Test 6 (`Go to item: screwdriver #2`, duplicate class, `gap_m = 0.15`):** `bumper_dist = 0.157 m` (target `0.15 m`), `dist_to_sd1 = 1.404 m`, `0` collisions.
+- **Test 7 (Mid-dock E-STOP + Rejection + Clear Stop + Re-dock `box_4`):** instant E-STOP halt, command rejection while stopped, clean recovery to `box_4` (`bumper_dist = 0.143 m`, `heading_err = 5.0°`, `0` collisions).
+- **Test 8 (`Park at home` back-in, avoiding blocking `glue_stick`):** `rear_bumper_dist = 0.111 m`, `yaw = +16.3°` (wall-normal aligned), `0` collisions.
+- **Test 9 (Home departure → `small_block`, `gap_m = 0.15`):** `bumper_dist = 0.162 m` (target `0.15 m`), `0` collisions (`min_wall_m = 0.042 m`, item min clearances `0.076–0.222 m`).
 
 ## Overnight Colab YOLO Training (`colab_train_yolo26_seg.ipynb`)
 

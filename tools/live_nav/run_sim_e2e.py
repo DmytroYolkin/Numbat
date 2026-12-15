@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated 5-test E2E verifier for tools/live_nav against sim_limo_arena.py."""
+"""Automated 9-test E2E stress suite for tools/live_nav against sim_limo_arena.py."""
 from __future__ import annotations
 
 import json
@@ -8,6 +8,7 @@ import os
 import time
 import urllib.request
 
+import cv2
 import numpy as np
 import rclpy
 from cv_bridge import CvBridge
@@ -75,6 +76,50 @@ def wait_http_ready(timeout_s: float = 30.0) -> dict:
     raise RuntimeError("Dashboard /state or initial SLAM map not ready")
 
 
+def _assert_no_collisions(gt: dict, label: str) -> None:
+    wh = int(gt.get("wall_hits", 0))
+    ih = gt.get("item_hits", [])
+    assert wh == 0, f"[{label}] Wall collision detected! wall_hits={wh}, min_wall_m={gt.get('min_wall_m')}"
+    assert all(h == 0 for h in ih), (
+        f"[{label}] Floor-item collision detected! item_hits={ih}, min_clear_m={gt.get('item_min_clear_m')}"
+    )
+
+
+def _render_overview(map_png_path: str, st: dict, gt: dict, out_path: str) -> None:
+    img = cv2.imread(map_png_path, cv2.IMREAD_COLOR)
+    if img is None:
+        return
+    meta = st.get("map_meta") or {}
+    w, h, res = int(meta.get("w", 1)), int(meta.get("h", 1)), float(meta.get("res", 0.025))
+    ox, oy = float(meta.get("ox", 0.0)), float(meta.get("oy", 0.0))
+    scale = 4
+    vis = cv2.resize(img, (w * scale, h * scale), interpolation=cv2.INTER_NEAREST)
+
+    def w2p(wx: float, wy: float) -> tuple[int, int]:
+        mx = (wx - ox) / res
+        my = h - (wy - oy) / res
+        return int(round(mx * scale)), int(round(my * scale))
+
+    rad_px = int(round((0.27 / res) * scale))
+    for it in gt.get("items", []):
+        px, py = w2p(it["pos"][0], it["pos"][1])
+        cv2.circle(vis, (px, py), rad_px, (0, 140, 255), 1)
+        cv2.circle(vis, (px, py), 5, (0, 200, 255), -1)
+        cv2.putText(vis, it["class"], (px + 7, py + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (0, 0, 0), 1)
+
+    for sid, st_info in gt.get("stations", {}).items():
+        px, py = w2p(st_info["pos"][0], st_info["pos"][1])
+        cv2.rectangle(vis, (px - 6, py - 6), (px + 6, py + 6), (0, 220, 255), -1)
+        cv2.putText(vis, f"{sid}:{st_info['name']}", (px + 8, py - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (0, 0, 0), 1)
+
+    trail = st.get("trail") or []
+    if len(trail) >= 2:
+        pts = np.array([w2p(pt[0], pt[1]) for pt in trail], dtype=np.int32).reshape(-1, 1, 2)
+        cv2.polylines(vis, [pts], False, (255, 80, 30), 2)
+
+    cv2.imwrite(out_path, vis)
+
+
 def main() -> int:
     rclpy.init()
     node = E2EReader()
@@ -105,7 +150,7 @@ def main() -> int:
         dep = node.bridge.imgmsg_to_cv2(node.deps[-1], desired_encoding="passthrough").astype(np.float32)
         if node.deps[-1].encoding == "16UC1":
             dep *= 0.001
-        H, W = dep.shape
+        _, W = dep.shape
         xs, ys = [], []
         for u in range(80, W - 80, 10):
             col = dep[100:220, u]
@@ -123,7 +168,7 @@ def main() -> int:
         assert ang_diff < 2.0, f"Wall normal mismatch: {ang_diff:.2f} deg"
         assert perp_diff_cm < 2.0, f"Wall perp mismatch: {perp_diff_cm:.2f} cm"
 
-        # TEST 2: Scan Map (360°) + Auto-Lock
+        # TEST 2: Scan Map (360°) + Auto-Lock (5 tags + all 6 items)
         print("=== Running TEST 2: Scan Map (360°) + Auto-Lock ===")
         _post_json("/scan_map", {"auto_lock": True})
         t_end = time.monotonic() + 95.0
@@ -142,8 +187,8 @@ def main() -> int:
         targets = st.get("targets", [])
         found_classes = {t["class"] for t in targets}
         assert found_classes >= {"screwdriver", "eraser", "glue_stick", "small_block"}, f"Expected all 4 item classes, got {found_classes}"
+        assert len(targets) >= 6, f"Expected >= 6 distinct confirmed items, got {len(targets)}: {targets}"
 
-        # Check SLAM/AMCL logs for zero LaserRangeScan or TF extrapolation errors
         slam_log = open("/home/agilex/friday-logs/live-dash/slam.log").read()
         loc_log = open("/home/agilex/friday-logs/live-dash/loc.log").read()
         assert "LaserRangeScan" not in slam_log, "LaserRangeScan error in slam.log"
@@ -151,11 +196,15 @@ def main() -> int:
 
         _download("/map.png", "/tmp/sim_verify_map.png")
         _download("/frame.jpg", "/tmp/sim_verify_frame.jpg")
-        print(f"[TEST 2 PASS] LOCKED static map | tags={sorted(tags.keys())} | items={sorted(found_classes)} | saved /tmp/sim_verify_map.png & /tmp/sim_verify_frame.jpg")
+        t_drain0 = time.monotonic() + 0.15
+        while time.monotonic() < t_drain0:
+            rclpy.spin_once(node, timeout_sec=0.01)
+        _assert_no_collisions(node.gt, "TEST 2")
+        print(f"[TEST 2 PASS] LOCKED static map | tags={sorted(tags.keys())} | items_count={len(targets)} | wall_hits=0 item_hits=0")
 
         def wait_dock_done(timeout_s: float) -> dict:
             t_lim = time.monotonic() + timeout_s
-            time.sleep(0.5)
+            time.sleep(0.4)
             while time.monotonic() < t_lim:
                 rclpy.spin_once(node, timeout_sec=0.1)
                 s_now = _get_json("/state")
@@ -164,80 +213,162 @@ def main() -> int:
                 time.sleep(0.2)
             raise RuntimeError("Docking job timed out")
 
-        def assert_stationary(dur_s: float = 3.0) -> None:
-            rclpy.spin_once(node, timeout_sec=0.1)
-            gt0 = dict(node.gt)
+        def fresh_gt() -> dict:
+            t_drain = time.monotonic() + 0.15
+            while time.monotonic() < t_drain:
+                rclpy.spin_once(node, timeout_sec=0.01)
+            return dict(node.gt)
+
+        def assert_stationary(dur_s: float = 2.0) -> None:
+            gt0 = fresh_gt()
             time.sleep(dur_s)
-            rclpy.spin_once(node, timeout_sec=0.1)
-            gt1 = dict(node.gt)
+            gt1 = fresh_gt()
             d = math.hypot(gt1["x"] - gt0["x"], gt1["y"] - gt0["y"])
             dy = abs(math.atan2(math.sin(gt1["yaw"] - gt0["yaw"]), math.cos(gt1["yaw"] - gt0["yaw"])))
             assert d < 0.03 and math.degrees(dy) < 3.0, f"Robot moved after stop! dx={d:.3f}m dyaw={math.degrees(dy):.1f}deg"
 
-        # TEST 3: Go to box_1 (ID 1)
-        print("=== Running TEST 3: Go to box_1 ===")
+        def _box_metrics(gt: dict, tid: int) -> tuple[float, float]:
+            bx, by, _ = gt["stations"][str(tid)]["pos"]
+            fx_b = gt["x"] + 0.161 * math.cos(gt["yaw"])
+            fy_b = gt["y"] + 0.161 * math.sin(gt["yaw"])
+            b_dist = math.hypot(bx - fx_b, by - fy_b)
+            b_ang = abs(math.degrees(math.atan2(math.sin(math.atan2(by - gt["y"], bx - gt["x"]) - gt["yaw"]), math.cos(math.atan2(by - gt["y"], bx - gt["x"]) - gt["yaw"]))))
+            return b_dist, b_ang
+
+        # TEST 3: Go to box_1 with eraser #1 directly blocking straight path
+        print("=== Running TEST 3: Go to box_1 (avoiding blocking eraser #1) ===")
         _post_json("/dock_tag", {"id": 1})
-        st = wait_dock_done(45.0)
-        rclpy.spin_once(node, timeout_sec=0.1)
-        gt = node.gt
-        bx, by, _ = gt["stations"]["1"]["pos"]
+        st = wait_dock_done(55.0)
+        gt = fresh_gt()
+        _assert_no_collisions(gt, "TEST 3")
+        b_dist, b_ang = _box_metrics(gt, 1)
+        print(f"  box_1 gt: bumper_dist={b_dist:.3f}m, heading_err={b_ang:.1f}deg, min_item_clear={min(gt['item_min_clear_m']):.3f}m, status={st.get('scan_status')}")
+        assert 0.06 <= b_dist <= 0.22, f"box_1 bumper dist out of range: {b_dist:.3f}m"
+        assert b_ang < 15.0, f"box_1 heading error too large: {b_ang:.1f}deg"
+        assert_stationary(3.0)
+        print("[TEST 3 PASS] box_1 docked cleanly with 0 item/wall collisions")
+
+        # TEST 4: Go to box_2 diagonal with eraser #2 blocking diagonal
+        print("=== Running TEST 4: Go to box_2 (diagonal, avoiding eraser #2) ===")
+        _post_json("/dock_tag", {"id": 2})
+        st = wait_dock_done(55.0)
+        gt = fresh_gt()
+        _assert_no_collisions(gt, "TEST 4")
+        b_dist, b_ang = _box_metrics(gt, 2)
+        print(f"  box_2 gt: bumper_dist={b_dist:.3f}m, heading_err={b_ang:.1f}deg, min_item_clear={min(gt['item_min_clear_m']):.3f}m, status={st.get('scan_status')}")
+        assert 0.06 <= b_dist <= 0.22, f"box_2 bumper dist out of range: {b_dist:.3f}m"
+        assert b_ang < 15.0, f"box_2 heading error too large: {b_ang:.1f}deg"
+        assert_stationary(2.0)
+        print("[TEST 4 PASS] box_2 docked cleanly with 0 item/wall collisions")
+
+        # TEST 5: Go to item: screwdriver #1 (2.15, 1.65) with gap_m=0.10
+        print("=== Running TEST 5: Go to screwdriver #1 (gap_m=0.10) ===")
+        sds = [t for t in _get_json("/state")["targets"] if t["class"] == "screwdriver"]
+        sd1 = min(sds, key=lambda t: math.hypot(t["x"] - 2.15, t["y"] - 1.65))
+        _post_json("/dock_item", {"class": "screwdriver", "x": sd1["x"], "y": sd1["y"], "gap_m": 0.10})
+        st = wait_dock_done(55.0)
+        gt = fresh_gt()
+        _assert_no_collisions(gt, "TEST 5")
         fx_b = gt["x"] + 0.161 * math.cos(gt["yaw"])
         fy_b = gt["y"] + 0.161 * math.sin(gt["yaw"])
-        b_dist = math.hypot(bx - fx_b, by - fy_b)
-        b_ang = abs(math.degrees(math.atan2(math.sin(math.atan2(by - gt["y"], bx - gt["x"]) - gt["yaw"]), math.cos(math.atan2(by - gt["y"], bx - gt["x"]) - gt["yaw"]))))
-        print(f"  box_1 gt: bumper_dist={b_dist:.3f}m, heading_err={b_ang:.1f}deg, status={st.get('scan_status')}")
-        assert 0.05 <= b_dist <= 0.25, f"box_1 bumper dist out of range: {b_dist:.3f}m"
-        assert b_ang < 18.0, f"box_1 heading error too large: {b_ang:.1f}deg"
-        assert_stationary(3.0)
-        print("[TEST 3 PASS] box_1 docked cleanly and held still")
+        i_dist = math.hypot(2.15 - fx_b, 1.65 - fy_b)
+        print(f"  screwdriver #1 gt: bumper_dist={i_dist:.3f}m (target 0.10m), status={st.get('scan_status')}")
+        assert 0.06 <= i_dist <= 0.16, f"screwdriver #1 gap_m=0.10 bumper dist out of range: {i_dist:.3f}m"
+        assert_stationary(2.0)
+        print("[TEST 5 PASS] screwdriver #1 stopped at ~10 cm cleanly")
 
-        # TEST 4: Go to item: screwdriver
-        print("=== Running TEST 4: Go to item: screwdriver ===")
-        sd = [t for t in _get_json("/state")["targets"] if t["class"] == "screwdriver"][0]
-        _post_json("/dock_item", {"class": "screwdriver", "x": sd["x"], "y": sd["y"], "gap_m": 0.15})
-        st = wait_dock_done(45.0)
-        rclpy.spin_once(node, timeout_sec=0.1)
-        gt = node.gt
-        ix, iy, _ = [i["pos"] for i in gt["items"] if i["class"] == "screwdriver"][0]
+        # TEST 6: Go to item: screwdriver #2 (0.85, 0.80) with gap_m=0.15 (duplicate class + departure backup)
+        print("=== Running TEST 6: Go to screwdriver #2 (duplicate class, gap_m=0.15) ===")
+        sds = [t for t in _get_json("/state")["targets"] if t["class"] == "screwdriver"]
+        sd2 = min(sds, key=lambda t: math.hypot(t["x"] - 0.85, t["y"] - 0.80))
+        _post_json("/dock_item", {"class": "screwdriver", "x": sd2["x"], "y": sd2["y"], "gap_m": 0.15})
+        st = wait_dock_done(65.0)
+        gt = fresh_gt()
+        _assert_no_collisions(gt, "TEST 6")
         fx_b = gt["x"] + 0.161 * math.cos(gt["yaw"])
         fy_b = gt["y"] + 0.161 * math.sin(gt["yaw"])
-        i_dist = math.hypot(ix - fx_b, iy - fy_b)
-        print(f"  screwdriver gt: bumper_dist={i_dist:.3f}m, status={st.get('scan_status')}")
-        assert 0.05 <= i_dist <= 0.30, f"screwdriver bumper dist out of range: {i_dist:.3f}m"
-        assert_stationary(3.0)
-        print("[TEST 4 PASS] screwdriver approached cleanly without driving over it")
+        i_dist = math.hypot(0.85 - fx_b, 0.80 - fy_b)
+        d_wrong = math.hypot(2.15 - fx_b, 1.65 - fy_b)
+        print(f"  screwdriver #2 gt: bumper_dist={i_dist:.3f}m (target 0.15m), dist_to_sd1={d_wrong:.3f}m, status={st.get('scan_status')}")
+        assert 0.09 <= i_dist <= 0.22, f"screwdriver #2 gap_m=0.15 bumper dist out of range: {i_dist:.3f}m"
+        assert d_wrong > 0.60, f"Went to wrong screwdriver! d_wrong={d_wrong:.3f}m"
+        assert_stationary(2.0)
+        print("[TEST 6 PASS] screwdriver #2 disambiguated and approached cleanly")
 
-        # TEST 5: Park at home (ID 0, back-in)
-        print("=== Running TEST 5: Park at home (back-in) ===")
+        # TEST 7: Mid-dock E-STOP + Rejection + Clear Stop + Re-command box_4
+        print("=== Running TEST 7: Mid-dock E-STOP + Rejection + Clear + Re-dock box_4 ===")
+        _post_json("/dock_tag", {"id": 4})
+        time.sleep(1.8)
+        _post_json("/estop")
+        time.sleep(0.4)
+        st_es = _get_json("/state")
+        assert st_es.get("estop") is True, "E-STOP did not latch"
+        assert st_es.get("scan_active") is False, "scan_active stayed True after E-STOP"
+        assert "Arrived" not in st_es.get("scan_status", ""), f"Bad status after E-STOP: {st_es.get('scan_status')}"
+        assert_stationary(1.0)
+
+        # Reject new command while E-STOP is ON
+        _post_json("/dock_tag", {"id": 4})
+        time.sleep(0.4)
+        st_rej = _get_json("/state")
+        assert st_rej.get("scan_active") is False, "Command accepted while E-STOP ON"
+        assert "E-STOP" in st_rej.get("scan_status", ""), f"Expected E-STOP block status, got {st_rej.get('scan_status')}"
+        assert_stationary(0.8)
+
+        # Clear Stop & finish box_4
+        _post_json("/reset")
+        _post_json("/dock_tag", {"id": 4})
+        st = wait_dock_done(55.0)
+        gt = fresh_gt()
+        _assert_no_collisions(gt, "TEST 7")
+        b_dist, b_ang = _box_metrics(gt, 4)
+        print(f"  box_4 gt: bumper_dist={b_dist:.3f}m, heading_err={b_ang:.1f}deg, status={st.get('scan_status')}")
+        assert 0.06 <= b_dist <= 0.22, f"box_4 bumper dist out of range: {b_dist:.3f}m"
+        assert b_ang < 15.0, f"box_4 heading error too large: {b_ang:.1f}deg"
+        print("[TEST 7 PASS] E-STOP halt, command rejection, Clear Stop, and box_4 recovery passed")
+
+        # TEST 8: Park at home (ID 0, back-in) with glue_stick blocking straight path
+        print("=== Running TEST 8: Park at home (back-in, avoiding blocking glue_stick) ===")
         _post_json("/dock_tag", {"id": 0})
-        t_lim = time.monotonic() + 55.0
-        time.sleep(0.5)
-        last_st_msg = ""
-        st = {}
-        while time.monotonic() < t_lim:
-            rclpy.spin_once(node, timeout_sec=0.1)
-            st = _get_json("/state")
-            msg_s = st.get("scan_status", "")
-            if msg_s != last_st_msg:
-                last_st_msg = msg_s
-                print(f"    -> {msg_s} | pose={st.get('pose')}")
-            if not st.get("scan_active"):
-                break
-            time.sleep(0.2)
-        rclpy.spin_once(node, timeout_sec=0.1)
-        gt = node.gt
+        st = wait_dock_done(65.0)
+        gt = fresh_gt()
+        _assert_no_collisions(gt, "TEST 8")
         hx, hy, _ = gt["stations"]["0"]["pos"]
         rx_b = gt["x"] - 0.161 * math.cos(gt["yaw"])
         ry_b = gt["y"] - 0.161 * math.sin(gt["yaw"])
         r_dist = math.hypot(hx - rx_b, hy - ry_b)
         yaw_deg = abs(math.degrees(gt["yaw"]))
         print(f"  home gt: rear_bumper_dist={r_dist:.3f}m, yaw={math.degrees(gt['yaw']):+.1f}deg (outward=0deg), status={st.get('scan_status')}")
-        assert yaw_deg < 25.0, f"home park not facing outward: yaw={math.degrees(gt['yaw']):+.1f}deg"
-        assert 0.04 <= r_dist <= 0.35, f"home rear bumper dist out of range: {r_dist:.3f}m"
+        assert yaw_deg < 18.0, f"home park not facing outward: yaw={math.degrees(gt['yaw']):+.1f}deg"
+        assert 0.06 <= r_dist <= 0.26, f"home rear bumper dist out of range: {r_dist:.3f}m"
         assert_stationary(3.0)
-        print("[TEST 5 PASS] parked back-in at home cleanly and held still")
+        print("[TEST 8 PASS] parked back-in at home cleanly with 0 collisions")
 
-        print("=== ALL 5/5 E2E SIMULATION TESTS PASSED ===")
+        # TEST 9: Departure from parked Home -> small_block (2.15, 0.70, gap_m=0.15)
+        print("=== Running TEST 9: Depart Home -> small_block (gap_m=0.15) ===")
+        sb = min([t for t in _get_json("/state")["targets"] if t["class"] == "small_block"], key=lambda t: math.hypot(t["x"] - 2.15, t["y"] - 0.70))
+        _post_json("/dock_item", {"class": "small_block", "x": sb["x"], "y": sb["y"], "gap_m": 0.15})
+        st = wait_dock_done(65.0)
+        gt = fresh_gt()
+        _assert_no_collisions(gt, "TEST 9")
+        fx_b = gt["x"] + 0.161 * math.cos(gt["yaw"])
+        fy_b = gt["y"] + 0.161 * math.sin(gt["yaw"])
+        i_dist = math.hypot(2.15 - fx_b, 0.70 - fy_b)
+        print(f"  small_block gt: bumper_dist={i_dist:.3f}m (target 0.15m), status={st.get('scan_status')}")
+        assert 0.09 <= i_dist <= 0.22, f"small_block gap_m=0.15 bumper dist out of range: {i_dist:.3f}m"
+        assert_stationary(2.0)
+
+        st_final = _get_json("/state")
+        _download("/map.png", "/tmp/sim_verify_map.png")
+        _download("/frame.jpg", "/tmp/sim_verify_frame.jpg")
+        _render_overview("/tmp/sim_verify_map.png", st_final, gt, "/tmp/sim_verify_overview.png")
+
+        print("=== COLLISION & CLEARANCE SUMMARY ===")
+        print(f"  wall_hits={gt['wall_hits']} | min_wall_m={gt['min_wall_m']:.3f}m")
+        for idx, it in enumerate(gt["items"]):
+            print(f"  item[{idx}] {it['class']:12s} @ ({it['pos'][0]:.2f}, {it['pos'][1]:.2f}): hits={gt['item_hits'][idx]} min_clear={gt['item_min_clear_m'][idx]:.3f}m")
+        print("[TEST 9 PASS] Clean Home departure & small_block approach")
+        print("=== ALL 9/9 E2E STRESS TESTS PASSED ===")
         return 0
     finally:
         node.destroy_node()

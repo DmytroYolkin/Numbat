@@ -44,10 +44,12 @@ STATIONS = {
 }
 
 ITEMS = [
-    {"class": "screwdriver", "pos": (2.10, 1.65, 0.015), "bgr": (0, 120, 255), "r": 0.035},
-    {"class": "eraser", "pos": (1.10, 2.20, 0.015), "bgr": (220, 0, 255), "r": 0.030},
-    {"class": "glue_stick", "pos": (0.95, 0.85, 0.015), "bgr": (255, 140, 0), "r": 0.030},
+    {"class": "eraser", "pos": (1.48, 2.08, 0.015), "bgr": (220, 0, 255), "r": 0.030},
+    {"class": "glue_stick", "pos": (0.95, 1.50, 0.015), "bgr": (255, 140, 0), "r": 0.030},
+    {"class": "screwdriver", "pos": (2.15, 1.65, 0.015), "bgr": (0, 120, 255), "r": 0.035},
+    {"class": "screwdriver", "pos": (0.85, 0.80, 0.015), "bgr": (0, 120, 255), "r": 0.035},
     {"class": "small_block", "pos": (2.15, 0.70, 0.015), "bgr": (0, 200, 0), "r": 0.025},
+    {"class": "eraser", "pos": (2.15, 2.35, 0.015), "bgr": (220, 0, 255), "r": 0.030},
 ]
 
 CAM_W, CAM_H = 640, 480
@@ -110,6 +112,12 @@ class SimLimoArena(Node):
         self.cmd_wz = 0.0
         self.cmd_t = 0.0
         self.last_phys_t = time.monotonic()
+
+        # Exact footprint collision & clearance telemetry
+        self.wall_hits = 0
+        self.min_wall_m = 9.9
+        self.item_hits = [0] * len(ITEMS)
+        self.item_min_clear = [9.9] * len(ITEMS)
 
         # Precompute camera ray directions in optical frame (normalized by Z=1)
         u_grid, v_grid = np.meshgrid(np.arange(CAM_W, dtype=np.float32), np.arange(CAM_H, dtype=np.float32))
@@ -191,6 +199,41 @@ class SimLimoArena(Node):
         self.yaw = math.atan2(math.sin(self.yaw + wz * dt), math.cos(self.yaw + wz * dt))
         nx = self.x + vx * math.cos(self.yaw) * dt
         ny = self.y + vx * math.sin(self.yaw) * dt
+
+        # Check exact 4-corner chassis footprint vs uneven walls & all floor items
+        cy_w, sy_w = math.cos(self.yaw), math.sin(self.yaw)
+        w_min = 9.9
+        hit_wall = False
+        for lx_c, ly_c in ((0.161, 0.110), (0.161, -0.110), (-0.161, 0.110), (-0.161, -0.110)):
+            wx_c = nx + lx_c * cy_w - ly_c * sy_w
+            wy_c = ny + lx_c * sy_w + ly_c * cy_w
+            for (x1, y1), (x2, y2) in WALL_SEGS:
+                sx_e, sy_e = x2 - x1, y2 - y1
+                l2 = sx_e * sx_e + sy_e * sy_e
+                t_p = max(0.0, min(1.0, ((wx_c - x1) * sx_e + (wy_c - y1) * sy_e) / l2))
+                d_w = math.hypot(wx_c - (x1 + t_p * sx_e), wy_c - (y1 + t_p * sy_e))
+                if d_w < w_min:
+                    w_min = d_w
+                # Outward normal of CCW/CW? Check bounds against arena polygon
+            if wx_c <= 0.01 or wx_c >= 2.99 or wy_c <= 0.01 or wy_c >= 2.995:
+                hit_wall = True
+        self.min_wall_m = min(self.min_wall_m, w_min)
+        if hit_wall or w_min < 0.01:
+            self.wall_hits += 1
+
+        for idx, it in enumerate(ITEMS):
+            dx_i = it["pos"][0] - nx
+            dy_i = it["pos"][1] - ny
+            lx_i = dx_i * cy_w + dy_i * sy_w
+            ly_i = -dx_i * sy_w + dy_i * cy_w
+            gx_i = max(abs(lx_i) - 0.161, 0.0)
+            gy_i = max(abs(ly_i) - 0.110, 0.0)
+            clr = math.hypot(gx_i, gy_i) - it["r"]
+            if clr < self.item_min_clear[idx]:
+                self.item_min_clear[idx] = clr
+            if clr <= 0.0:
+                self.item_hits[idx] += 1
+
         self.x = max(0.18, min(2.82, nx))
         self.y = max(0.18, min(2.82, ny))
 
@@ -437,6 +480,10 @@ class SimLimoArena(Node):
             "x": round(self.x, 4),
             "y": round(self.y, 4),
             "yaw": round(self.yaw, 4),
+            "wall_hits": int(self.wall_hits),
+            "min_wall_m": round(float(self.min_wall_m), 4),
+            "item_hits": [int(h) for h in self.item_hits],
+            "item_min_clear_m": [round(float(c), 4) for c in self.item_min_clear],
             "stations": {str(k): {"name": v["name"], "pos": v["pos"], "normal": v["normal"]} for k, v in STATIONS.items()},
             "items": [{"class": i["class"], "pos": i["pos"]} for i in ITEMS],
         }
