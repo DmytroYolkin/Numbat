@@ -1199,6 +1199,11 @@ class ActTrtPolicy:
         actions = raw_actions * self._action_scale + self._action_bias
         if not np.isfinite(actions).all():
             raise RuntimeError("ActTrtPolicy produced non-finite actions")
+        if self.stride > 1 and len(actions) > 1:
+            sub = actions[:: self.stride]
+            if (len(actions) - 1) % self.stride != 0:
+                sub = np.vstack([sub, actions[-1:]])
+            actions = sub
 
         positions = actions[:, :6].astype(np.float64)
         if self.action_dim >= 7:
@@ -1206,7 +1211,7 @@ class ActTrtPolicy:
         else:
             obs_g = obs.get("gripper")
             g_val = float(np.clip(obs_g, 0.0, 1.0)) if (obs_g is not None and math.isfinite(float(obs_g))) else 1.0
-            gripper_seq = np.full((self.chunk_steps,), g_val, dtype=np.float64)
+            gripper_seq = np.full((len(positions),), g_val, dtype=np.float64)
 
         phase = int(obs.get("phase") or PICK)
         done, outcome, reason = self.done_detector.update(

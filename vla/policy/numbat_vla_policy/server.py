@@ -34,6 +34,8 @@ def load_policy(spec: str, **kwargs):
         spec = "numbat_vla_policy.smolvla:SmolVlaPolicy"
     elif spec == "smolvla_trt":
         spec = "numbat_vla_policy.smolvla_trt:SmolVlaTrtPolicy"
+    elif spec == "act_trt":
+        spec = "numbat_vla_policy.smolvla_trt:ActTrtPolicy"
     module, _, name = spec.partition(":")
     cls = getattr(importlib.import_module(module), name)
     return cls(**kwargs)
@@ -128,6 +130,16 @@ class PolicyServer:
                 "model_dir": entry.get("checkpoint"),
                 "precision": entry.get("precision", "hybrid"),
                 "num_steps": entry.get("num_steps"),
+                "dt_s": params["dt_s"],
+                "max_chunks": params["max_chunks"],
+                "chunk_steps": params["chunk_steps"],
+                "stride": params["stride"],
+                "config_dir": entry.get("config_dir") or self._loader_defaults.get("config_dir"),
+            }
+        elif spec == "act_trt":
+            kwargs = {
+                "model_dir": entry.get("checkpoint"),
+                "precision": entry.get("precision", "fp16"),
                 "dt_s": params["dt_s"],
                 "max_chunks": params["max_chunks"],
                 "chunk_steps": params["chunk_steps"],
@@ -267,6 +279,10 @@ def main(argv: list[str] | None = None) -> int:
                   "stride": args.stride}
     elif args.policy == "smolvla_trt" or args.policy.endswith(":SmolVlaTrtPolicy"):
         kwargs = {"model_dir": args.checkpoint, "precision": args.precision, "num_steps": args.num_steps,
+                  "dt_s": args.dt_s, "max_chunks": args.max_chunks, "chunk_steps": args.chunk_steps,
+                  "stride": args.stride, "config_dir": args.config_dir}
+    elif args.policy == "act_trt" or args.policy.endswith(":ActTrtPolicy"):
+        kwargs = {"model_dir": args.checkpoint, "precision": args.precision,
                   "dt_s": args.dt_s, "max_chunks": args.max_chunks, "chunk_steps": args.chunk_steps,
                   "stride": args.stride, "config_dir": args.config_dir}
     else:
