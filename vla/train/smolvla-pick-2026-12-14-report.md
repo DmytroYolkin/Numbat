@@ -92,6 +92,11 @@ Full 400 train points and 40 eval points are stored in [`20261215-193847-front-w
 **Takeaway & ONNX Export Verification:**
 - Replacing wide right→left sweeps with front-placed direct demos + keeping fingers powered open + focusing on 2 classes (1-cam wrist-only) cut holdout `eval_loss` nearly in half (**`0.2107–0.2109`** vs `0.4086–0.4133` previously) with **zero overfitting** across 12.19 epochs.
 - Merged `step020000` LoRA (`vision_encoder` diff vs `smolvla_base` = `0.00000000`, reusing Jetson's existing `vision_encoder_fp32.engine`) and exported static opset-17 ONNX graphs (`vlm_prefix.onnx`, `denoise_step.onnx`, `prompts.json`, `export_meta.json`, `ref_io.npz`, `build_trt_engines.sh`) passing ONNX Runtime parity with **`actions_max_abs_err = 0.000001`** (`vis_err = 0.000076`, all finite).
+- **2026-12-16 Jetson TensorRT 8.5 Hybrid deployment (`step010000` & `step015000`) and live trials:**
+  - Merged & exported static opset-17 ONNX for both `step010000` (10k) and `step015000` (15k) (`vision_encoder` diff = `0.00000000`, ORT `actions_max_abs_err = 0.000002`, `vis_err = 0.000076`), compiled both on Jetson Orin Nano TensorRT 8.5 (`vlm_prefix_fp32.engine` + `denoise_step_fp16.engine` + symlinked `vision_encoder_fp32.engine`), and verified Jetson parity & latency:
+    - **`10k` (`smolvla-front-wrist-10k`):** `finite=True`, `max_err=0.003383`, `mean_err=0.000653`, **`407.8 ms`** p50 (10 steps) / **`308.3 ms`** p50 (5 steps).
+    - **`15k` (`smolvla-front-wrist-15k`):** `finite=True`, `max_err=0.002348`, `mean_err=0.000418`, **`402.9 ms`** p50 (10 steps) / **`306.2 ms`** p50 (5 steps).
+  - Live robot tests on `http://10.32.4.57:8892/` (`max_chunks=10, chunk_steps=16, stride=4, dt_s=0.9`, live inference `355–378 ms` at 5 steps / `463–472 ms` at 10 steps vs `~3,300 ms` over Mac CPU tunnel): robot moved accurately to the target pose and achieved a verified carry-hold pick (`21ec6384`, `15k` 5-step TRT: `outcome=success, carry hold 2/2, grip=0.45, err=0.106 rad, 9 chunks, 43.9 s`), but sometimes failed to close/grasp reliably even after reaching the object (also seeing occasional `arm_driver` `6.2 s` motion-deadline aborts on 5-waypoint chunks). Scheduled for evening retraining.
 
 ## 6. Reproducibility & Artifacts
 
@@ -111,7 +116,12 @@ Full 400 train points and 40 eval points are stored in [`20261215-193847-front-w
   - Front wrist-only 20k (`vla-pick-front-wrist-20k-20261215`):
     - LoRA step 20k: `smolvla-front-wrist-182-20261215-193847-front-wrist-20k-step020000.zip` (`ba0db5be1e2bc384b2800f2cfc553a111703407d3c6ddcd4727a9b59d9c903f7`)
     - LoRA step 18k: `smolvla-front-wrist-182-20261215-193847-front-wrist-20k-step018000.zip` (`39b377d140b2620e46769f8d223c8a61a0d545169a78fc1d4f224029f67f9f18`)
-    - Jetson opset-17 ONNX bundle (`vlm_prefix.onnx` + `denoise_step.onnx` + `prompts.json` + `export_meta.json` + `ref_io.npz` + `build_trt_engines.sh`): `smolvla-front-wrist-20k-step020000-onnx-jetson.tar` (`05e72cace92f514b5c4ebddc15d1c63b3f1e282911e45cd38324be3edd620096`)
+    - LoRA step 15k: `smolvla-front-wrist-182-20261215-193847-front-wrist-20k-step015000.zip` (`482797785302facb8fd0b45b6bcfeebb74125f401d64213420b6fb0b95fe2dfe`)
+    - Jetson direct opset-17 ONNX assets (step 20k, `onnx_sha256.txt` included):
+      - `vlm_prefix.onnx` (`6fffd7c889348e98033069d5dc84436da22e4c34795b89e83bedee5d66eef635`)
+      - `denoise_step.onnx` (`36cf189eda0d261b8894f6b4b370b66f73bc5581dc5f9b30977a3b2a8a0de2a6`)
+      - `ref_io.npz` (`72d802fee78977889c0266c1e868005618add9ac99326814c9d3692c144a3c30`)
+      - plus `prompts.json`, `export_meta.json`, `build_trt_engines.sh`
   - Wrist-only direct 5k: `vla-pick-wrist-5k-20261215` / `smolvla-pick-wrist-92-20261215-105208-wrist-5k-step005000.zip` (`529e738facd946e094c614396b8cbdf42a812c6065ed0e1b7172e5d3ceb35ca8`)
   - Full 4-class 10k: `vla-pick-full-10k-20261214` / `smolvla-pick-full-4class-20261214-193151-step010000.zip` (`a81966e5ae6b42a724c9e73a5165653a4b455fcaf114e851f606c4cfcb5f00a6`)
   - 2-class 1k pilot: `vla-pick-pilot-20261214` / `smolvla-pick-pilot-20261214-105409-step001000.zip` (`eafd5b8d73d003d044975cc07fedbcc961e21c6735421189cc5ba4f07dee7e89`)
