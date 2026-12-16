@@ -6,25 +6,24 @@ Self-contained live arena mapping, YOLO-seg object memory, AprilTag station dock
 
 | File | Purpose |
 |---|---|
-| `scan_relay_fixed.py` | Un-mirrors `/limo/scan` (CW → CCW), rotates `180°` into `laser` (`yaw = 0` relative to `base_link`), resamples to fixed `N = 720` beams, masks rear arm self-hits, and clamps stale USB scan timestamps. |
-| `slam_clean.yaml` | Tuned `slam_toolbox` online async parameters for the 3 × 3 m arena (`resolution: 0.025`, `minimum_travel_heading: 0.15`, `angle_variance_penalty: 0.2`, `min_pass_through: 3`, `occupancy_threshold: 0.35`). |
-| `frozen_loc.launch.py` | Launches `map_server`, `amcl`, and `lifecycle_manager_localization` onto the saved `/tmp/frozen_arena_map.yaml` when locking the map. |
-| `numbat_live_dashboard.py` | Unified web UI (`:8888`): deadman teleop (`vx <= 0.20 m/s`, `wz <= 0.6 rad/s`, `0.3 s` deadman, Space = E-STOP), live YOLO26n-seg + AprilTag (`50 mm`) + depth overlay, `Scan Map (360°)`, `Lock Map (Freeze)`, 2D A* floor-item obstacle-avoiding planner (keep-out rings + green path overlay + live-camera blocking-item shield), and visual docking for boxes 1–4, items (`10 / 15 / 20 cm` gap), and back-in Home parking. |
+| `imu_odom_relay.py` | Fuses `76 Hz` `/imu.orientation` yaw (`0.00°` drift) with `/odom` `linear.x` into `50 Hz` `/odom_imu` + TF `odom_imu -> base_footprint_imu -> base_link_imu -> {laser, camera_link}` (replaces `robot_frames.launch.py`, eliminating `44°+` skid-steer wheel-odom yaw drift). |
+| `scan_relay_fixed.py` | Rotates `/limo/scan` `180°` into `laser` (`th_raw = wrap(th_out + pi)`, preserving CCW since `ydlidar.yaml` already sets `reversion: true, inverted: true`), resamples to fixed `N = 720` beams, masks rear arm self-hits, and clamps stale USB scan timestamps. |
+| `slam_clean.yaml` | Tuned `slam_toolbox` online async parameters for the 3 × 3 m arena (`odom_frame: odom_imu`, `base_frame: base_footprint_imu`, `do_loop_closing: false` to prevent symmetric 90°-corner false loop closures, `angle_variance_penalty: 1.5`, `min_pass_through: 4`). |
+| `frozen_loc.launch.py` | Launches `map_server`, `amcl` (`odom_imu` / `base_footprint_imu`, `alpha1/2: 0.05`), and `lifecycle_manager_localization` onto `/tmp/frozen_arena_map.yaml`. |
+| `jetson_yolo_trt_server.py` | Host-side TensorRT 8.5 FP16 YOLO26n-seg HTTP server (`127.0.0.1:8895`, `480×640`, `~22 ms` round-trip, class-agnostic NMS). |
+| `numbat_live_dashboard.py` | Unified web UI (`:8888`): deadman teleop, live YOLO26n-seg + AprilTag (`50 mm`) + depth/pinhole-floor overlay, one-click `Scan Map (360°)` + `Lock Map`, 2D A* floor-item obstacle-avoiding planner (`0.20 m` keep-out + `Avoid floor items` toggle), cross-class `<13 cm` deduplication, 3D floor/size false-positive filtering, direct live-camera docking, `5–10 cm` (`7 cm` default) odom-tracked item stopping, `~10 cm` box stopping, and back-in Home parking. |
 | `make_apriltags_boxes_4x4.py` | Generates the 2-page 1:1 A4 PDF with `50 × 50 mm` `tag36h11` tags (`4×` per box `1..4` + `1×` Home `0`) and verifies all 17 tags with OpenCV. |
 
-## Hardware Root Causes Found (2026-12-15)
+## Hardware Root Causes Found & Verified Live (2026-12-15 & 2026-12-16)
 
-1. **YDLidar `/limo/scan` is mirrored (CW instead of CCW) and rotated `180°`:**
-   - Depth camera wall fit in `base_link` (`+x` forward, `+y` left): `x = +0.1199*y + 1.440 m` (normal `-6.84°`, perp `1.430 m`).
-   - Raw `/limo/scan` with `yaw = 180°, roll = 0`: `x = -0.1093*y + 1.446 m` (normal `+6.24°`, **opposite sign**).
-   - Un-mirrored (`theta_base = wrap(pi - theta_raw)`): `x = +0.1093*y + 1.446 m` (normal **`-6.24°`**, perp `1.438 m`).
-   - Because the scan was mirrored, every robot turn rotated live LiDAR walls by `+2θ` in `map` frame, producing bowtie SLAM maps and driving Nav2 in the wrong direction.
-2. **`limo_base` IMU yaw deadband (`0.1°` per tick at `/imu = 89.5 Hz` → `0.156 rad/s`):**
-   - `limo_driver.cpp` drops IMU yaw deltas `< 0.1°` per tick, so slow `0.18 rad/s` turns barely registered on `/odom` yaw.
-   - `numbat_live_dashboard.py` now commands `turn_wz = 0.36 rad/s` (min `0.24 rad/s` during visual docking) and tracks un-deadbanded `/imu` `orientation` yaw.
-3. **Un-cancelled Nav2 goals & AMCL timestamp bugs:**
-   - Replaced fire-and-forget `/goal_pose` with `NavigateToPose` `ActionClient` + `cancel_nav2()` + `nav_allow_auto` gate so Nav2 cannot hijack `/cmd_vel_auto` after early exit or operator override.
-   - Fixed `/initialpose` stamp (`sec=0, nanosec=0`) to avoid AMCL TF future-extrapolation warnings and removed the obsolete hardcoded `Reset to Arena Center` button.
+1. **YDLidar `/limo/scan` is already CCW (`reversion: true, inverted: true` in `ydlidar.yaml`), rotated `180°`:**
+   - Live stationary camera-vs-LiDAR cardboard wall fit (`2026-12-16` on `10.32.4.57`): depth camera `+6.99°` (`1.526 m`) vs `/scan` pure `180°` rotation (`th_raw = wrap(th_out + pi)`) `+2.07°` (`1.509 m`). Mirroring (`pi - th_out`) inverted the wall tilt sign and spun live walls by `2θ` during turns.
+2. **`limo_base` wheel-odom skid-steer yaw drift (`44.1°` discrepancy vs `0.000°` `/imu` drift):**
+   - Solved by `imu_odom_relay.py`, which fuses `76 Hz` `/imu.orientation` yaw with `/odom` `linear.x` into `/odom_imu` (`odom_imu -> base_footprint_imu`).
+3. **Symmetric 3×3 m square arena false SLAM loop closures:**
+   - Disabling `do_loop_closing: false` in `slam_clean.yaml` eliminated `~68°` corner-to-corner diamond/pentagon map distortions when driving in `MAPPING` mode.
+4. **Orbbec `< 0.42 m` depth blind zone & YOLO 3D physical filtering:**
+   - Item docking tracks the last valid Orbbec depth + exact `/odom_imu` displacement (with pinhole floor-plane ray fallback) to stop `5–10 cm` (`7 cm` default) from the front bumper, and filters YOLO detections by 3D floor height (`z ∈ [-0.09, +0.13] m`), physical bbox size (`<= 25 cm`), and cross-class `< 13 cm` voting.
 
 ## Jetson Launch Command
 

@@ -309,8 +309,8 @@ class SimLimoArena(Node):
             if abs(th_raw) <= 0.60:
                 ranges[i] = 0.14
                 continue
-            # Mirrored & 180-deg rotated YDLidar convention: theta_true_base = wrap(pi - th_raw)
-            th_base = math.atan2(math.sin(math.pi - th_raw), math.cos(math.pi - th_raw))
+            # 180-deg rotated CCW YDLidar convention (ydlidar.yaml: reversion=true, inverted=true): theta_true_base = wrap(th_raw + pi)
+            th_base = math.atan2(math.sin(th_raw + math.pi), math.cos(th_raw + math.pi))
             ang_w = self.yaw + th_base
             ranges[i] = float(self._raycast_walls(lx, ly, math.cos(ang_w), math.sin(ang_w)))
 
