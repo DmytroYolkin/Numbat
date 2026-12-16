@@ -12,6 +12,15 @@ ONNX_URL="https://github.com/DmytroYolkin/Numbat/releases/download/yolo26n-seg-v
 LOG_DIR="/home/agilex/friday-logs/live-dash"
 TRT_PORT=8895
 
+# Hardware wall-normal calibration (16 Dec). Never change the orientation
+# of incoming scans underneath a frozen map. Legacy snapshots used 0°.
+if [[ -n "${NUMBAT_RESUME_DIR:-}" ]]; then
+  NUMBAT_SCAN_YAW_DEG="$(python3 -c 'import json,sys; print(float(json.load(open(sys.argv[1])).get("scan_yaw_deg", 0.0)))' "$NUMBAT_RESUME_DIR/state.json")"
+fi
+export NUMBAT_SCAN_YAW_DEG="${NUMBAT_SCAN_YAW_DEG:--9.3}"
+python3 -c 'import os,sys; yaw=float(os.environ["NUMBAT_SCAN_YAW_DEG"]); sys.exit(0 if -180 <= yaw <= 180 else "Invalid scan yaw")'
+echo "[jetson_up] Scan yaw correction: $NUMBAT_SCAN_YAW_DEG degrees"
+
 mkdir -p "$MODEL_DIR" "$LOG_DIR"
 
 if [[ ! -f "$ONNX_PATH" ]]; then
@@ -60,7 +69,7 @@ fi
 
 # IMPORTANT: set ONLY ROS_DOMAIN_ID=2 (do NOT set RMW_IMPLEMENTATION=rmw_cyclonedds_cpp)
 docker run -d --name numbat-nav-live --network host \
-  -e ROS_DOMAIN_ID=2 -e ROS_LOG_DIR=/home/agilex/friday-logs/ros \
+  -e NUMBAT_RESUME_DIR -e NUMBAT_SCAN_YAW_DEG -e ROS_DOMAIN_ID=2 -e ROS_LOG_DIR=/home/agilex/friday-logs/ros \
   -v /home/agilex:/home/agilex \
   limo-lab:jazzy-cam bash -lc "
     source /opt/ros/jazzy/setup.bash

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 
 import rclpy
 from rclpy.node import Node
@@ -18,9 +19,10 @@ OUT_INC = (OUT_MAX - OUT_MIN) / (N_BEAMS - 1)
 class ScanRelayFixed(Node):
     def __init__(self) -> None:
         super().__init__("scan_relay_fixed")
+        self.yaw_correction = math.radians(float(os.getenv("NUMBAT_SCAN_YAW_DEG", "0")))
         self.pub = self.create_publisher(LaserScan, "/scan", qos_profile_sensor_data)
         self.create_subscription(LaserScan, "/limo/scan", self._on_scan, qos_profile_sensor_data)
-        self.get_logger().info("scan_relay_fixed: /limo/scan -> /scan (180deg rotated, CCW preserved, N=720)")
+        self.get_logger().info(f"CCW scan, 180° + {math.degrees(self.yaw_correction):.2f}° correction")
 
     def _on_scan(self, msg: LaserScan) -> None:
         m = len(msg.ranges)
@@ -30,12 +32,10 @@ class ScanRelayFixed(Node):
         out = LaserScan()
         now_ns = self.get_clock().now().nanoseconds
         stamp_ns = msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
-        if (now_ns - stamp_ns) > 300_000_000:
-            clamped_ns = max(0, now_ns - 120_000_000)
-            out.header.stamp.sec = int(clamped_ns // 1_000_000_000)
-            out.header.stamp.nanosec = int(clamped_ns % 1_000_000_000)
-        else:
-            out.header.stamp = msg.header.stamp
+        # Never pass delayed/replayed data off as a fresh observation.
+        if not -50_000_000 <= now_ns - stamp_ns <= 450_000_000:
+            return
+        out.header.stamp = msg.header.stamp
         out.header.frame_id = "laser"
 
         out.angle_min = OUT_MIN
@@ -53,7 +53,10 @@ class ScanRelayFixed(Node):
 
         for i in range(N_BEAMS):
             th_out = OUT_MIN + i * OUT_INC
-            th_raw = math.atan2(math.sin(th_out + math.pi), math.cos(th_out + math.pi))
+            # Invert the mounting rotation to sample the raw beam at this
+            # chassis bearing. Apply the arm mask in chassis coordinates.
+            angle = th_out + math.pi - self.yaw_correction
+            th_raw = math.atan2(math.sin(angle), math.cos(angle))
             j = int(round((th_raw - a0) / da)) % m
             r = float(ranges_in[j])
             if (

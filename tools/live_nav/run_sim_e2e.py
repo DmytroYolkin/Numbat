@@ -128,7 +128,7 @@ def main() -> int:
         wait_http_ready(40.0)
         assert node.spin_until(lambda: len(node.scans) >= 2 and len(node.deps) >= 1 and len(node.infos) >= 1 and node.gt is not None, 15.0)
 
-        # TEST 1: LiDAR Un-mirroring & Camera Wall-Normal Alignment
+        # TEST 1: LiDAR rotation & Camera Wall-Normal Alignment
         s = node.scans[-1]
         assert len(s.ranges) == 720, f"Expected 720 beams, got {len(s.ranges)}"
         assert s.header.frame_id == "laser", f"Expected frame laser, got {s.header.frame_id}"
@@ -182,6 +182,9 @@ def main() -> int:
         assert st.get("map_phase") == "LOCKED", f"Map did not lock in time: {st.get('map_phase')} err={st.get('map_err')} status={st.get('scan_status')}"
         assert os.path.exists("/tmp/frozen_arena_map.yaml"), "Missing /tmp/frozen_arena_map.yaml"
 
+        quality = st["map_quality"]
+        print("Frozen map", quality)
+        assert quality["ready"] and 8.0 < quality["free_m2"] < 9.5 and quality["wall_sectors"] == 24
         tags = {t["id"]: t for t in st.get("apriltags", [])}
         assert set(tags.keys()) >= {0, 1, 2, 3, 4}, f"Expected all 5 tags 0..4, got {sorted(tags.keys())}"
         targets = st.get("targets", [])
@@ -235,6 +238,53 @@ def main() -> int:
             b_ang = abs(math.degrees(math.atan2(math.sin(math.atan2(by - gt["y"], bx - gt["x"]) - gt["yaw"]), math.cos(math.atan2(by - gt["y"], bx - gt["x"]) - gt["yaw"]))))
             return b_dist, b_ang
 
+        # Relay zeroes the initial odometry pose. Compare detections and
+        # command goals in that frame, never with simulator world coordinates.
+        def world_to_map(x, y):
+            dx, dy = x - 1.45, y - 1.50
+            return dx * math.cos(0.20) + dy * math.sin(0.20), dy * math.cos(0.20) - dx * math.sin(0.20)
+
+        def item_error(t, x, y):
+            mx, my = world_to_map(x, y)
+            return math.hypot(t["x"] - mx, t["y"] - my)
+
+        for it in node.gt["items"]:
+            err = min(item_error(t, *it["pos"][:2]) for t in targets if t["class"] == it["class"])
+            assert err < 0.12, f"Bad item position: {it}, error={err}"
+
+        # A direct 50 cm leg with independent simulator ground truth.
+        # Aim just to the right of the first screwdriver's keep-out disk.
+        start = fresh_gt()
+        sx, sy, _ = _get_json("/state")["pose"]
+        heading = -0.36
+        _post_json("/goal", {"x": sx + 0.50 * math.cos(heading),
+                             "y": sy + 0.50 * math.sin(heading), "yaw": heading})
+        result = wait_dock_done(18.0)
+        gt = fresh_gt()
+        distance = math.hypot(gt["x"] - start["x"], gt["y"] - start["y"])
+        print(f"50 cm direct goal: physical displacement={distance:.3f}m", result["scan_status"])
+        _assert_no_collisions(gt, "50 cm")
+        assert result["scan_status"] == "Arrived at map goal!"
+        assert abs(distance - 0.50) <= 0.025
+
+        # Verify the dashboard's actual click-to-goal path independently of
+        # visual docking. Cross the eraser's direct line, then return to A.
+        for x, y, yaw in [(1.48, 2.50, math.pi / 2), (1.45, 1.50, 0.20)]:
+            mx, my = world_to_map(x, y)
+            _post_json("/goal", {"x": mx, "y": my, "yaw": yaw - 0.20})
+            result = wait_dock_done(50.0)
+            gt = fresh_gt()
+            _assert_no_collisions(gt, "map goal")
+            error = math.hypot(gt["x"] - x, gt["y"] - y)
+            heading = abs(math.remainder(gt["yaw"] - yaw, 2 * math.pi))
+            print(f"Map goal ({x:.2f}, {y:.2f}) error={error:.3f}m yaw={math.degrees(heading):.1f}deg", result["scan_status"])
+            assert result["scan_status"] == "Arrived at map goal!"
+            assert error < 0.10 and heading < 0.20
+        _post_json("/goal", {"x": 20.0, "y": 20.0})
+        rejected = wait_dock_done(3)
+        assert "outside known clear floor" in rejected["scan_status"]
+        assert_stationary(0.5)
+
         # TEST 3: Go to box_1 with eraser #1 directly blocking straight path
         print("=== Running TEST 3: Go to box_1 (avoiding blocking eraser #1) ===")
         _post_json("/dock_tag", {"id": 1})
@@ -243,7 +293,7 @@ def main() -> int:
         _assert_no_collisions(gt, "TEST 3")
         b_dist, b_ang = _box_metrics(gt, 1)
         print(f"  box_1 gt: bumper_dist={b_dist:.3f}m, heading_err={b_ang:.1f}deg, min_item_clear={min(gt['item_min_clear_m']):.3f}m, status={st.get('scan_status')}")
-        assert 0.06 <= b_dist <= 0.22, f"box_1 bumper dist out of range: {b_dist:.3f}m"
+        assert 0.05 <= b_dist <= 0.10, f"box_1 bumper dist out of range: {b_dist:.3f}m"
         assert b_ang < 15.0, f"box_1 heading error too large: {b_ang:.1f}deg"
         assert_stationary(3.0)
         print("[TEST 3 PASS] box_1 docked cleanly with 0 item/wall collisions")
@@ -256,15 +306,20 @@ def main() -> int:
         _assert_no_collisions(gt, "TEST 4")
         b_dist, b_ang = _box_metrics(gt, 2)
         print(f"  box_2 gt: bumper_dist={b_dist:.3f}m, heading_err={b_ang:.1f}deg, min_item_clear={min(gt['item_min_clear_m']):.3f}m, status={st.get('scan_status')}")
-        assert 0.06 <= b_dist <= 0.22, f"box_2 bumper dist out of range: {b_dist:.3f}m"
+        assert 0.05 <= b_dist <= 0.10, f"box_2 bumper dist out of range: {b_dist:.3f}m"
         assert b_ang < 15.0, f"box_2 heading error too large: {b_ang:.1f}deg"
         assert_stationary(2.0)
+        _post_json("/dock_tag", {"id": 2})
+        held = wait_dock_done(3.0)
+        assert held["scan_status"].startswith("Holding at box_2"), held["scan_status"]
+        assert_stationary(0.6)
+        assert abs(_box_metrics(fresh_gt(), 2)[0] - b_dist) < 0.005
         print("[TEST 4 PASS] box_2 docked cleanly with 0 item/wall collisions")
 
         # TEST 5: Go to item: screwdriver #1 (2.15, 1.65) with gap_m=0.10
         print("=== Running TEST 5: Go to screwdriver #1 (gap_m=0.10) ===")
         sds = [t for t in _get_json("/state")["targets"] if t["class"] == "screwdriver"]
-        sd1 = min(sds, key=lambda t: math.hypot(t["x"] - 2.15, t["y"] - 1.65))
+        sd1 = min(sds, key=lambda t: item_error(t, 2.15, 1.65))
         _post_json("/dock_item", {"class": "screwdriver", "x": sd1["x"], "y": sd1["y"], "gap_m": 0.10})
         st = wait_dock_done(55.0)
         gt = fresh_gt()
@@ -280,7 +335,7 @@ def main() -> int:
         # TEST 6: Go to item: screwdriver #2 (0.85, 0.80) with gap_m=0.15 (duplicate class + departure backup)
         print("=== Running TEST 6: Go to screwdriver #2 (duplicate class, gap_m=0.15) ===")
         sds = [t for t in _get_json("/state")["targets"] if t["class"] == "screwdriver"]
-        sd2 = min(sds, key=lambda t: math.hypot(t["x"] - 0.85, t["y"] - 0.80))
+        sd2 = min(sds, key=lambda t: item_error(t, 0.85, 0.80))
         _post_json("/dock_item", {"class": "screwdriver", "x": sd2["x"], "y": sd2["y"], "gap_m": 0.15})
         st = wait_dock_done(65.0)
         gt = fresh_gt()
@@ -323,7 +378,7 @@ def main() -> int:
         _assert_no_collisions(gt, "TEST 7")
         b_dist, b_ang = _box_metrics(gt, 4)
         print(f"  box_4 gt: bumper_dist={b_dist:.3f}m, heading_err={b_ang:.1f}deg, status={st.get('scan_status')}")
-        assert 0.06 <= b_dist <= 0.22, f"box_4 bumper dist out of range: {b_dist:.3f}m"
+        assert 0.05 <= b_dist <= 0.10, f"box_4 bumper dist out of range: {b_dist:.3f}m"
         assert b_ang < 15.0, f"box_4 heading error too large: {b_ang:.1f}deg"
         print("[TEST 7 PASS] E-STOP halt, command rejection, Clear Stop, and box_4 recovery passed")
 
@@ -346,7 +401,7 @@ def main() -> int:
 
         # TEST 9: Departure from parked Home -> small_block (2.15, 0.70, gap_m=0.15)
         print("=== Running TEST 9: Depart Home -> small_block (gap_m=0.15) ===")
-        sb = min([t for t in _get_json("/state")["targets"] if t["class"] == "small_block"], key=lambda t: math.hypot(t["x"] - 2.15, t["y"] - 0.70))
+        sb = min([t for t in _get_json("/state")["targets"] if t["class"] == "small_block"], key=lambda t: item_error(t, 2.15, 0.70))
         _post_json("/dock_item", {"class": "small_block", "x": sb["x"], "y": sb["y"], "gap_m": 0.15})
         st = wait_dock_done(65.0)
         gt = fresh_gt()

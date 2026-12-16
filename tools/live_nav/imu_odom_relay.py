@@ -24,7 +24,7 @@ def _norm_angle(a: float) -> float:
 
 def _quat_to_yaw(q) -> float | None:
     n2 = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w
-    if n2 < 1e-8:
+    if not math.isfinite(n2) or n2 < 1e-8:
         return None
     s = 1.0 / math.sqrt(n2)
     x, y, z, w = q.x * s, q.y * s, q.z * s, q.w * s
@@ -56,6 +56,7 @@ class ImuOdomRelay(Node):
         self._wz: float = 0.0
         self._vx: float = 0.0
         self._last_odom_wall: float = 0.0
+        self._last_imu_wall = 0.0
         self._x: float = 0.0
         self._y: float = 0.0
         self._last_tick_wall: float = time.monotonic()
@@ -130,6 +131,7 @@ class ImuOdomRelay(Node):
             if self._yaw0 is None:
                 self._yaw0 = raw_yaw
                 self.get_logger().info(f"Initial IMU yaw locked at {math.degrees(raw_yaw):.2f} deg")
+            self._last_imu_wall = time.monotonic()
             self._yaw = _norm_angle(raw_yaw - self._yaw0)
         self._wz = float(msg.angular_velocity.z)
 
@@ -142,7 +144,9 @@ class ImuOdomRelay(Node):
         dt = max(0.0, min(0.2, now_wall - self._last_tick_wall))
         self._last_tick_wall = now_wall
 
-        vx = self._vx if (now_wall - self._last_odom_wall) < 0.5 else 0.0
+        if now_wall - min(self._last_odom_wall, self._last_imu_wall) > 0.25:
+            return
+        vx = self._vx
         self._x += vx * math.cos(self._yaw) * dt
         self._y += vx * math.sin(self._yaw) * dt
 

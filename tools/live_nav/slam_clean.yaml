@@ -32,8 +32,8 @@ slam_toolbox:
     use_scan_matching: true
     use_scan_barycenter: true
     minimum_travel_distance: 0.15
-    minimum_travel_heading: 0.20
-    check_min_dist_and_heading_precisely: false
+    minimum_travel_heading: 0.10
+    check_min_dist_and_heading_precisely: true
     scan_buffer_size: 15
     scan_buffer_maximum_scan_distance: 6.0
     link_match_minimum_response_fine: 0.1
@@ -63,5 +63,5 @@ slam_toolbox:
     minimum_angle_penalty: 0.9
     minimum_distance_penalty: 0.5
     use_response_expansion: true
-    min_pass_through: 4
+    min_pass_through: 2
     occupancy_threshold: 0.35

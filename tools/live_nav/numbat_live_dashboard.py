@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import heapq
+from collections import deque
 import json
 import math
 import os
@@ -18,6 +18,11 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+
+from arena_geometry import (
+    _build_costmap, _cell_to_world, _plan_avoidance_path, _segment_clear,
+    _straight_corridor_clear, _world_to_cell, anchored_pose, item_range, map_quality,
+)
 
 import cv2
 import numpy as np
@@ -38,6 +43,9 @@ from std_msgs.msg import Bool
 VX_MAX, WZ_MAX, DEADMAN_S, PORT = 0.20, 0.6, 0.3, 8888
 DV_STEP, DW_STEP = 0.02, 0.06
 TAG_SIZE_M = 0.050
+BOX_GAP_M = 0.080
+CAMERA_TO_BUMPER_M = 0.061
+BOX_FORWARD_M = CAMERA_TO_BUMPER_M + BOX_GAP_M
 HERE = Path(__file__).resolve().parent
 TAG_NAMES = {0: "home", 1: "box_1", 2: "box_2", 3: "box_3", 4: "box_4"}
 CLASS_COLORS_BGR = {
@@ -51,12 +59,12 @@ LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability
 lock = threading.Lock()
 cmd = {"vx": 0.0, "wz": 0.0, "t": 0.0}
 estop = {"on": False}
-odom = {"vx": 0.0, "wz": 0.0, "max_vx": 0.0, "t": 0.0, "imu_wz": 0.0, "imu_yaw": None, "imu_t": 0.0, "front_scan_m": None, "x": None, "y": None}
+odom = {"vx": 0.0, "wz": 0.0, "max_vx": 0.0, "t": 0.0, "imu_wz": 0.0, "imu_yaw": None, "imu_t": 0.0, "front_scan_m": None, "x": None, "y": None, "pose": None}
 auto = {"vx": 0.0, "wz": 0.0, "t": 0.0}
 nav_allow_auto = {"on": False}
 src = {"now": "idle"}
 
-mapview = {"png": None, "meta": None, "grid": None, "plan_pts": [], "ver": 0, "pose": None, "trail": [], "scan_pts": [], "amcl_t": 0.0}
+mapview = {"png": None, "meta": None, "grid": None, "plan_pts": [], "ver": 0, "pose": None, "trail": [], "scan_pts": [], "amcl_t": 0.0, "pose_t": 0.0, "quality": {}}
 map_ctl = {"phase": "MAPPING", "err": "", "proc": None, "busy": False}
 scan_job = {"active": False, "cancel": False, "use_auto": False, "status": "", "vx": 0.0, "wz": 0.0}
 avoid_cfg = {"on": True}
@@ -71,6 +79,7 @@ perception = {
     "yolo_ms": 0.0,
     "yolo_dets": [],
     "front_depth_m": None,
+    "depth_skew_ms": None,
     "objects": [],
     "next_obj_id": 1,
     "apriltags": {},
@@ -78,6 +87,10 @@ perception = {
     "live_tags": {},
     "live_yolo": [],
 }
+
+
+def _stamp_ns(msg):
+    return msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
 
 
 def _is_settled(now: float | None = None) -> bool:
@@ -118,220 +131,6 @@ def _step(cur: float, target: float, step: float) -> float:
     return cur + max(-step, min(step, target - cur))
 
 
-def _world_to_cell(wx: float, wy: float, meta: dict) -> tuple[int, int]:
-    gx = int(math.floor((wx - meta["ox"]) / meta["res"]))
-    gy = int(math.floor((wy - meta["oy"]) / meta["res"]))
-    return gx, gy
-
-
-def _cell_to_world(gx: int, gy: int, meta: dict) -> tuple[float, float]:
-    return meta["ox"] + (gx + 0.5) * meta["res"], meta["oy"] + (gy + 0.5) * meta["res"]
-
-
-def _seg_pt_dist(p0: tuple[float, float], p1: tuple[float, float], pt: tuple[float, float]) -> float:
-    vx, vy = p1[0] - p0[0], p1[1] - p0[1]
-    wx, wy = pt[0] - p0[0], pt[1] - p0[1]
-    l2 = vx * vx + vy * vy
-    if l2 <= 1e-12:
-        return math.hypot(wx, wy)
-    t = max(0.0, min(1.0, (wx * vx + wy * vy) / l2))
-    return math.hypot(pt[0] - (p0[0] + t * vx), pt[1] - (p0[1] + t * vy))
-
-
-def _disk_kernel(rad_cells: int) -> np.ndarray:
-    sz = 2 * rad_cells + 1
-    yy, xx = np.ogrid[-rad_cells:rad_cells + 1, -rad_cells:rad_cells + 1]
-    return ((xx * xx + yy * yy) <= rad_cells * rad_cells).astype(np.uint8)
-
-
-def _build_costmap(
-    grid: np.ndarray,
-    meta: dict,
-    avoid_items: list[tuple[float, float]],
-    wall_rad_m: float = 0.19,
-    item_rad_m: float = 0.20,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    h, w = grid.shape[:2]
-    res = float(meta["res"])
-    wall_hard = (grid >= 50).astype(np.uint8)
-    r_wall = max(1, int(math.ceil(wall_rad_m / res)))
-    blocked_wall = cv2.dilate(wall_hard, _disk_kernel(r_wall)) > 0
-
-    item_mask = np.zeros((h, w), dtype=np.uint8)
-    r_item = max(1, int(math.ceil(item_rad_m / res)))
-    for ox, oy in avoid_items:
-        gx, gy = _world_to_cell(ox, oy, meta)
-        if -r_item <= gx < w + r_item and -r_item <= gy < h + r_item:
-            cv2.circle(item_mask, (gx, gy), r_item, 1, -1)
-
-    blocked = blocked_wall | (item_mask > 0)
-    dist_px = cv2.distanceTransform((~blocked).astype(np.uint8), cv2.DIST_L2, 5)
-    soft = np.where(dist_px < 4.0, (4.0 - dist_px) * 1.2, 0.0).astype(np.float32)
-    soft = soft + np.where(grid < 0, 2.0, 0.0).astype(np.float32)
-    return blocked, blocked_wall, soft
-
-
-def _segment_clear(
-    p0: tuple[float, float],
-    p1: tuple[float, float],
-    blocked: np.ndarray,
-    meta: dict,
-    step_m: float = 0.02,
-) -> bool:
-    h, w = blocked.shape[:2]
-    dist = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
-    n = max(2, int(math.ceil(dist / step_m)) + 1)
-    for i in range(n):
-        t = i / float(n - 1)
-        wx = p0[0] + t * (p1[0] - p0[0])
-        wy = p0[1] + t * (p1[1] - p0[1])
-        gx, gy = _world_to_cell(wx, wy, meta)
-        if gx < 0 or gx >= w or gy < 0 or gy >= h or blocked[gy, gx]:
-            return False
-    return True
-
-
-def _straight_corridor_clear(
-    p0: tuple[float, float],
-    p1: tuple[float, float],
-    avoid_items: list[tuple[float, float]],
-    grid: np.ndarray | None,
-    meta: dict | None,
-    item_rad: float = 0.18,
-    wall_rad: float = 0.16,
-) -> bool:
-    for pt in avoid_items:
-        if _seg_pt_dist(p0, p1, pt) < item_rad:
-            return False
-    if grid is not None and meta is not None:
-        _, blocked_wall, _ = _build_costmap(grid, meta, [], wall_rad_m=wall_rad, item_rad_m=item_rad)
-        if not _segment_clear(p0, p1, blocked_wall, meta, step_m=0.025):
-            return False
-    return True
-
-
-def _snap_to_free(
-    pt: tuple[float, float],
-    blocked: np.ndarray,
-    meta: dict,
-    avoid_items: list[tuple[float, float]],
-    max_rad_m: float = 0.40,
-) -> tuple[int, int] | None:
-    h, w = blocked.shape[:2]
-    gx0, gy0 = _world_to_cell(pt[0], pt[1], meta)
-    if 0 <= gx0 < w and 0 <= gy0 < h and not blocked[gy0, gx0]:
-        return gx0, gy0
-    r_cells = max(1, int(math.ceil(max_rad_m / float(meta["res"]))))
-    best = None
-    best_score = -1e9
-    for dy in range(-r_cells, r_cells + 1):
-        for dx in range(-r_cells, r_cells + 1):
-            gx, gy = gx0 + dx, gy0 + dy
-            if not (0 <= gx < w and 0 <= gy < h) or blocked[gy, gx]:
-                continue
-            d_snap = math.hypot(dx, dy)
-            if d_snap > r_cells:
-                continue
-            wx, wy = _cell_to_world(gx, gy, meta)
-            min_item_d = min((math.hypot(wx - ox, wy - oy) for ox, oy in avoid_items), default=1.0)
-            score = min(min_item_d, 0.45) * 4.0 - d_snap * float(meta["res"])
-            if score > best_score:
-                best_score = score
-                best = (gx, gy)
-    return best
-
-
-def _plan_avoidance_path(
-    start_xy: tuple[float, float],
-    goal_xy: tuple[float, float],
-    avoid_items: list[tuple[float, float]],
-    grid: np.ndarray | None,
-    meta: dict | None,
-    wall_rad_m: float = 0.19,
-    item_rad_m: float = 0.20,
-) -> list[tuple[float, float]] | None:
-    if grid is None or meta is None:
-        return None
-    h, w = grid.shape[:2]
-    radii_seq = [(wall_rad_m, item_rad_m), (0.17, 0.17), (0.15, 0.14)]
-    nbrs = [
-        (-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
-        (-1, -1, 1.4142), (-1, 1, 1.4142), (1, -1, 1.4142), (1, 1, 1.4142),
-    ]
-    for wr, ir in radii_seq:
-        blocked, _, soft = _build_costmap(grid, meta, avoid_items, wall_rad_m=wr, item_rad_m=ir)
-        sc = _snap_to_free(start_xy, blocked, meta, avoid_items, max_rad_m=0.40)
-        gc = _snap_to_free(goal_xy, blocked, meta, avoid_items, max_rad_m=0.40)
-        if sc is None or gc is None:
-            continue
-        if sc == gc:
-            return [_cell_to_world(gc[0], gc[1], meta)]
-
-        def _h(c: tuple[int, int]) -> float:
-            dx = abs(c[0] - gc[0])
-            dy = abs(c[1] - gc[1])
-            return (dx + dy) + (1.4142 - 2.0) * min(dx, dy)
-
-        g_cost: dict[tuple[int, int], float] = {sc: 0.0}
-        parent: dict[tuple[int, int], tuple[int, int]] = {}
-        pq: list[tuple[float, tuple[int, int]]] = [(_h(sc), sc)]
-        closed: set[tuple[int, int]] = set()
-        found = False
-        expansions = 0
-        while pq and expansions < 25000:
-            _, cur = heapq.heappop(pq)
-            if cur in closed:
-                continue
-            if cur == gc:
-                found = True
-                break
-            closed.add(cur)
-            expansions += 1
-            cg = g_cost[cur]
-            for dx, dy, step_c in nbrs:
-                nx, ny = cur[0] + dx, cur[1] + dy
-                if not (0 <= nx < w and 0 <= ny < h) or blocked[ny, nx]:
-                    continue
-                if dx != 0 and dy != 0 and (blocked[cur[1], nx] or blocked[ny, cur[0]]):
-                    continue
-                nc = (nx, ny)
-                if nc in closed:
-                    continue
-                ng = cg + step_c + float(soft[ny, nx])
-                if ng < g_cost.get(nc, 1e18):
-                    g_cost[nc] = ng
-                    parent[nc] = cur
-                    heapq.heappush(pq, (ng + _h(nc), nc))
-        if not found:
-            continue
-
-        raw_cells = [gc]
-        cur = gc
-        while cur != sc:
-            cur = parent[cur]
-            raw_cells.append(cur)
-        raw_cells.reverse()
-        raw_pts = [_cell_to_world(cx, cy, meta) for cx, cy in raw_cells]
-        if len(raw_pts) <= 2:
-            return raw_pts[1:] if len(raw_pts) > 1 else raw_pts
-
-        # Greedy line-of-sight shortcutting capped at 0.90 m per leg
-        simp = [raw_pts[0]]
-        idx = 0
-        while idx < len(raw_pts) - 1:
-            nxt = idx + 1
-            for j in range(len(raw_pts) - 1, idx, -1):
-                if math.hypot(raw_pts[j][0] - raw_pts[idx][0], raw_pts[j][1] - raw_pts[idx][1]) <= 0.90 and _segment_clear(
-                    raw_pts[idx], raw_pts[j], blocked, meta, step_m=0.02
-                ):
-                    nxt = j
-                    break
-            simp.append(raw_pts[nxt])
-            idx = nxt
-        return simp[1:] if len(simp) > 1 else simp
-    return None
-
-
 def _wall_outward_yaw(
     wx: float,
     wy: float,
@@ -355,9 +154,15 @@ def _wall_outward_yaw(
     arr = np.array(pts, dtype=np.float64)
     cov = np.cov((arr - arr.mean(axis=0)).T)
     vals, vecs = np.linalg.eigh(cov)
+    # Avoid inferring a normal across a corner or from a small cluster.
+    if vals[1] < 0.01 or vals[0] > 0.1 * vals[1]:
+        return None
     # Smallest eigenvalue corresponds to the wall normal
     n = vecs[:, 0]
-    to_rob = np.array([robot_xy[0] - wx, robot_xy[1] - wy], dtype=np.float64)
+    center = arr.mean(axis=0)
+    if abs(float(np.dot(n, np.asarray([wx, wy]) - center))) > 0.30:
+        return None
+    to_rob = np.asarray(robot_xy) - center
     if float(np.dot(n, to_rob)) < 0.0:
         n = -n
     return math.atan2(float(n[1]), float(n[0]))
@@ -369,7 +174,7 @@ def _pick_tag_staging(
     grid: np.ndarray | None,
     meta: dict | None,
     is_home: bool = False,
-) -> tuple[float, float]:
+) -> tuple[float, float] | None:
     mx, my = float(tag_mem["x"]), float(tag_mem["y"])
     if "nx" in tag_mem and "ny" in tag_mem:
         nx, ny = float(tag_mem["nx"]), float(tag_mem["ny"])
@@ -378,12 +183,12 @@ def _pick_tag_staging(
     nn = math.hypot(nx, ny)
     nx, ny = (nx / nn, ny / nn) if nn > 1e-6 else (-1.0, 0.0)
     base_ang = math.atan2(ny, nx)
-    dists = [0.68, 0.62, 0.74, 0.80] if is_home else [0.68, 0.74, 0.62, 0.80]
+    dists = [0.55, 0.60, 0.68, 0.74] if is_home else [0.68, 0.74, 0.62, 0.80]
     ang_offs = [0.0, 0.26, -0.26, 0.49, -0.49]
 
     blocked = None
     if grid is not None and meta is not None:
-        blocked, _, _ = _build_costmap(grid, meta, avoid_items, wall_rad_m=0.19, item_rad_m=0.20)
+        blocked, _, _ = _build_costmap(grid, meta, avoid_items)
     dock_end = (mx + 0.25 * nx, my + 0.25 * ny)
 
     for da in ang_offs:
@@ -396,9 +201,9 @@ def _pick_tag_staging(
                 h, w = blocked.shape[:2]
                 if not (0 <= gx < w and 0 <= gy < h) or blocked[gy, gx]:
                     continue
-            if _straight_corridor_clear((sx, sy), dock_end, avoid_items, grid, meta, item_rad=0.18, wall_rad=0.16):
+            if _straight_corridor_clear((sx, sy), dock_end, avoid_items, grid, meta):
                 return sx, sy
-    return mx + (0.60 if is_home else 0.55) * nx, my + (0.60 if is_home else 0.55) * ny
+    return None
 
 
 def _pick_item_staging(
@@ -408,14 +213,14 @@ def _pick_item_staging(
     avoid_items: list[tuple[float, float]],
     grid: np.ndarray | None,
     meta: dict | None,
-) -> tuple[float, float]:
+) -> tuple[float, float] | None:
     base_ang = math.atan2(robot_xy[1] - iy, robot_xy[0] - ix)
     radii = [0.55, 0.48, 0.64]
     ang_offs = [0.0, 0.35, -0.35, 0.70, -0.70, 1.05, -1.05, 1.40, -1.40, 1.75, -1.75, 2.10, -2.10, 2.45, -2.45, math.pi]
 
     blocked = None
     if grid is not None and meta is not None:
-        blocked, _, _ = _build_costmap(grid, meta, avoid_items, wall_rad_m=0.19, item_rad_m=0.20)
+        blocked, _, _ = _build_costmap(grid, meta, avoid_items)
 
     for r in radii:
         for da in ang_offs:
@@ -426,9 +231,9 @@ def _pick_item_staging(
                 h, w = blocked.shape[:2]
                 if not (0 <= gx < w and 0 <= gy < h) or blocked[gy, gx]:
                     continue
-            if _straight_corridor_clear((sx, sy), (ix, iy), avoid_items, grid, meta, item_rad=0.18, wall_rad=0.16):
+            if _straight_corridor_clear((sx, sy), (ix, iy), avoid_items, grid, meta):
                 return sx, sy
-    return ix + 0.55 * math.cos(base_ang), iy + 0.55 * math.sin(base_ang)
+    return None
 
 
 class DashboardNode(Node):
@@ -454,12 +259,16 @@ class DashboardNode(Node):
         os.makedirs(self.log_dir, exist_ok=True)
         self.bridge = CvBridge()
         self.cam_k: np.ndarray | None = None
-        self.depth_m: np.ndarray | None = None
-        self.latest_dets: DetectionArray | None = None
-        self.latest_dets_t = 0.0
+        # Registered depth arrives ~120 ms after RGB on the Jetson. Keep a
+        # bounded capture-time queue instead of pairing by callback arrival.
+        self._rgb = deque(maxlen=12)
+        self._depth = deque(maxlen=12)
+        self._detections = deque(maxlen=12)
+        self.create_timer(0.025, self._process_frames)
         self.cur = (0.0, 0.0)
         self.last_estop: bool | None = None
         self._last_scan_t = 0.0
+        self._box_stop = None
         self._tag_cand: dict[int, tuple[float, float, int]] = {}
 
         if hasattr(cv2.aruco, "getPredefinedDictionary"):
@@ -501,8 +310,20 @@ class DashboardNode(Node):
         self.create_timer(0.05, self._tick)
         self.create_timer(0.05, self._pose_tick)
 
-        # Start initial blank SLAM session
-        self._start_slam_bg()
+        # Explicit one-time restart on an unchanged, stationary robot only.
+        resume = os.getenv("NUMBAT_RESUME_DIR")
+        if resume:
+            directory = Path(resume)
+            saved = json.loads((directory / "state.json").read_text())
+            if saved["map_phase"] != "LOCKED" or saved["src"] != "idle" or saved["estop"] or saved["scan_active"]:
+                raise ValueError("Only a stationary, idle lock can be resumed")
+            mapview["pose"] = tuple(saved["pose"])
+            perception["objects"] = saved["targets"]
+            perception["next_obj_id"] = max((o["id"] for o in saved["targets"]), default=0) + 1
+            perception["apriltags"] = {t["id"]: t for t in saved["apriltags"]}
+            self.lock_map_async(directory / "frozen_arena_map.yaml")
+        else:
+            self._start_slam_bg()
         if self.yolo_trt_url:
             threading.Thread(target=self._yolo_trt_worker, daemon=True).start()
 
@@ -598,33 +419,39 @@ class DashboardNode(Node):
 
         threading.Thread(target=_watchdog, args=(proc, v0), daemon=True).start()
 
-    def lock_map_async(self):
+    def lock_map_async(self, resume_map: Path | None = None):
         def _worker():
             with lock:
                 if map_ctl["busy"]:
+                    return
+                if map_ctl["phase"] != "MAPPING":
+                    return
+                if resume_map is None and (not mapview["quality"].get("ready") or mapview["pose"] is None):
+                    map_ctl["err"] = "Incomplete arena map. Scan all sides before locking."
                     return
                 map_ctl["busy"] = True
                 map_ctl["phase"] = "LOCKING"
                 map_ctl["err"] = ""
                 cmd["vx"], cmd["wz"] = 0.0, 0.0
                 item_approach["active"] = False
-                saved_pose = mapview["pose"] or (0.0, 0.0, 0.0)
+                saved_pose = mapview["pose"]
             try:
-                r = subprocess.run(
-                    ["ros2", "run", "nav2_map_server", "map_saver_cli", "-f", "/tmp/frozen_arena_map",
-                     "--ros-args", "-p", "save_map_timeout:=6.0"],
-                    capture_output=True, text=True, timeout=15,
-                )
-                if r.returncode != 0:
-                    raise RuntimeError(f"map_saver_cli failed: {r.stderr.strip() or r.stdout.strip()}")
-                self._kill_map_proc()
+                if resume_map is None:
+                    r = subprocess.run(
+                        ["ros2", "run", "nav2_map_server", "map_saver_cli", "-f", "/tmp/frozen_arena_map",
+                         "--ros-args", "-p", "save_map_timeout:=6.0"],
+                        capture_output=True, text=True, timeout=15,
+                    )
+                    if r.returncode != 0:
+                        raise RuntimeError(f"map_saver_cli failed: {r.stderr.strip() or r.stdout.strip()}")
+                    self._kill_map_proc()
                 os.makedirs(self.log_dir, exist_ok=True)
                 rx, ry, ryaw = saved_pose
                 amcl_ok = False
                 for launch_try in range(2):
                     log_f = open(os.path.join(self.log_dir, "loc.log"), "w")
                     proc = subprocess.Popen(
-                        ["ros2", "launch", self.frozen_loc, "map:=/tmp/frozen_arena_map.yaml"],
+                        ["ros2", "launch", self.frozen_loc, f"map:={resume_map or '/tmp/frozen_arena_map.yaml'}"],
                         stdout=log_f,
                         stderr=subprocess.STDOUT,
                         start_new_session=True,
@@ -634,10 +461,13 @@ class DashboardNode(Node):
                     time.sleep(3.0)
                     for _ in range(8):
                         with lock:
-                            if mapview["amcl_t"] > t_lock_start:
+                            if mapview["amcl_t"] > t_lock_start and mapview["quality"].get("ready"):
                                 amcl_ok = True
                                 break
-                            init_pose["pending"] = {"x": rx, "y": ry, "yaw": ryaw, "var_xy": 0.03, "var_yaw": 0.05}
+                            # Covariance entries are variances. This handoff is
+                            # stationary and uses the same map and base frame.
+                            init_pose["pending"] = {"x": rx, "y": ry, "yaw": ryaw,
+                                                    "var_xy": 0.02**2, "var_yaw": math.radians(2)**2}
                         time.sleep(1.2)
                     if amcl_ok:
                         break
@@ -679,11 +509,16 @@ class DashboardNode(Node):
                     mapview["png"] = None
                     mapview["meta"] = None
                     mapview["grid"] = None
+                    mapview["quality"] = {}
+                    mapview["pose"] = None
+                    mapview["pose_t"] = 0.0
+                    mapview["scan_pts"] = []
                     mapview["plan_pts"] = []
                     mapview["ver"] += 1
                     mapview["trail"] = []
                     perception["objects"] = []
                     perception["apriltags"] = {}
+                    self._box_stop = None
                     self._tag_cand.clear()
                 self._start_slam_bg()
             except Exception as exc:
@@ -754,43 +589,37 @@ class DashboardNode(Node):
                 if not _sleep_check(2.2):
                     return
                 target_step = math.radians(45.0)
-                turn_wz = 0.36
+                # Track signed cumulative yaw, including coast during pauses.
+                # Never substitute commanded speed for a missing measurement.
+                with lock:
+                    y_prev = odom["imu_yaw"]
+                turned = 0.0
                 for step_i in range(1, 9):
-                    with lock:
-                        if scan_job["cancel"] or estop["on"]:
-                            return
-                        scan_job["status"] = f"Step {step_i}/8: rotating smoothly +45°..."
-                        scan_job["vx"], scan_job["wz"] = 0.0, turn_wz
-                        motion["last_moving_t"] = time.monotonic()
-                        y_prev = odom["imu_yaw"]
-
-                    turned = 0.0
-                    t_prev = time.monotonic()
-                    t_start = t_prev
-                    while turned < target_step and (time.monotonic() - t_start) < 5.0:
-                        time.sleep(0.04)
+                    deadline = time.monotonic() + 5.0
+                    while True:
                         now = time.monotonic()
-                        dt = now - t_prev
-                        t_prev = now
                         with lock:
                             if scan_job["cancel"] or estop["on"]:
                                 return
-                            motion["last_moving_t"] = now
                             y_now = odom["imu_yaw"]
-                            if y_now is not None and y_prev is not None and (now - odom["imu_t"]) < 0.5:
-                                dy = math.atan2(math.sin(y_now - y_prev), math.cos(y_now - y_prev))
-                                turned += abs(dy)
-                                y_prev = y_now
-                            else:
-                                y_prev = y_now
-                                wz_meas = abs(odom["imu_wz"]) if (now - odom["imu_t"]) < 0.5 else turn_wz
-                                if wz_meas < 0.05:
-                                    wz_meas = turn_wz
-                                turned += wz_meas * dt
-
-                    with lock:
-                        scan_job["vx"], scan_job["wz"] = 0.0, 0.0
-                        scan_job["status"] = f"Step {step_i}/8 ({step_i * 45}°): pausing 2.2s to lock objects & tags..."
+                            if (y_now is None or y_prev is None or now - odom["imu_t"] > 0.35
+                                    or now - self._last_scan_t > 0.55 or now >= deadline):
+                                scan_job["status"] = "Scan stopped. Check IMU, LiDAR and turn progress."
+                                return
+                            turned += math.atan2(math.sin(y_now - y_prev), math.cos(y_now - y_prev))
+                            y_prev = y_now
+                            remaining = step_i * target_step - turned
+                            if remaining < 0.015:
+                                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                                scan_job["status"] = f"Step {step_i}/8 ({math.degrees(turned):.0f}°): observing objects and tags"
+                                break
+                            if remaining > target_step + 0.12:
+                                scan_job["status"] = "Scan stopped. Unexpected IMU rotation."
+                                return
+                            scan_job["status"] = f"Step {step_i}/8: rotating to {step_i * 45}°"
+                            scan_job["vx"], scan_job["wz"] = 0.0, min(0.32, max(0.24, remaining))
+                            motion["last_moving_t"] = now
+                        time.sleep(0.035)
                     if not _sleep_check(2.2):
                         return
 
@@ -844,7 +673,7 @@ class DashboardNode(Node):
             dt = now - t_prev
             t_prev = now
             with lock:
-                if check_front_lidar and odom["front_scan_m"] is not None and odom["front_scan_m"] < 0.15:
+                if check_front_lidar and (odom["front_scan_m"] is None or odom["front_scan_m"] < 0.19):
                     break
                 p = mapview["pose"]
                 if check_rear_wall and p is not None and mapview["grid"] is not None and mapview["meta"] is not None:
@@ -852,7 +681,7 @@ class DashboardNode(Node):
                     ry_b = p[1] - 0.18 * math.sin(p[2])
                     gx, gy = _world_to_cell(rx_b, ry_b, mapview["meta"])
                     gh, gw = mapview["grid"].shape[:2]
-                    if 0 <= gx < gw and 0 <= gy < gh and mapview["grid"][gy, gx] >= 50:
+                    if not (0 <= gx < gw and 0 <= gy < gh and 0 <= mapview["grid"][gy, gx] < 50):
                         break
                 if use_odom and odom["x"] is not None and odom["y"] is not None and ref0 is not None:
                     moved = math.hypot(odom["x"] - ref0[0], odom["y"] - ref0[1])
@@ -958,6 +787,8 @@ class DashboardNode(Node):
         target_item_xy: tuple[float, float] | None,
         aborted_fn,
         label: str,
+        *,
+        map_goal: bool = False,
     ) -> bool:
         for attempt in range(3):
             if aborted_fn():
@@ -966,6 +797,7 @@ class DashboardNode(Node):
                 p = mapview["pose"]
                 grid = mapview["grid"]
                 meta = mapview["meta"]
+                start_odom = odom["pose"]
             if p is None or grid is None or meta is None:
                 return False
             pts = _plan_avoidance_path((p[0], p[1]), goal_xy, avoid_items, grid, meta)
@@ -977,9 +809,14 @@ class DashboardNode(Node):
             with lock:
                 mapview["plan_pts"] = [[round(x, 3), round(y, 3)] for x, y in pts]
 
+            # A direct leg is at most 90 cm. AMCL can shift map->odom as
+            # walls enter view. Such corrections are not chassis motion.
+            direct = map_goal and len(pts) == 1
+            if direct and start_odom is None:
+                return False
             replan_needed = False
             for wi, (wx, wy) in enumerate(pts):
-                tol = 0.09 if wi == len(pts) - 1 else 0.10
+                tol = 0.012 if direct else (0.045 if wi == len(pts) - 1 else 0.055)
                 best_d = 99.0
                 best_t = time.monotonic()
                 t_wp_end = time.monotonic() + 18.0
@@ -988,8 +825,18 @@ class DashboardNode(Node):
                     with lock:
                         cp = mapview["pose"]
                         fs = odom["front_scan_m"]
-                    if cp is None:
-                        continue
+                        current_odom = odom["pose"]
+                    if cp is None or (direct and current_odom is None):
+                        return False
+                    if direct:
+                        local = anchored_pose(p, start_odom, current_odom)
+                        if (math.dist(local[:2], cp[:2]) > 0.08
+                                or abs(math.remainder(local[2] - cp[2], 2 * math.pi)) > 0.20):
+                            with lock:
+                                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                                scan_job["status"] = "Stopped: map and odometry disagree"
+                            return False
+                        cp = local
                     d = math.hypot(wx - cp[0], wy - cp[1])
                     if d <= tol:
                         break
@@ -1006,15 +853,14 @@ class DashboardNode(Node):
                         vx = 0.0
                         wz = max(0.32, min(0.45, 0.9 * abs(yaw_err))) * (1.0 if yaw_err >= 0 else -1.0)
                     else:
-                        vx = max(0.12, min(0.18, 0.18 * math.cos(yaw_err) * min(1.0, d / 0.35 + 0.4)))
+                        vx = max(0.06, min(0.18, 0.9 * d) * math.cos(yaw_err))
                         wz = 0.0 if abs(yaw_err) <= 0.05 else max(-0.40, min(0.40, 1.2 * yaw_err))
 
-                    if vx > 0.0 and fs is not None and fs < 0.15:
+                    if vx > 0.0 and (fs is None or fs < 0.20):
                         with lock:
                             scan_job["vx"], scan_job["wz"] = 0.0, 0.0
-                        self._drive_odom_distance(-0.12, 0.10, 1.8, aborted_fn, f"Obstacle ahead near {label}, adjusting...", check_rear_wall=True)
-                        replan_needed = True
-                        break
+                            scan_job["status"] = "Forward scan blocked or unavailable"
+                        return False
 
                     blk = self._live_blocking_item(target_item_xy, None)
                     if blk is not None and all(math.hypot(blk[0] - ox, blk[1] - oy) > 0.20 for ox, oy in avoid_items):
@@ -1026,10 +872,14 @@ class DashboardNode(Node):
                     with lock:
                         scan_job["vx"], scan_job["wz"] = vx, wz
                         scan_job["status"] = f"Routing around items to {label} ({wi + 1}/{len(pts)}, {d:.2f}m)..."
+                else:
+                    replan_needed = True
                 if replan_needed or aborted_fn():
                     break
             with lock:
                 scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+            if replan_needed and direct and (time.monotonic() >= t_wp_end or time.monotonic() - best_t > 5.0):
+                return False
             if not replan_needed:
                 with lock:
                     mapview["plan_pts"] = []
@@ -1048,6 +898,9 @@ class DashboardNode(Node):
                 if scan_job["active"] or map_ctl["busy"]:
                     self.get_logger().warning(f"goto_xy({tx:.2f},{ty:.2f}) skipped: active={scan_job['active']} busy={map_ctl['busy']}")
                     return
+                if map_ctl["phase"] != "LOCKED" or not mapview["quality"].get("ready"):
+                    scan_job["status"] = "Scan and lock a complete arena map first"
+                    return
                 scan_job["active"] = True
                 scan_job["cancel"] = False
                 scan_job["use_auto"] = False
@@ -1059,10 +912,18 @@ class DashboardNode(Node):
                     return bool(scan_job["cancel"] or estop["on"])
 
             try:
+                with lock:
+                    grid, meta = mapview["grid"], mapview["meta"]
+                blocked, _, _ = _build_costmap(grid, meta, avoid_items)
+                if not _segment_clear((tx, ty), (tx, ty), blocked, meta):
+                    with lock:
+                        scan_job["status"] = "Goal outside known clear floor"
+                    return
                 self._depart_clearance(avoid_items, _aborted)
-                ok = self._follow_avoidance_path((tx, ty), avoid_items, None, _aborted, "goal")
+                ok = self._follow_avoidance_path((tx, ty), avoid_items, None, _aborted, "goal", map_goal=True)
                 if ok and not _aborted():
-                    t_turn_end = time.monotonic() + 6.0
+                    ok = False
+                    t_turn_end = time.monotonic() + 12.0
                     while time.monotonic() < t_turn_end and not _aborted():
                         with lock:
                             p = mapview["pose"]
@@ -1070,6 +931,7 @@ class DashboardNode(Node):
                                 break
                             ye = math.atan2(math.sin(tyaw - p[2]), math.cos(tyaw - p[2]))
                             if abs(ye) < 0.10:
+                                ok = math.hypot(tx - p[0], ty - p[1]) <= 0.065
                                 break
                             scan_job["vx"] = 0.0
                             scan_job["wz"] = 0.32 if ye >= 0 else -0.32
@@ -1083,8 +945,8 @@ class DashboardNode(Node):
                         scan_job["status"] = "Cancelled"
                     elif ok:
                         scan_job["status"] = "Arrived at map goal!"
-                    else:
-                        scan_job["status"] = "Goal unreachable without hitting obstacle"
+                    elif scan_job["status"] != "Stopped: map and odometry disagree":
+                        scan_job["status"] = "Goal not reached. Check path and localization"
             finally:
                 self.cancel_nav2()
                 with lock:
@@ -1106,11 +968,22 @@ class DashboardNode(Node):
                 if scan_job["active"] or map_ctl["busy"]:
                     self.get_logger().warning(f"dock_tag({tid}) skipped: active={scan_job['active']} busy={map_ctl['busy']}")
                     return
+                # Once the marker drops below the camera, routing back to
+                # staging would pull away from a box on a second click.
+                if tid and self._box_stop is not None and odom["pose"] is not None:
+                    stopped_id, stopped_pose, gap = self._box_stop
+                    if (tid == stopped_id and math.dist(odom["pose"][:2], stopped_pose[:2]) < 0.015
+                            and abs(math.remainder(odom["pose"][2] - stopped_pose[2], 2 * math.pi)) < 0.06):
+                        scan_job["status"] = f"Holding at {name} (last estimated gap {gap*100:.1f} cm)"
+                        return
                 tag_mem = dict(perception["apriltags"][tid]) if tid in perception["apriltags"] else None
                 live = perception["live_tags"].get(tid)
                 live_fresh = bool(live and (time.monotonic() - live["t"]) < 1.5 and live["dist_m"] < 2.2)
                 if tag_mem is None and not live_fresh:
                     scan_job["status"] = f"Cannot dock to {name}: not seen yet"
+                    return
+                if map_ctl["phase"] != "LOCKED" or not mapview["quality"].get("ready"):
+                    scan_job["status"] = "Scan and lock a complete arena map first"
                     return
                 scan_job["active"] = True
                 scan_job["cancel"] = False
@@ -1127,34 +1000,20 @@ class DashboardNode(Node):
                     p = mapview["pose"]
                     grid = mapview["grid"]
                     meta = mapview["meta"]
-                if tag_mem is None or p is None:
-                    return True
-                sx, sy = _pick_tag_staging(tag_mem, avoid_items, grid, meta, is_home=(tid == 0))
-                if grid is not None and meta is not None:
-                    ok_path = self._follow_avoidance_path((sx, sy), avoid_items, None, _aborted, name)
-                    if not ok_path:
-                        return False
-                else:
-                    nx = tag_mem["dock_x"] - tag_mem["x"]
-                    ny = tag_mem["dock_y"] - tag_mem["y"]
-                    nn = math.hypot(nx, ny)
-                    nx, ny = (nx / nn, ny / nn) if nn > 1e-6 else (-1.0, 0.0)
-                    syaw = math.atan2(-ny, -nx)
+                if tag_mem is None or p is None or grid is None or meta is None:
+                    return False
+                # Small oblique tags give noisy normals. Prefer an observed
+                # straight wall only when the station lies close to that wall.
+                normal = _wall_outward_yaw(tag_mem["x"], tag_mem["y"], p[:2], grid, meta)
+                if normal is not None:
+                    tag_mem.update(nx=math.cos(normal), ny=math.sin(normal))
+                stage = _pick_tag_staging(tag_mem, avoid_items, grid, meta, is_home=(tid == 0))
+                if stage is None:
                     with lock:
-                        scan_job["use_auto"] = True
-                        scan_job["status"] = f"Nav2 staging near {name}..."
-                    self.send_nav2_goal(sx, sy, syaw)
-                    t_end = time.monotonic() + 20.0
-                    while time.monotonic() < t_end and not _aborted():
-                        time.sleep(0.1)
-                        with lock:
-                            cp = mapview["pose"]
-                            if cp and math.hypot(sx - cp[0], sy - cp[1]) < 0.25:
-                                break
-                    self.cancel_nav2()
-                    with lock:
-                        scan_job["use_auto"] = False
-                    time.sleep(0.3)
+                        scan_job["status"] = f"No clear approach to {name}"
+                    return False
+                if not self._follow_avoidance_path(stage, avoid_items, None, _aborted, name):
+                    return False
 
                 if _aborted():
                     return False
@@ -1189,15 +1048,24 @@ class DashboardNode(Node):
                     grid = mapview["grid"]
                     meta = mapview["meta"]
                 need_staging = True
-                if lv and (time.monotonic() - lv["t"]) < 1.5:
+                if lv and p is not None and (time.monotonic() - lv["t"]) < 0.35:
                     z_lv = float(lv["z_opt"])
                     bearing_lv = math.atan2(-float(lv["x_opt"]), max(z_lv, 1e-3))
+                    angle = p[2] + bearing_lv
+                    travel = max(0.0, math.hypot(z_lv, lv["x_opt"]) - BOX_FORWARD_M)
+                    end = p[0] + travel * math.cos(angle), p[1] + travel * math.sin(angle)
                     if (
-                        z_lv < 2.2
+                        tid != 0 and z_lv < 2.2
+                        and _straight_corridor_clear(p[:2], end, avoid_items, grid, meta)
                         and abs(bearing_lv) < math.radians(35.0)
                         and self._live_blocking_item(None, z_lv) is None
                     ):
                         need_staging = False
+                if tid and need_staging and tag_mem is not None and p is not None and (
+                        math.hypot(tag_mem["x"] - p[0], tag_mem["y"] - p[1]) < 0.43):
+                    with lock:
+                        scan_job["status"] = f"Holding near {name}: no clear visual approach"
+                    return
                 if need_staging and tag_mem is not None and p is not None:
                     mx, my = float(tag_mem["x"]), float(tag_mem["y"])
                     nx = float(tag_mem.get("nx", tag_mem["dock_x"] - mx))
@@ -1207,11 +1075,9 @@ class DashboardNode(Node):
                     vx_r, vy_r = p[0] - mx, p[1] - my
                     d_r = math.hypot(vx_r, vy_r)
                     cos_align = (vx_r * nx + vy_r * ny) / max(d_r, 1e-6)
-                    corridor_ok = _straight_corridor_clear((p[0], p[1]), (mx + 0.25 * nx, my + 0.25 * ny), avoid_items, grid, meta, item_rad=0.25, wall_rad=0.18)
+                    corridor_ok = _straight_corridor_clear((p[0], p[1]), (mx + 0.25 * nx, my + 0.25 * ny), avoid_items, grid, meta)
                     if lv and (time.monotonic() - lv["t"]) < 0.7 and d_r < 1.30 and cos_align > math.cos(math.radians(35.0)) and corridor_ok:
                         need_staging = False
-                elif need_staging and live_fresh and not avoid_items:
-                    need_staging = False
 
                 if need_staging:
                     self._depart_clearance(avoid_items, _aborted)
@@ -1221,12 +1087,16 @@ class DashboardNode(Node):
                         return
 
                 # Phase C: Live camera visual docking to tag (with reactive floor-item shield)
-                # Box z_target=0.18m from camera => ~12cm from front bumper; Home z_target=0.44m for 180deg spin
-                z_target = 0.44 if tid == 0 else 0.18
+                # Low tags leave the image before the bumper reaches the box.
+                # Track distinct aligned frames in the odometry frame.
+                z_target = 0.44 if tid == 0 else BOX_FORWARD_M
+                aligned = deque(maxlen=5)
+                gap = None
                 t_end = time.monotonic() + 25.0
                 last_seen_t = time.monotonic()
                 last_x_opt = 0.0
                 last_z_opt = 9.9
+                last_tag_odom = None
                 close_hits = 0
                 docked_ok = False
                 detours_left = 2
@@ -1237,13 +1107,26 @@ class DashboardNode(Node):
                     with lock:
                         lv = perception["live_tags"].get(tid)
                         fs = odom["front_scan_m"]
-                    if lv and (now - lv["t"]) < 0.7:
+                    if lv and (now - lv["t"]) < 0.35:
                         last_seen_t = now
                         x_opt, z_opt = lv["x_opt"], lv["z_opt"]
                         last_x_opt = x_opt
                         last_z_opt = z_opt
+                        last_tag_odom = lv["odom_xy"]
+                        if tid:
+                            z_opt = lv["forward_m"]
+                            last_z_opt = z_opt
+                            if abs(x_opt) > 0.05 or last_tag_odom is None or z_opt > 0.45:
+                                aligned.clear()
+                            elif not aligned or lv["t"] > aligned[-1][0]:
+                                aligned.append((lv["t"], z_opt, last_tag_odom))
                         blk = self._live_blocking_item(None, z_opt)
-                        if blk is not None and detours_left > 0:
+                        if blk is not None and detours_left == 0:
+                            with lock:
+                                scan_job["status"] = "Approach remains blocked"
+                            return
+                        if blk is not None:
+                            aligned.clear()
                             detours_left -= 1
                             if all(math.hypot(blk[0] - ox, blk[1] - oy) > 0.20 for ox, oy in avoid_items):
                                 avoid_items.append((blk[0], blk[1]))
@@ -1254,17 +1137,26 @@ class DashboardNode(Node):
                             last_seen_t = time.monotonic()
                             continue
 
-                        if z_opt <= z_target or (fs is not None and fs < 0.15 and z_opt < 0.34):
+                        if tid and (fs is None or fs <= 0.20):
+                            with lock:
+                                scan_job["vx"], scan_job["wz"] = 0.0, 0.0
+                                scan_job["status"] = "Forward scan blocked or unavailable"
+                            return
+                        if z_opt <= z_target or (not tid and fs is not None and fs <= 0.20 and z_opt < 0.30):
                             close_hits += 1
                             with lock:
                                 scan_job["vx"], scan_job["wz"] = 0.0, 0.0
                             if close_hits >= 2:
+                                if tid:
+                                    gap = z_opt - CAMERA_TO_BUMPER_M
                                 docked_ok = True
                                 break
                             continue
                         close_hits = 0
                         bearing = math.atan2(-x_opt, z_opt)
-                        vx = 0.0 if abs(bearing) > 0.26 else (0.15 if z_opt > 0.45 else 0.12)
+                        vx = 0.0 if abs(bearing) > 0.26 else min(0.15, max(0.06, 0.7 * (z_opt - z_target)))
+                        if tid and z_opt < 0.40:
+                            vx = min(vx, 0.065)
                         if abs(bearing) <= 0.04:
                             wz = 0.0
                         else:
@@ -1289,13 +1181,35 @@ class DashboardNode(Node):
                         if tid != 0 and (last_z_opt < 0.44 or (d_tag is not None and d_tag < 0.42 and yaw_err_tag is not None and yaw_err_tag < 0.28)):
                             with lock:
                                 scan_job["vx"], scan_job["wz"] = 0.0, 0.0
-                            if last_z_opt < 0.44:
-                                rem = max(0.0, min(0.22, last_z_opt - 0.17))
-                                if rem > 0.02:
-                                    self._drive_odom_distance(0.12, rem, rem / 0.12 + 1.0, _aborted, f"Final creep to {name}...", check_front_lidar=True)
+                            # Let the chassis settle before subtracting travel
+                            # since capture. Stop on sparse or inconsistent data.
+                            time.sleep(0.30)
+                            with lock:
+                                cur = odom["pose"]
+                            if _aborted():
+                                return
+                            if (cur is None or len(aligned) < 3 or now - aligned[-1][0] > 0.70
+                                    or aligned[-1][0] - aligned[0][0] > 1.0):
+                                with lock:
+                                    scan_job["status"] = f"{name} lost without aligned range"
+                                return
+                            ranges = [z - math.dist(pos, cur[:2]) for _, z, pos in aligned]
+                            forward = float(np.median(ranges))
+                            rem = max(0.0, forward - BOX_FORWARD_M)
+                            if max(ranges) - min(ranges) > 0.035 or rem > 0.22:
+                                with lock:
+                                    scan_job["status"] = f"{name} lost before reliable final approach"
+                                return
+                            if rem > 0.005:
+                                self._drive_odom_distance(0.055, rem, rem / 0.055 + 1.2, _aborted,
+                                                          f"Final creep to {name} ({rem*100:.1f} cm)...",
+                                                          check_front_lidar=True)
+                            time.sleep(0.30)
+                            with lock:
+                                gap = forward - CAMERA_TO_BUMPER_M - math.dist(cur[:2], odom["pose"][:2])
                             docked_ok = True
                             break
-                        if last_z_opt > 5.0 and d_tag is not None and d_tag < 0.48 and not backed_up_once:
+                        if tid == 0 and last_z_opt > 5.0 and d_tag is not None and d_tag < 0.48 and not backed_up_once:
                             backed_up_once = True
                             with lock:
                                 scan_job["vx"], scan_job["wz"] = 0.0, 0.0
@@ -1360,7 +1274,9 @@ class DashboardNode(Node):
                                 turned += wz_meas * dt
                     with lock:
                         scan_job["vx"], scan_job["wz"] = 0.0, 0.0
-                    if _aborted():
+                    if _aborted() or turned < math.radians(177.0):
+                        with lock:
+                            scan_job["status"] = "Home turn interrupted"
                         return
                     if tag_mem is not None:
                         with lock:
@@ -1379,7 +1295,7 @@ class DashboardNode(Node):
                                         if p_h is None:
                                             break
                                         ye = math.atan2(math.sin(out_yaw - p_h[2]), math.cos(out_yaw - p_h[2]))
-                                        if abs(ye) < 0.08 or abs(ye) > 0.45:
+                                        if abs(ye) < 0.08 or abs(ye) > 0.65:
                                             break
                                         scan_job["vx"] = 0.0
                                         scan_job["wz"] = 0.32 if ye >= 0 else -0.32
@@ -1390,7 +1306,11 @@ class DashboardNode(Node):
                                     return
                     time.sleep(0.35)
                     rev_dist = max(0.06, min(0.30, (home_z - 0.065) - 0.11)) if home_z < 2.0 else 0.16
-                    self._drive_odom_distance(-0.12, rev_dist, rev_dist / 0.12 + 1.2, _aborted, "Reversing gently into HOME spot...", check_rear_wall=True)
+                    actual = self._drive_odom_distance(-0.12, rev_dist, rev_dist / 0.12 + 1.2, _aborted, "Reversing gently into HOME spot...", check_rear_wall=True)
+                    if actual + 0.02 < rev_dist:
+                        with lock:
+                            scan_job["status"] = "Home reverse interrupted"
+                        return
 
                 with lock:
                     scan_job["vx"], scan_job["wz"] = 0.0, 0.0
@@ -1399,6 +1319,10 @@ class DashboardNode(Node):
                         scan_job["status"] = "Stopped by E-STOP"
                     elif scan_job["cancel"]:
                         scan_job["status"] = "Cancelled"
+                    elif tid and gap is not None:
+                        self._box_stop = (tid, odom["pose"], gap)
+                        result = "Arrived at" if 0.05 <= gap <= 0.10 else "Stopped outside target gap at"
+                        scan_job["status"] = f"{result} {name} (estimated bumper gap {gap*100:.1f} cm)"
                     else:
                         scan_job["status"] = f"Arrived at {name}!"
             finally:
@@ -1421,6 +1345,9 @@ class DashboardNode(Node):
                 if scan_job["active"] or map_ctl["busy"]:
                     self.get_logger().warning(f"dock_item({cls_name}) skipped: active={scan_job['active']} busy={map_ctl['busy']}")
                     return
+                if map_ctl["phase"] != "LOCKED" or not mapview["quality"].get("ready"):
+                    scan_job["status"] = "Scan and lock a complete arena map first"
+                    return
                 scan_job["active"] = True
                 scan_job["cancel"] = False
                 scan_job["use_auto"] = False
@@ -1440,7 +1367,7 @@ class DashboardNode(Node):
                 cands = []
                 fallback_cands = []
                 for o in live_yolo:
-                    if (now_t - o["t"]) >= 0.8:
+                    if (now_t - o["t"]) >= 0.40:
                         continue
                     same_cls = (o["class"] == cls_name)
                     mx, my = o.get("mx"), o.get("my")
@@ -1467,31 +1394,15 @@ class DashboardNode(Node):
                     p = mapview["pose"]
                     grid = mapview["grid"]
                     meta = mapview["meta"]
-                if p is None:
-                    return True
-                sx, sy = _pick_item_staging(ix, iy, (p[0], p[1]), avoid_items, grid, meta)
-                if grid is not None and meta is not None:
-                    if not self._follow_avoidance_path((sx, sy), list(avoid_all_items), (ix, iy), _aborted, cls_name):
-                        return False
-                else:
-                    dx, dy = ix - p[0], iy - p[1]
-                    d = math.hypot(dx, dy)
-                    yaw = math.atan2(dy, dx)
+                if p is None or grid is None or meta is None:
+                    return False
+                stage = _pick_item_staging(ix, iy, (p[0], p[1]), avoid_items, grid, meta)
+                if stage is None:
                     with lock:
-                        scan_job["use_auto"] = True
-                        scan_job["status"] = f"Nav2 staging near {cls_name}..."
-                    self.send_nav2_goal(sx, sy, yaw)
-                    t_end = time.monotonic() + 20.0
-                    while time.monotonic() < t_end and not _aborted():
-                        time.sleep(0.1)
-                        with lock:
-                            cp = mapview["pose"]
-                            if cp and math.hypot(sx - cp[0], sy - cp[1]) < 0.25:
-                                break
-                    self.cancel_nav2()
-                    with lock:
-                        scan_job["use_auto"] = False
-                    time.sleep(0.3)
+                        scan_job["status"] = f"No clear approach to {cls_name}"
+                    return False
+                if not self._follow_avoidance_path(stage, list(avoid_all_items), (ix, iy), _aborted, cls_name):
+                    return False
 
                 if _aborted():
                     return False
@@ -1525,13 +1436,14 @@ class DashboardNode(Node):
                     dm_lv = live_match.get("depth_m")
                     if (
                         abs(live_match["u"] - 320.0) < 210.0
-                        and (dm_lv is None or dm_lv < 1.60)
+                        and p is not None and _straight_corridor_clear(p[:2], (ix, iy), avoid_items, grid, meta)
+                        and dm_lv is not None and dm_lv < 1.60
                         and self._live_blocking_item((ix, iy), dm_lv) is None
                     ):
                         need_staging = False
                 if need_staging and p is not None and live_match is not None:
                     d_r = math.hypot(ix - p[0], iy - p[1])
-                    if d_r < 1.20 and _straight_corridor_clear((p[0], p[1]), (ix, iy), avoid_items, grid, meta, item_rad=0.25, wall_rad=0.18):
+                    if d_r < 1.20 and _straight_corridor_clear((p[0], p[1]), (ix, iy), avoid_items, grid, meta):
                         need_staging = False
                 if need_staging:
                     self._depart_clearance(avoid_all_items, _aborted)
@@ -1559,21 +1471,25 @@ class DashboardNode(Node):
                         last_seen_t = now
                         dm = best["depth_m"]
                         last_y2 = float(best["y2"])
-                        if dm is not None and 0.36 <= dm <= 2.5:
-                            last_valid_dm = float(dm)
-                            if ox_c is not None and oy_c is not None:
-                                last_dm_oxy = (float(ox_c), float(oy_c))
-                            elif p is not None:
-                                last_dm_oxy = (float(p[0]), float(p[1]))
+                        if dm is not None and 0.18 <= dm <= 2.5:
+                            last_valid_dm = best["forward_m"]
+                            last_dm_oxy = best["odom_xy"]
                         blk = self._live_blocking_item((ix, iy), dm)
-                        if blk is not None and detours_left > 0:
+                        if blk is not None and detours_left == 0:
+                            with lock:
+                                scan_job["status"] = "Approach remains blocked"
+                            return
+                        if blk is not None:
                             detours_left -= 1
                             if all(math.hypot(blk[0] - ox, blk[1] - oy) > 0.20 for ox, oy in avoid_items):
                                 avoid_items.append((blk[0], blk[1]))
+                                avoid_all_items.append((blk[0], blk[1]))
                             with lock:
                                 scan_job["vx"], scan_job["wz"] = 0.0, 0.0
                             if not _route_to_staging():
                                 return
+                            last_valid_dm = last_dm_oxy = None
+                            last_y2 = 0.0
                             last_seen_t = time.monotonic()
                             continue
 
@@ -1624,35 +1540,28 @@ class DashboardNode(Node):
                         settled_best = _match_target(perception["live_yolo"], p, time.monotonic())
                         if settled_best is not None:
                             last_y2 = max(last_y2, float(settled_best["y2"]))
-                            if settled_best["depth_m"] is not None and 0.36 <= settled_best["depth_m"] <= 0.70:
-                                last_valid_dm = float(settled_best["depth_m"])
-                                if ox_c is not None and oy_c is not None:
-                                    last_dm_oxy = (float(ox_c), float(oy_c))
-                                elif p is not None:
-                                    last_dm_oxy = (float(p[0]), float(p[1]))
+                            if settled_best["depth_m"] is not None and 0.18 <= settled_best["depth_m"] <= 0.70:
+                                last_valid_dm = settled_best["forward_m"]
+                                last_dm_oxy = settled_best["odom_xy"]
                     bumper_to_item: float | None = None
-                    if last_valid_dm is not None:
-                        d_horiz_ref = math.sqrt(max(0.01, last_valid_dm * last_valid_dm - 0.15 * 0.15))
-                        moved_since = 0.0
-                        if last_dm_oxy is not None:
-                            if ox_c is not None and oy_c is not None:
-                                moved_since = math.hypot(float(ox_c) - last_dm_oxy[0], float(oy_c) - last_dm_oxy[1])
-                            elif p is not None:
-                                moved_since = math.hypot(float(p[0]) - last_dm_oxy[0], float(p[1]) - last_dm_oxy[1])
-                        bumper_to_item = max(0.0, d_horiz_ref - 0.061 - moved_since)
-                    elif last_y2 > 260.0:
-                        fy_k = float(self.cam_k[1, 1]) if self.cam_k is not None else 487.1
-                        cy_k = float(self.cam_k[1, 2]) if self.cam_k is not None else 240.0
-                        ray_down = max(0.15, math.atan2(max(10.0, last_y2 - cy_k), fy_k) - 0.038)
-                        bumper_to_item = max(0.0, (0.174 / math.tan(ray_down)) - 0.061)
-                    if bumper_to_item is not None:
-                        rem = max(0.0, min(0.42, bumper_to_item - gap_m))
-                        moved_c = 0.0
-                        if rem > 0.015:
-                            moved_c = self._drive_odom_distance(0.12, rem, rem / 0.12 + 1.5, _aborted, f"Final creep {rem*100:.0f}cm to {cls_name}...", check_front_lidar=True)
-                        self.get_logger().info(
-                            f"item_creep({cls_name}): dm_ref={last_valid_dm} y2={last_y2:.0f} bumper_d={bumper_to_item:.3f} gap={gap_m:.2f} rem={rem:.3f} moved={moved_c:.3f}"
-                        )
+                    if last_valid_dm is not None and last_dm_oxy is not None and ox_c is not None and oy_c is not None:
+                        moved_since = math.dist((ox_c, oy_c), last_dm_oxy)
+                        bumper_to_item = max(0.0, last_valid_dm - 0.061 - moved_since)
+                    if bumper_to_item is None or bumper_to_item - gap_m > 0.42:
+                        with lock:
+                            scan_job["status"] = f"No reliable final distance to {cls_name}"
+                        return
+                    rem = max(0.0, min(0.42, bumper_to_item - gap_m))
+                    moved_c = 0.0
+                    if rem > 0.015:
+                        moved_c = self._drive_odom_distance(0.12, rem, rem / 0.12 + 1.5, _aborted, f"Final creep {rem*100:.0f}cm to {cls_name}...", check_front_lidar=True)
+                    if moved_c + 0.015 < rem and not _aborted():
+                        with lock:
+                            scan_job["status"] = f"Stopped short of {cls_name}"
+                        return
+                    self.get_logger().info(
+                        f"item_creep({cls_name}): dm_ref={last_valid_dm} y2={last_y2:.0f} bumper_d={bumper_to_item:.3f} gap={gap_m:.2f} rem={rem:.3f} moved={moved_c:.3f}"
+                    )
 
                 with lock:
                     scan_job["vx"], scan_job["wz"] = 0.0, 0.0
@@ -1680,11 +1589,12 @@ class DashboardNode(Node):
         with lock:
             odom["x"] = float(msg.pose.pose.position.x)
             odom["y"] = float(msg.pose.pose.position.y)
+            odom["pose"] = (odom["x"], odom["y"], _yaw_from_quat(msg.pose.pose.orientation))
             odom["vx"] = msg.twist.twist.linear.x
             odom["wz"] = msg.twist.twist.angular.z
             odom["max_vx"] = max(odom["max_vx"], abs(odom["vx"]))
             odom["t"] = now
-            if abs(odom["vx"]) > 0.04 or abs(odom["wz"]) > 0.08:
+            if abs(odom["vx"]) > 0.01 or abs(odom["wz"]) > 0.08:
                 motion["last_moving_t"] = now
 
     def _on_imu(self, msg: Imu):
@@ -1712,9 +1622,11 @@ class DashboardNode(Node):
     def _on_depth(self, msg: Image):
         arr = self.bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
         if msg.encoding == "16UC1" or arr.dtype == np.uint16:
-            self.depth_m = arr.astype(np.float32) * 0.001
+            depth = arr.astype(np.float32) * 0.001
         else:
-            self.depth_m = arr.astype(np.float32)
+            depth = arr.astype(np.float32)
+
+        self._depth.append((_stamp_ns(msg), msg.header.frame_id, depth))
 
     def _yolo_trt_worker(self):
         while rclpy.ok():
@@ -1725,7 +1637,7 @@ class DashboardNode(Node):
             if item is None:
                 time.sleep(0.015)
                 continue
-            bgr, frame_id = item
+            bgr, header = item
             try:
                 ok, jpg = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
                 if not ok:
@@ -1739,7 +1651,7 @@ class DashboardNode(Node):
                 with urllib.request.urlopen(req, timeout=0.35) as resp:
                     res = json.loads(resp.read().decode("utf-8"))
                 msg = types.SimpleNamespace(
-                    header=types.SimpleNamespace(frame_id=frame_id),
+                    header=header,
                     image_width=int(res.get("image_width", bgr.shape[1])),
                     image_height=int(res.get("image_height", bgr.shape[0])),
                     model=str(res.get("model", "yolo26n-seg-trt-fp16")),
@@ -1747,28 +1659,21 @@ class DashboardNode(Node):
                     detections=[types.SimpleNamespace(**d) for d in res.get("detections", [])],
                 )
                 self._trt_last_ok_t = time.monotonic()
-                self.latest_dets = msg
-                self.latest_dets_t = self._trt_last_ok_t
-                self._update_object_memory(msg)
-            except Exception:
+                with self._trt_lock:
+                    self._detections.append(msg)
+            except Exception as exc:
+                self.get_logger().warning(f"YOLO request failed: {exc}", throttle_duration_sec=5.0)
                 time.sleep(0.15)
 
     def _on_dets(self, msg: DetectionArray):
         if self.yolo_trt_url and (time.monotonic() - self._trt_last_ok_t) < 2.0:
             return
-        self.latest_dets = msg
-        self.latest_dets_t = time.monotonic()
-        self._update_object_memory(msg)
+        with self._trt_lock:
+            self._detections.append(msg)
 
-    def _update_object_memory(self, msg):
+    def _update_object_memory(self, msg, depth_arr, tf_mc, captured):
         # Update persistent deduplicated object memory ONLY when settled (prevents turn smear)
-        now_m = time.monotonic()
-        if not _is_settled(now_m) or self.cam_k is None or self.depth_m is None:
-            return
-        frame_id = msg.header.frame_id or "camera_color_optical_frame"
-        try:
-            tf_mc = self.tf_buffer.lookup_transform("map", frame_id, rclpy.time.Time())
-        except Exception:
+        if not _is_settled(captured) or self.cam_k is None or tf_mc is None:
             return
         tr = tf_mc.transform.translation
         q = tf_mc.transform.rotation
@@ -1778,11 +1683,8 @@ class DashboardNode(Node):
         cx, cy = float(self.cam_k[0, 2]), float(self.cam_k[1, 2])
         if fx <= 0 or fy <= 0:
             return
-        depth_arr = self.depth_m
-        dh, dw = depth_arr.shape[:2]
         w_img = float(msg.image_width or 640)
         h_img = float(msg.image_height or 480)
-        sx, sy = dw / w_img, dh / h_img
         now_wall = time.time()
 
         with lock:
@@ -1800,25 +1702,10 @@ class DashboardNode(Node):
                     continue
                 x1, y1, x2, y2 = float(d.x_min), float(d.y_min), float(d.x_max), float(d.y_max)
                 u, v = (x1 + x2) * 0.5, (y1 + y2) * 0.5
-                uc_d, vc_d = int(round(u * sx)), int(round(v * sy))
-                bx1 = max(0, min(uc_d - 4, int((x1 + 0.22 * (x2 - x1)) * sx)))
-                bx2 = min(dw, max(uc_d + 5, int((x2 - 0.22 * (x2 - x1)) * sx)))
-                by1 = max(0, min(vc_d - 4, int((y1 + 0.22 * (y2 - y1)) * sy)))
-                by2 = min(dh, max(vc_d + 5, int((y2 - 0.22 * (y2 - y1)) * sy)))
-                z: float | None = None
-                if bx2 > bx1 and by2 > by1:
-                    dp = depth_arr[by1:by2, bx1:bx2]
-                    dv = dp[(dp > 0.30) & (dp < 2.25) & np.isfinite(dp)]
-                    if dv.size > 0:
-                        z = float(np.percentile(dv, 30))
-                if z is None and y2 > 265.0:
-                    ray_down = math.atan2(max(12.0, y2 - cy), fy) - 0.038
-                    if ray_down > 0.08:
-                        d_horiz = 0.174 / math.tan(ray_down)
-                        if 0.25 <= d_horiz <= 2.20:
-                            z = math.hypot(d_horiz, 0.16)
-                if z is None:
+                distance = item_range((x1, y1, x2, y2), self.cam_k, depth_arr, w_img, h_img)
+                if distance is None:
                     continue
+                z = distance.optical_z
                 # Reject oversized false positives (A4 paper sheets, cardboard panels, floor glare)
                 w_m = (x2 - x1) * z / fx
                 h_m = (y2 - y1) * z / fy
@@ -1881,48 +1768,82 @@ class DashboardNode(Node):
         if not w or not h:
             return
         grid = np.array(msg.data, dtype=np.int8).reshape((h, w))
-        lut = bytes([160 if v < 0 else (245 if v < 50 else 25) for v in msg.data])
+        # A rotating, forward-mounted scanner leaves a small unseen patch
+        # under the chassis. Only mark the inscribed footprint at map capture.
+        with lock:
+            pose = mapview["pose"]
+        if pose is not None:
+            yy, xx = np.ogrid[:h, :w]
+            inside = ((xx + 0.5) * res + ox - pose[0])**2 + ((yy + 0.5) * res + oy - pose[1])**2 < 0.10**2
+            grid[inside & (grid < 0)] = 0
+        quality = map_quality(grid, res)
+        lut = bytes([160 if v < 0 else (245 if v < 50 else 25) for v in grid.ravel().tolist()])
         rows = b"".join(b"\x00" + lut[y * w:(y + 1) * w] for y in range(h - 1, -1, -1))
         png = _png_gray(w, h, rows)
         with lock:
             mapview["png"] = png
             mapview["grid"] = grid
+            mapview["quality"] = quality
             mapview["meta"] = {"w": w, "h": h, "res": res, "ox": ox, "oy": oy}
             mapview["ver"] += 1
 
     def _on_scan(self, msg: LaserScan):
         now = time.monotonic()
-        if now - self._last_scan_t < 0.25:
+        age = (self.get_clock().now().nanoseconds - _stamp_ns(msg)) * 1e-9
+        if not -0.05 <= age <= 0.45:
             return
-        self._last_scan_t = now
+        ranges = np.asarray(msg.ranges)
+        angles = msg.angle_min + np.arange(len(ranges)) * msg.angle_increment
+        valid = (ranges > msg.range_min) & (ranges < min(msg.range_max, 6.0))
+        front = ranges[valid & (np.abs(angles) <= 0.35)]
+        with lock:
+            odom["front_scan_m"] = float(front.min()) if front.size else None
+            if np.count_nonzero(valid) >= 30:
+                self._last_scan_t = now
         frame = msg.header.frame_id or "laser"
         try:
-            tf = self.tf_buffer.lookup_transform("map", frame, rclpy.time.Time())
+            tf = self.tf_buffer.lookup_transform("map", frame, rclpy.time.Time.from_msg(msg.header.stamp))
         except Exception:
             return
         tr = tf.transform.translation
         R = _quat_to_rot(tf.transform.rotation.x, tf.transform.rotation.y, tf.transform.rotation.z, tf.transform.rotation.w)
-        pts = []
-        front_min = None
-        ang = msg.angle_min
-        for i, r in enumerate(msg.ranges):
-            if msg.range_min < r < min(msg.range_max, 6.0) and math.isfinite(r):
-                if abs(ang) <= 0.35:
-                    front_min = r if front_min is None else min(front_min, r)
-                if i % 3 == 0:
-                    p = R @ np.array([r * math.cos(ang), r * math.sin(ang), 0.0]) + np.array([tr.x, tr.y, tr.z])
-                    pts.append([round(float(p[0]), 2), round(float(p[1]), 2)])
-            ang += msg.angle_increment
+        indices = np.flatnonzero(valid)[::3]
+        xy = np.stack((np.cos(angles[indices]), np.sin(angles[indices]))) * ranges[indices]
+        points = R[:2, :2] @ xy + np.array([[tr.x], [tr.y]])
         with lock:
-            mapview["scan_pts"] = pts
-            odom["front_scan_m"] = front_min
+            mapview["scan_pts"] = points.T.round(2).tolist()
 
     def _on_img(self, msg: Image):
         img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
-        frame_id = msg.header.frame_id or "camera_color_optical_frame"
+        stamp = _stamp_ns(msg)
+        age = (self.get_clock().now().nanoseconds - stamp) * 1e-9
+        if not -0.05 <= age <= 0.55:
+            return
+        with lock:
+            odo_xy = (odom["x"], odom["y"]) if odom["x"] is not None else None
+        self._rgb.append((stamp, time.monotonic() - age, msg.header, img, odo_xy))
         if self.yolo_trt_url:
             with self._trt_lock:
-                self._trt_pending = (img.copy(), frame_id)
+                self._trt_pending = (img.copy(), msg.header)
+
+    def _process_frames(self):
+        if not self._rgb:
+            return
+        stamp, captured, header, img, odo_xy = self._rgb[0]
+        age = time.monotonic() - captured
+        if age > 0.55:
+            self._rgb.popleft()
+            return
+        frame_id = header.frame_id or "camera_color_optical_frame"
+        with self._trt_lock:
+            dets_msg = next((m for m in reversed(self._detections) if _stamp_ns(m) == stamp), None)
+        pair = min((d for d in self._depth if d[1] == frame_id),
+                   key=lambda d: abs(d[0] - stamp), default=None)
+        skew = (pair[0] - stamp) * 1e-6 if pair is not None else None
+        depth_arr = pair[2] if skew is not None and abs(skew) <= 45 else None
+        if (depth_arr is None and age < 0.20) or (dets_msg is None and age < (0.18 if self.yolo_trt_url else 0.48)):
+            return
+        self._rgb.popleft()
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         if self._aruco_det is not None:
             corners, ids, _ = self._aruco_det.detectMarkers(gray)
@@ -1931,13 +1852,12 @@ class DashboardNode(Node):
 
         tf_map_cam = None
         try:
-            tf_map_cam = self.tf_buffer.lookup_transform("map", frame_id, rclpy.time.Time())
+            tf_map_cam = self.tf_buffer.lookup_transform("map", frame_id, rclpy.time.Time.from_msg(header.stamp))
         except Exception:
             pass
 
-        with lock:
-            wz_cur = abs(odom["wz"])
-            dets_msg = self.latest_dets if (time.monotonic() - self.latest_dets_t) < 2.0 else None
+        if dets_msg is not None:
+            self._update_object_memory(dets_msg, depth_arr, tf_map_cam, captured)
 
         R_mc = None
         t_mc = None
@@ -1962,8 +1882,8 @@ class DashboardNode(Node):
                 cx, cy = float(self.cam_k[0, 2]), float(self.cam_k[1, 2])
                 z_geom = fx * self.tag_size_m / max(side_px, 1.0)
                 z_depth = None
-                if self.depth_m is not None:
-                    dh, dw = self.depth_m.shape[:2]
+                if depth_arr is not None:
+                    dh, dw = depth_arr.shape[:2]
                     sx_d = dw / float(img.shape[1])
                     sy_d = dh / float(img.shape[0])
                     du, dv = int(round(u_c * sx_d)), int(round(v_c * sy_d))
@@ -1971,11 +1891,11 @@ class DashboardNode(Node):
                     y0, y1 = max(0, dv - rad), min(dh, dv + rad + 1)
                     x0, x1 = max(0, du - rad), min(dw, du + rad + 1)
                     if y1 > y0 and x1 > x0:
-                        patch = self.depth_m[y0:y1, x0:x1]
+                        patch = depth_arr[y0:y1, x0:x1]
                         valid = patch[(patch > 0.30) & (patch < 4.5) & np.isfinite(patch)]
                         if valid.size > 0:
                             z_depth = float(np.median(valid))
-                if z_depth is not None and abs(z_depth - z_geom) < max(0.45, 0.55 * z_geom):
+                if z_depth is not None and abs(z_depth - z_geom) < max(0.035, 0.12 * z_geom):
                     z_use = z_depth
                 elif t_opt[2] < 0.70 * z_geom or t_opt[2] > 1.65 * z_geom:
                     z_use = z_geom
@@ -1993,7 +1913,7 @@ class DashboardNode(Node):
 
                 map_xy = None
                 dock_pose = None
-                if R_mc is not None and t_mc is not None and _is_settled():
+                if R_mc is not None and t_mc is not None and _is_settled(captured):
                     p_map = R_mc @ t_opt + t_mc
                     n_map = R_mc @ n_opt
                     n_xy = math.hypot(n_map[0], n_map[1])
@@ -2114,22 +2034,26 @@ class DashboardNode(Node):
                                     "seen_t": time.time(),
                                 }
 
-                visible_tags.append({"id": tid, "name": TAG_NAMES.get(tid, f"tag_{tid}"), "dist_m": round(dist_m, 2), "map_xy": map_xy})
+                forward = float(t_opt[2] * math.cos(0.038) + t_opt[1] * math.sin(0.038))
+                visible_tags.append({"id": tid, "name": TAG_NAMES.get(tid, f"tag_{tid}"),
+                                     "dist_m": round(dist_m, 2), "map_xy": map_xy,
+                                     "bumper_m": round(forward - CAMERA_TO_BUMPER_M, 3)})
                 with lock:
                     perception["live_tags"][tid] = {
                         "x_opt": float(t_opt[0]),
                         "z_opt": float(t_opt[2]),
+                        "forward_m": forward,
                         "dist_m": dist_m,
                         "cos_face": cos_face,
-                        "t": time.monotonic(),
+                        "t": captured,
+                        "odom_xy": odo_xy,
                     }
                 cv2.polylines(img, [pts.astype(np.int32).reshape(-1, 1, 2)], True, (0, 255, 255), 2)
-                lbl = f"TAG {tid}:{TAG_NAMES.get(tid, tid)} {dist_m:.2f}m"
+                lbl = f"TAG {tid}:{TAG_NAMES.get(tid, tid)} bumper {(forward - CAMERA_TO_BUMPER_M)*100:.0f}cm"
                 cv2.putText(img, lbl, (max(5, int(pts[:, 0].min())), max(18, int(pts[:, 1].min()) - 6)),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 255, 255), 2)
 
         yolo_list = []
-        depth_arr = self.depth_m
         h_img, w_img = img.shape[:2]
         front_depth = None
         center_det_depth = None
@@ -2143,35 +2067,14 @@ class DashboardNode(Node):
                 front_depth = round(float(np.median(valid)), 2)
 
         live_yolo = []
-        now_m = time.monotonic()
         if dets_msg is not None:
             for d in dets_msg.detections:
                 col = CLASS_COLORS_BGR.get(d.object_class, (255, 255, 255))
                 x1, y1, x2, y2 = int(d.x_min), int(d.y_min), int(d.x_max), int(d.y_max)
-                det_dist = None
-                u_det, v_det = (x1 + x2) * 0.5, (y1 + y2) * 0.5
-                if depth_arr is not None:
-                    dh, dw = depth_arr.shape[:2]
-                    sx, sy = dw / float(w_img), dh / float(h_img)
-                    uc_d, vc_d = int(round(u_det * sx)), int(round(v_det * sy))
-                    bx1 = max(0, min(uc_d - 4, int((x1 + 0.22 * (x2 - x1)) * sx)))
-                    bx2 = min(dw, max(uc_d + 5, int((x2 - 0.22 * (x2 - x1)) * sx)))
-                    by1 = max(0, min(vc_d - 4, int((y1 + 0.22 * (y2 - y1)) * sy)))
-                    by2 = min(dh, max(vc_d + 5, int((y2 - 0.22 * (y2 - y1)) * sy)))
-                    if bx2 > bx1 and by2 > by1:
-                        dp = depth_arr[by1:by2, bx1:bx2]
-                        dv = dp[(dp > 0.20) & (dp < 4.0) & np.isfinite(dp)]
-                        if dv.size > 0:
-                            det_dist = round(float(np.percentile(dv, 30)), 2)
-                if det_dist is None and y2 > 265 and self.cam_k is not None:
-                    fy_k = float(self.cam_k[1, 1])
-                    cy_k = float(self.cam_k[1, 2])
-                    if fy_k > 0:
-                        ray_down = math.atan2(max(12.0, float(y2) - cy_k), fy_k) - 0.038
-                        if ray_down > 0.08:
-                            d_horiz = 0.174 / math.tan(ray_down)
-                            if 0.18 <= d_horiz <= 2.30:
-                                det_dist = round(math.hypot(d_horiz, 0.16), 2)
+                u_det, v_det = (d.x_min + d.x_max) * 0.5, (d.y_min + d.y_max) * 0.5
+                distance = item_range((d.x_min, d.y_min, d.x_max, d.y_max), self.cam_k, depth_arr, w_img, h_img)
+                det_dist = distance.optical_z if distance else None
+                source = distance.source if distance else "unavailable"
                 if det_dist is not None and self.cam_k is not None and float(self.cam_k[0, 0]) > 0:
                     fx_chk, fy_chk = float(self.cam_k[0, 0]), float(self.cam_k[1, 1])
                     w_chk = (x2 - x1) * det_dist / fx_chk
@@ -2181,9 +2084,10 @@ class DashboardNode(Node):
                 if det_dist is not None and abs(u_det - w_img * 0.5) < w_img * 0.18:
                     center_det_depth = det_dist if center_det_depth is None else min(center_det_depth, det_dist)
                 cv2.rectangle(img, (x1, y1), (x2, y2), col, 2)
-                lbl = f"{d.object_class} {d.score:.2f}" + (f" {det_dist:.2f}m" if det_dist is not None else "")
+                lbl = f"{d.object_class} {d.score:.2f}" + (f" {det_dist:.2f}m {source}" if det_dist is not None else " ?")
                 cv2.putText(img, lbl, (x1, max(16, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 2)
-                yolo_list.append({"class": d.object_class, "score": round(float(d.score), 2), "depth_m": det_dist})
+                yolo_list.append({"class": d.object_class, "score": round(float(d.score), 2), "depth_m": round(det_dist, 3) if distance else None, "source": source,
+                                  "bumper_m": round(distance.forward - 0.061, 3) if distance else None})
                 x_opt_det, mx_det, my_det = None, None, None
                 if det_dist is not None and self.cam_k is not None:
                     fx_k, fy_k = float(self.cam_k[0, 0]), float(self.cam_k[1, 1])
@@ -2203,7 +2107,9 @@ class DashboardNode(Node):
                     "x_opt": x_opt_det,
                     "mx": mx_det,
                     "my": my_det,
-                    "t": now_m,
+                    "t": captured,
+                    "odom_xy": odo_xy,
+                    "forward_m": distance.forward if distance else None,
                 })
 
         ok, buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
@@ -2215,6 +2121,7 @@ class DashboardNode(Node):
                 perception["yolo_dets"] = yolo_list
                 perception["live_yolo"] = live_yolo
                 perception["front_depth_m"] = front_depth
+                perception["depth_skew_ms"] = round(skew, 1) if depth_arr is not None else None
                 if item_approach["active"] and center_det_depth is not None and center_det_depth <= 0.34:
                     # Object directly in front of camera near depth blind zone (~18 cm ahead of bumper)
                     item_approach["active"] = False
@@ -2234,6 +2141,7 @@ class DashboardNode(Node):
             p = (round(tr.x, 3), round(tr.y, 3), round(yaw, 3))
             with lock:
                 mapview["pose"] = p
+                mapview["pose_t"] = time.monotonic() - max(0, (self.get_clock().now().nanoseconds - _stamp_ns(tf)) * 1e-9)
                 if not mapview["trail"] or math.hypot(p[0] - mapview["trail"][-1][0], p[1] - mapview["trail"][-1][1]) > 0.08:
                     mapview["trail"].append([p[0], p[1]])
                     if len(mapview["trail"]) > 500:
@@ -2260,8 +2168,16 @@ class DashboardNode(Node):
                     scan_job["cancel"] = True
                 if nav_allow_auto["on"] or self._nav_goal_handle is not None:
                     need_cancel_nav = True
+            elif scan_job["active"] and (scan_job["cancel"] or now - odom["imu_t"] > 0.35
+                    or now - self._last_scan_t > 0.55 or now - odom["t"] > 0.35
+                    or (map_ctl["phase"] == "LOCKED" and now - mapview["pose_t"] > 0.5)):
+                scan_job["cancel"] = True
+                tvx, twz, who = 0.0, 0.0, "job_stopped"
             elif scan_job["active"] and not scan_job["use_auto"]:
                 tvx, twz, who = scan_job["vx"], scan_job["wz"], "visual_dock"
+                if tvx > 0 and (odom["front_scan_m"] is None or odom["front_scan_m"] < 0.17):
+                    tvx, twz, who = 0.0, 0.0, "front_blocked"
+                    scan_job["cancel"] = True
             elif auto_live:
                 # If approaching a clicked item and already within standoff + 3 cm, stop cleanly
                 if item_approach["active"] and mapview["pose"] is not None:
@@ -2380,7 +2296,7 @@ button.go{background:#166534;border-color:#22c55e;padding:4px 9px;font-size:12px
     </div>
     <div id=scan_status class=muted style="margin:2px 0 6px"></div>
     <div class=row>
-      <button id=m_goal class=active onclick="setMode('goal')">Click = Nav2 Goal</button>
+      <button id=m_goal class=active onclick="setMode('goal')">Click = Map Goal</button>
       <button id=m_pose onclick="setMode('pose')">Set Pose (optional)</button>
       <label class=muted><input type=checkbox id=avoid_on checked onchange="post('/set_avoid',{on:this.checked})"> Avoid floor items</label>
       <label class=muted>Item gap:
@@ -2529,7 +2445,7 @@ function drawMap() {
     }
     // YOLO objects + keep-out circles
     const clsCol = {screwdriver:'#fb923c', eraser:'#e879f9', glue_stick:'#38bdf8', small_block:'#4ade80'};
-    const avoidPx = (0.20 / meta.res) * (cv.width / meta.w);
+    const avoidPx = (0.25 / meta.res) * (cv.width / meta.w);
     for (const tg of (lastState.targets || [])) {
       const [px, py] = worldToPx(tg.x, tg.y, cv.width, cv.height);
       if (lastState.avoid_on !== false) {
@@ -2587,12 +2503,12 @@ function toggleScan() {
 function sendGoal(x, y, yaw, label, extra) {
   const payload = Object.assign({x, y, yaw}, extra || {});
   post('/goal', payload).then(() => {
-    document.getElementById('scan_status').textContent = `Sent Nav2 goal -> ${label} (${x.toFixed(2)}, ${y.toFixed(2)}, ${(yaw*57.3).toFixed(0)}°)`;
+    document.getElementById('scan_status').textContent = `Sent map goal -> ${label} (${x.toFixed(2)}, ${y.toFixed(2)}, ${(yaw*57.3).toFixed(0)}°)`;
   });
 }
 
 function goItem(wx, wy, clsName) {
-  const gap = parseFloat(document.getElementById('item_gap').value || '0.15');
+  const gap = parseFloat(document.getElementById('item_gap').value || '0.07');
   post('/dock_item', {class: clsName, x: wx, y: wy, gap_m: gap});
 }
 
@@ -2611,9 +2527,9 @@ async function refreshState() {
     }
     const ptxt = st.pose ? `(${st.pose[0].toFixed(2)}, ${st.pose[1].toFixed(2)}, ${(st.pose[2]*57.3).toFixed(0)}°)` : 'unknown';
     const dtxt = st.front_depth_m !== null && st.front_depth_m !== undefined ? `${st.front_depth_m.toFixed(2)}m` : 'n/a';
-    const lockBadge = st.settled ? '<span class=ok>LOCKED/SETTLED</span>' : '<span class=warn>MOVING</span>';
+    const lockBadge = st.settled ? '<span class=ok>STATIONARY</span>' : '<span class=warn>MOVING</span>';
     document.getElementById('status').innerHTML =
-      `Source: <span class="${st.estop ? 'err' : 'ok'}">${st.estop ? 'E-STOP' : st.src}</span> | ${lockBadge} | Pose: ${ptxt} | v=${st.odom_vx.toFixed(2)} m/s | front depth=${dtxt}`;
+      `Source: <span class="${st.estop ? 'err' : 'ok'}">${st.estop ? 'E-STOP' : st.src}</span> | ${lockBadge} | Pose: ${ptxt} | v=${st.odom_vx.toFixed(2)} m/s | centre patch=${dtxt}`;
     const pb = document.getElementById('phase_badge');
     const bl = document.getElementById('btn_lock');
     if (st.map_phase === 'LOCKED') {
@@ -2626,6 +2542,11 @@ async function refreshState() {
       pb.innerHTML = '<span class=warn>PHASE 1: MAPPING (rotate 360° &amp; pause on items)</span>';
       bl.disabled = false; bl.style.opacity = '1.0';
     }
+    const q = st.map_quality;
+    if (q && q.free_m2 !== undefined) {
+      pb.innerHTML += ` · ${q.free_m2.toFixed(2)} m² free · walls ${q.wall_sectors}/24 sectors`;
+      if (!q.ready) bl.disabled = true;
+    }
     if (st.map_err) pb.innerHTML += ` <span class=err>${st.map_err}</span>`;
     const bs = document.getElementById('btn_scan');
     if (st.scan_active) {
@@ -2636,15 +2557,21 @@ async function refreshState() {
       bs.style.background = '#1d4ed8'; bs.style.borderColor = '#3b82f6';
     }
     if (st.scan_status) document.getElementById('scan_status').textContent = st.scan_status;
+    const ranges = st.yolo_dets.map(d => d.bumper_m == null ? `${d.class} ?` :
+      `${d.class} ${Math.round(100 * d.bumper_m)} cm (${d.source})`);
     document.getElementById('cam_info').textContent =
-      `YOLO: ${st.yolo_model || '?'} (${st.yolo_ms} ms) | Visible dets: ${st.yolo_dets.length} | Visible tags: ${st.visible_tags.length}`;
+      `YOLO ${st.yolo_model || '?'} (${st.yolo_ms} ms) · ${st.visible_tags.length} tags` +
+      (ranges.length ? ' | Forward from bumper · ' + ranges.join(' · ') : '');
 
     const bx = document.getElementById('boxes');
     let newBoxesHtml = '<span class=muted>No AprilTags seen yet — rotate robot toward boxes 1–4 or Home.</span>';
     if (st.apriltags && st.apriltags.length) {
       newBoxesHtml = st.apriltags.map(b => {
-        const btnLabel = b.id === 0 ? 'Park at home (back-in)' : `Go to ${b.name} (~10cm)`;
-        return `<div class=item><span><b>ID ${b.id} (${b.name})</b> @ (${b.x.toFixed(2)}, ${b.y.toFixed(2)}) <span class=muted>${b.dist_m}m</span></span>` +
+        const btnLabel = b.id === 0 ? 'Park at home (back-in)' : `Go to ${b.name} (8 cm)`;
+        const live = st.visible_tags.find(t => t.id === b.id);
+        const range = live?.bumper_m == null ? 'Last sighting ' + b.dist_m + ' m (camera)' :
+          Math.round(live.bumper_m * 100) + ' cm from bumper';
+        return `<div class=item><span><b>ID ${b.id} (${b.name})</b> @ (${b.x.toFixed(2)}, ${b.y.toFixed(2)}) <span class=muted>${range}</span></span>` +
         `<button class=go onclick="post('/dock_tag',{id:${b.id}})">${btnLabel}</button></div>`;
       }).join('');
     }
@@ -2716,6 +2643,13 @@ class Handler(BaseHTTPRequestHandler):
                 st = {
                     "src": src["now"],
                     "estop": estop["on"],
+                    "scan_yaw_deg": float(os.getenv("NUMBAT_SCAN_YAW_DEG", "0")),
+                    "scan_age_s": round(time.monotonic() - DASH_NODE._last_scan_t, 3),
+                    "imu_age_s": round(time.monotonic() - odom["imu_t"], 3),
+                    "pose_age_s": round(time.monotonic() - mapview["pose_t"], 3),
+                    "front_scan_m": odom["front_scan_m"],
+                    "odom_pose": odom["pose"],
+                    "odom_age_s": round(time.monotonic() - odom["t"], 3),
                     "odom_vx": odom["vx"],
                     "odom_wz": odom["wz"],
                     "pose": mapview["pose"],
@@ -2724,11 +2658,13 @@ class Handler(BaseHTTPRequestHandler):
                     "scan_pts": mapview["scan_pts"],
                     "map_meta": mapview["meta"],
                     "map_ver": mapview["ver"],
+                    "map_quality": mapview["quality"],
                     "map_phase": map_ctl["phase"],
                     "map_err": map_ctl["err"],
                     "scan_active": scan_job["active"],
                     "scan_status": scan_job["status"],
                     "avoid_on": avoid_cfg["on"],
+                    "depth_skew_ms": perception["depth_skew_ms"],
                     "front_depth_m": perception["front_depth_m"],
                     "settled": _is_settled(),
                     "yolo_model": perception["yolo_model"],
@@ -2833,23 +2769,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/goal":
             gx, gy = float(data["x"]), float(data["y"])
             gyaw = float(data.get("yaw", 0.0))
-            with lock:
-                has_grid = mapview["grid"] is not None
-                if scan_job["active"]:
-                    scan_job["cancel"] = True
-            if has_grid:
-                DASH_NODE.start_goto_xy_async(gx, gy, gyaw)
-            else:
-                with lock:
-                    goal["pending"] = {"x": gx, "y": gy, "yaw": gyaw}
-                    if "item_x" in data and "item_y" in data:
-                        item_approach["active"] = True
-                        item_approach["x"] = float(data["item_x"])
-                        item_approach["y"] = float(data["item_y"])
-                        item_approach["standoff"] = float(data.get("standoff", 0.37))
-                        item_approach["t"] = time.monotonic()
-                    else:
-                        item_approach["active"] = False
+            if not all(math.isfinite(v) for v in (gx, gy, gyaw)):
+                self._send(400, "application/json", b'{"ok":false}')
+                return
+            DASH_NODE.start_goto_xy_async(gx, gy, gyaw)
             self._send(200, "application/json", b'{"ok":true}')
         else:
             self._send(404, "text/plain", b"Not found")

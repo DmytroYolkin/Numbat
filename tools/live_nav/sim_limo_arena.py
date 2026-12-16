@@ -3,7 +3,7 @@
 
 Reproduces:
 - Uneven 3.00 x 3.025 m cardboard arena walls
-- Mirrored & 180-deg rotated YDLidar (/limo/scan, 670 rays, rear arm self-hits)
+- Counterclockwise, 180-deg rotated YDLidar (/limo/scan, 670 rays, rear arm self-hits)
 - limo_base 0.1 deg/tick IMU yaw deadband in /odom vs un-deadbanded /imu.orientation
 - Orbbec DaBai RGB + Depth + YOLO DetectionArray + OpenCV tag36h11 (50 mm) AprilTags
 """
