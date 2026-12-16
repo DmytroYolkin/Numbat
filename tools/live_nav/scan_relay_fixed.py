@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixed LaserScan relay: un-mirrors YDLidar CW->CCW, rotates 180 deg to base_link, resamples to 720 beams."""
+"""Fixed LaserScan relay: rotates /limo/scan 180 deg to base_link (preserving CCW), resamples to 720 beams."""
 from __future__ import annotations
 
 import math
@@ -20,7 +20,7 @@ class ScanRelayFixed(Node):
         super().__init__("scan_relay_fixed")
         self.pub = self.create_publisher(LaserScan, "/scan", qos_profile_sensor_data)
         self.create_subscription(LaserScan, "/limo/scan", self._on_scan, qos_profile_sensor_data)
-        self.get_logger().info("scan_relay_fixed: /limo/scan -> /scan (CCW, 180deg rotated, N=720)")
+        self.get_logger().info("scan_relay_fixed: /limo/scan -> /scan (180deg rotated, CCW preserved, N=720)")
 
     def _on_scan(self, msg: LaserScan) -> None:
         m = len(msg.ranges)
@@ -53,7 +53,7 @@ class ScanRelayFixed(Node):
 
         for i in range(N_BEAMS):
             th_out = OUT_MIN + i * OUT_INC
-            th_raw = math.atan2(math.sin(math.pi - th_out), math.cos(math.pi - th_out))
+            th_raw = math.atan2(math.sin(th_out + math.pi), math.cos(th_out + math.pi))
             j = int(round((th_raw - a0) / da)) % m
             r = float(ranges_in[j])
             if (

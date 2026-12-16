@@ -261,7 +261,7 @@ def main() -> int:
     ap.add_argument("--engine", default="/home/agilex/numbat_models/yolo26n-seg-opt_480x640_fp16.engine")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8895)
-    ap.add_argument("--conf", type=float, default=0.35)
+    ap.add_argument("--conf", type=float, default=0.30)
     ap.add_argument("--mock", action="store_true", help="Run mock detector for local testing")
     args = ap.parse_args()
 

@@ -18,11 +18,27 @@ def _setup(context, *args, **kwargs):
         RewrittenYaml(
             source_file=base_yaml,
             root_key="",
-            param_rewrites={"odom_topic": "/odom", "yaml_filename": map_yaml},
+            param_rewrites={"odom_topic": "/odom_imu", "yaml_filename": map_yaml},
             convert_types=True,
         ),
         allow_substs=True,
     )
+    amcl_overrides = {
+        "odom_frame_id": "odom_imu",
+        "base_frame_id": "base_footprint_imu",
+        "alpha1": 0.05,
+        "alpha2": 0.05,
+        "alpha3": 0.20,
+        "alpha4": 0.20,
+        "max_beams": 180,
+        "laser_max_range": 5.0,
+        "sigma_hit": 0.06,
+        "update_min_d": 0.04,
+        "update_min_a": 0.06,
+        "min_particles": 800,
+        "max_particles": 3000,
+        "transform_tolerance": 0.5,
+    }
     tf_remaps = [("/tf", "tf"), ("/tf_static", "tf_static")]
     return [
         Node(
@@ -38,7 +54,7 @@ def _setup(context, *args, **kwargs):
             executable="amcl",
             name="amcl",
             output="screen",
-            parameters=[configured_base],
+            parameters=[configured_base, amcl_overrides],
             remappings=tf_remaps,
         ),
         Node(

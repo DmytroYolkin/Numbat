@@ -8,9 +8,9 @@ slam_toolbox:
     ceres_dogleg_type: TRADITIONAL_DOGLEG
     ceres_loss_function: None
 
-    odom_frame: odom
+    odom_frame: odom_imu
     map_frame: map
-    base_frame: base_footprint
+    base_frame: base_footprint_imu
     scan_topic: /scan
     use_map_saver: true
     mode: mapping
@@ -31,21 +31,21 @@ slam_toolbox:
 
     use_scan_matching: true
     use_scan_barycenter: true
-    minimum_travel_distance: 0.10
-    minimum_travel_heading: 0.15
+    minimum_travel_distance: 0.15
+    minimum_travel_heading: 0.20
     check_min_dist_and_heading_precisely: false
     scan_buffer_size: 15
     scan_buffer_maximum_scan_distance: 6.0
     link_match_minimum_response_fine: 0.1
     link_scan_maximum_distance: 1.5
     loop_search_maximum_distance: 2.5
-    do_loop_closing: true
+    do_loop_closing: false
     loop_match_minimum_chain_size: 8
     loop_match_maximum_variance_coarse: 3.0
     loop_match_minimum_response_coarse: 0.35
     loop_match_minimum_response_fine: 0.45
 
-    correlation_search_space_dimension: 0.5
+    correlation_search_space_dimension: 0.30
     correlation_search_space_resolution: 0.01
     correlation_search_space_smear_deviation: 0.1
 
@@ -53,15 +53,15 @@ slam_toolbox:
     loop_search_space_resolution: 0.025
     loop_search_space_smear_deviation: 0.03
 
-    # Skid-steer LIMO odometry slips during rotation; trust scan matching over odom yaw
-    distance_variance_penalty: 0.5
-    angle_variance_penalty: 0.2
+    # Trust IMU-fused /odom_imu yaw strongly during rotation
+    distance_variance_penalty: 0.8
+    angle_variance_penalty: 1.5
 
     fine_search_angle_offset: 0.00349
-    coarse_search_angle_offset: 0.349
-    coarse_angle_resolution: 0.0349
+    coarse_search_angle_offset: 0.12
+    coarse_angle_resolution: 0.02
     minimum_angle_penalty: 0.9
     minimum_distance_penalty: 0.5
     use_response_expansion: true
-    min_pass_through: 3
+    min_pass_through: 4
     occupancy_threshold: 0.35

@@ -68,14 +68,8 @@ docker run -d --name numbat-nav-live --network host \
     export PYTHONPATH=/home/agilex/numbat_build/pydeps:/home/agilex/Numbat/config:\${PYTHONPATH:-}
     cd '$REPO_ROOT'
     LOG='$LOG_DIR'
-    ros2 launch numbat_nav robot_frames.launch.py \
-      laser_xyz_yaw:='0.10 0.0 0.16 0.0' \
-      camera_xyz_rpy:='0.10 0.0 0.174 0.0 -0.038 0.0' \
-      scan_in:=/unused_scan_topic > \$LOG/frames.log 2>&1 &
+    python3 -u tools/live_nav/imu_odom_relay.py > \$LOG/imu_odom.log 2>&1 &
     python3 -u tools/live_nav/scan_relay_fixed.py > \$LOG/scan_relay.log 2>&1 &
-    ros2 launch numbat_nav nav2.launch.py launch_localization:=false \
-      map:=/home/agilex/Numbat/ros2_ws/src/numbat_nav/maps/arena_2026-12-11.yaml \
-      odom_topic:=/odom cmd_vel_out:=cmd_vel_auto > \$LOG/nav2.log 2>&1 &
     $OBJ_CMD
     sleep 2
     exec python3 -u tools/live_nav/numbat_live_dashboard.py \

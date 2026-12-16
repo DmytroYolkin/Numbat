@@ -44,14 +44,8 @@ INNER_CMD='
   mkdir -p "$LOG"
 
   python3 -u /repo/tools/live_nav/sim_limo_arena.py > "$LOG/sim.log" 2>&1 &
-  ros2 launch numbat_nav robot_frames.launch.py \
-    laser_xyz_yaw:="0.10 0.0 0.16 0.0" \
-    camera_xyz_rpy:="0.10 0.0 0.174 0.0 -0.038 0.0" \
-    scan_in:=/unused_scan_topic > "$LOG/frames.log" 2>&1 &
+  python3 -u /repo/tools/live_nav/imu_odom_relay.py > "$LOG/imu_odom.log" 2>&1 &
   python3 -u /repo/tools/live_nav/scan_relay_fixed.py > "$LOG/scan_relay.log" 2>&1 &
-  ros2 launch numbat_nav nav2.launch.py launch_localization:=false \
-    map:=/ws/install/numbat_nav/share/numbat_nav/maps/test_arena.yaml \
-    odom_topic:=/odom cmd_vel_out:=cmd_vel_auto > "$LOG/nav2.log" 2>&1 &
   sleep 5
   python3 -u /repo/tools/live_nav/numbat_live_dashboard.py \
     --port 8888 --tag-size-m 0.050 \
@@ -72,7 +66,7 @@ if [[ "$MODE" == "e2e" ]]; then
       rc=\$?
       cp -f /tmp/sim_verify_map.png /tmp/sim_verify_frame.jpg /tmp/sim_verify_overview.png /tmp_host/ 2>/dev/null || true
       if [[ \$rc -ne 0 ]]; then
-        for f in sim frames scan_relay slam loc nav2 dash; do
+        for f in sim imu_odom scan_relay slam loc dash; do
           echo \"=== \$f.log (last 25 lines) ===\"
           tail -n 25 \"/home/agilex/friday-logs/live-dash/\$f.log\" 2>/dev/null || true
         done
