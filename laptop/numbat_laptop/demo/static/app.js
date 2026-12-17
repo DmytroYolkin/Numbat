@@ -180,21 +180,6 @@ function renderHeader() {
   ].join('');
   $('fakeChip').hidden = !S.fake;
   $('estopBanner').hidden = !nav().estop;
-  const ph = phaseNow();
-  const st = (label, on) => `<span class="st${on ? ' on' : ''}">${esc(label)}</span>`;
-  const ar = '<span class="ar" aria-hidden="true">›</span>';
-  const n = nav(), c = (vla().compute) || {};
-  const lastVoice = (v.recent && v.recent[0]) || null;
-  const model = (vla().models || {}).active || 'VLA';
-  $('pipeline').innerHTML = [
-    '<span class="lbl">LAPTOP</span>', st('Voice', recState === 'rec'), ar,
-    st(`Whisper${v.model ? ' ' + v.model : ''}`, recState === 'busy'), ar, st(lastVoice ? `“${lastVoice.text.slice(0, 28)}”` : 'Command', false),
-    '<span class="sep"></span><span class="lbl">JETSON</span>',
-    st(`YOLO ${n.yolo_ms ? fmt(n.yolo_ms) + ' ms' : ''}`, ph === 'scan_map' || ph === 'drive_to_object'), ar,
-    st('Route planner', ['drive_to_object', 'drive_to_box', 'go_home'].includes(ph)), ar,
-    st(`${model} ${c.last_chunk_gap_ms ? fmt(c.last_chunk_gap_ms) + ' ms / chunk' : ''}`, ph === 'vla_pick'), ar,
-    st('Arm', ['secure_grip', 'release', 'carry_open'].includes(ph)),
-  ].join('');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -240,13 +225,6 @@ $('micBtn').addEventListener('pointercancel', stopRec);
 const typing = (e) => ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName);
 document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && !typing(e) && TAB === 'mission') { e.preventDefault(); startRec(); } });
 document.addEventListener('keyup', (e) => { if (e.code === 'Space' && !typing(e)) stopRec(); });
-$('textForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const t = $('textCmd').value.trim(); if (!t) return;
-  const j = await api('/api/text', { text: t });
-  if (j.ok !== false) $('textCmd').value = '';
-  $('heard').innerHTML = j.text ? `Typed <q>${esc(j.text)}</q>` : '';
-});
 
 // ---------------------------------------------------------------------------------------------
 // buttons shared across tabs
@@ -300,7 +278,9 @@ function pill(st) {
 function renderMission() {
   const c = ctl(), m = c.mission, cur = currentStep();
   // camera overlay
-  $('camNow').innerHTML = cur ? `<span class="chip chip-dark">${modeChip(m.mode)} ${esc(cur.step.label)}${cur.item.cls ? ' · ' + esc(cur.item.name) : ''}</span>` : '';
+  const vEp = vla().episode || {}, vMax = (vla().models && vla().models.params && vla().models.params.max_chunks) || null;
+  const vChunkChip = vEp.state === 'running' ? `<span class="chip chip-dark">Chunk ${vEp.chunks || 0}${vMax ? ' / ' + vMax : ''}</span>` : '';
+  $('camNow').innerHTML = (cur ? `<span class="chip chip-dark">${modeChip(m.mode)} ${esc(cur.step.label)}${cur.item.cls ? ' · ' + esc(cur.item.name) : ''}</span>` : '') + vChunkChip;
   // voice model
   const v = S.voice;
   $('voiceModel').textContent = v.ready ? `Whisper ${v.model}` : v.error ? v.error : v.enabled ? 'Whisper loading…' : '';
@@ -314,6 +294,7 @@ function renderMission() {
     $('mTitle').textContent = 'No run yet'; $('mMode').innerHTML = ''; $('mSub').textContent = 'Speak a command or use a quick action.';
     $('mActions').innerHTML = ''; $('manualBar').innerHTML = '';
     $('mTable').innerHTML = '<div class="empty">“Collect all screwdrivers” plans every screwdriver on the map, nearest first, then returns home.</div>';
+    logInto($('mLog'));
     return;
   }
   const objs = m.items.filter((i) => i.cls);
@@ -345,6 +326,7 @@ function renderMission() {
       <td><div class="steps">${it.steps.map(pill).join('')}</div></td><td>${inc}</td></tr>`;
   }).join('');
   $('mTable').innerHTML = `<table class="t"><thead><tr><th>Object</th><th>Box</th><th>Distance</th><th>Steps</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  logInto($('mLog'));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -626,6 +608,12 @@ function renderNavigate() {
     return `<tr><td><span class="swatch" style="background:${clsColor(t.class)}"></span>${esc(cap(nice(t.class)))} #${t.id}</td><td>${fmt(t.x, 2)}, ${fmt(t.y, 2)} m</td><td>${fmt((t.score || 0) * 100)}%</td><td>${box ? 'Box ' + box : '–'}</td>
     <td style="text-align:right;white-space:nowrap"><button class="btn btn-sm btn-ghost" data-act="drive_obj" data-id="${t.id}" ${dis}>Drive to</button> ${S.vla_classes.includes(t.class) ? `<button class="btn btn-sm btn-ghost" data-act="pick_obj" data-id="${t.id}" ${dis}>VLA pick</button>` : ''} <button class="btn btn-sm btn-ghost" data-act="del_obj" data-id="${t.id}">Remove</button></td></tr>`;
   }).join('')}</tbody></table>` : '<div class="empty">No objects yet. Scan the map to find them.</div>';
+  const busy = ctl().busy || ctl().running_skill || n.nav_busy || n.scan_active;
+  const actName = ctl().running_skill || (n.scan_active ? 'scan_map' : 'navigation');
+  $('navActStatus').innerHTML = busy
+    ? `<span class="chip chip-run">RUNNING · ${esc(cap(nice(actName)))}</span>`
+    : ((ctl().log || []).length > 1 ? '<span class="chip chip-ok">IDLE · ready / finished</span>' : '<span class="chip chip-mute">IDLE</span>');
+  logInto($('nLog'));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -654,10 +642,13 @@ function renderArm() {
   const v = vla(), ep = v.episode || {}, c = v.compute || {}, c2 = ctl();
   const stc = { running: 'chip-run', moving_carry: 'chip-run', done: 'chip-ok', failed: 'chip-bad', canceled: 'chip-mute', idle: 'chip-mute' }[ep.state] || 'chip-mute';
   $('epState').innerHTML = `<span class="chip ${stc}">${esc((ep.state || (S.robot.vla.ok ? 'idle' : 'offline')).toUpperCase())}</span>`;
-  const kv = [['Object', cap(nice(ep.object_class)) || '–'], ['Instruction', ep.instruction || '–'], ['Chunks', fmt(ep.chunks)], ['Elapsed', ep.elapsed_s != null ? fmt(ep.elapsed_s, 1) + ' s' : '–'],
+  const maxChunks = (v.models && v.models.params && v.models.params.max_chunks) || null;
+  const curChunk = ep.chunks || 0;
+  const kv = [['Object', cap(nice(ep.object_class)) || '–'], ['Instruction', ep.instruction || '–'], ['Chunk', maxChunks ? `${curChunk} / ${maxChunks}` : fmt(curChunk)], ['Elapsed', ep.elapsed_s != null ? fmt(ep.elapsed_s, 1) + ' s' : '–'],
     ['Chunk rate', c.chunk_hz ? fmt(c.chunk_hz, 1) + ' Hz' : '–'], ['Chunk gap', c.last_chunk_gap_ms ? fmt(c.last_chunk_gap_ms) + ' ms' : '–'], ['Image age', c.last_image_age_ms ? fmt(c.last_image_age_ms) + ' ms' : '–'], ['Result', ep.reason || ep.outcome || '–']];
   $('epKv').innerHTML = `<dl class="kv">${kv.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x)}</dd>`).join('')}</dl>`;
-  $('chunkBar').innerHTML = Array.from({ length: Math.min(60, ep.chunks || 0) }, () => '<i></i>').join('');
+  const totalSlots = Math.min(60, Math.max(curChunk, maxChunks || 0));
+  $('chunkBar').innerHTML = Array.from({ length: totalSlots }, (_, i) => `<i${i < curChunk ? ' class="on"' : ''}></i>`).join('');
   const models = (v.models && v.models.models) || [];
   const sel = $('modelSel');
   const opts = models.map((m) => (typeof m === 'string' ? { id: m, label: m } : { id: m.id || m.name, label: m.label || m.id || m.name }));
@@ -666,7 +657,12 @@ function renderArm() {
     sel.innerHTML = opts.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('') || '<option>no models</option>';
     if (v.models && v.models.active) sel.value = v.models.active;
   }
-  $('modelInfo').textContent = v.models ? `Active: ${v.models.active || 'none'}${v.models.switching ? ' · switching…' : ''}${v.models.error ? ' · ' + v.models.error : ''}` : 'VLA page offline';
+  const mcIn = $('maxChunksIn');
+  if (maxChunks && document.activeElement !== mcIn && mcIn.dataset.synced !== String(maxChunks)) {
+    mcIn.dataset.synced = String(maxChunks);
+    mcIn.value = maxChunks;
+  }
+  $('modelInfo').textContent = v.models ? `Active: ${v.models.active || 'none'}${maxChunks ? ` · max chunks: ${maxChunks}` : ''}${v.models.switching ? ' · switching…' : ''}${v.models.error ? ' · ' + v.models.error : ''}` : 'VLA page offline';
   const j = v.joints_deg || agent().joints_deg || [];
   $('joints').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => `<div><b>${fmt(j[i], 1)}°</b><span>J${i + 1}</span></div>`).join('') + `<div><b>${fmt(v.gripper ?? agent().gripper, 2)}</b><span>Grip</span></div>`;
   const dis = autoRun() || c2.busy;
@@ -680,7 +676,12 @@ function renderArm() {
     });
   }
 }
-$('modelLoad').addEventListener('click', () => api('/vla/api/model', { model: $('modelSel').value }));
+$('modelLoad').addEventListener('click', () => api('/vla/api/model', { model: $('modelSel').value, max_chunks: parseInt($('maxChunksIn').value, 10) || 12 }));
+$('applyChunks').addEventListener('click', () => {
+  const model = (vla().models && vla().models.active) || $('modelSel').value;
+  const max_chunks = Math.max(1, parseInt($('maxChunksIn').value, 10) || 12);
+  api('/vla/api/model', { model, max_chunks }).then((r) => { if (r.ok) toast(`Max chunks set to ${max_chunks}`); });
+});
 
 // ---------------------------------------------------------------------------------------------
 // DASHBOARD tab

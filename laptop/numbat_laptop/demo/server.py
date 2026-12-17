@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import os
 import re
 import threading
 import time
@@ -53,8 +54,10 @@ class VoiceEngine:
                 from ..ptt_server import make_faster_whisper_transcriber
 
                 model, compute, _, _ = speech_model_from_config(self.config_dir)
-                self._fn = make_faster_whisper_transcriber(model, compute)
-                self.model, self.error = model, ""
+                override = os.environ.get("NUMBAT_WHISPER_MODEL", "").strip()
+                target = override or model
+                self._fn = make_faster_whisper_transcriber(target, compute)
+                self.model, self.error = (Path(override).name if override else model), ""
                 return True
             except Exception as exc:  # noqa: BLE001 - missing package / model shows on the page
                 self.error = f"Whisper not available: {exc}"
@@ -168,6 +171,13 @@ class App:
 
     def start(self) -> None:
         self.link.start_polling()
+        if self.fake and not self.ctl.log:
+            self.ctl.note("Connected to robot (FAKE mode) · arena map loaded", mode="auto")
+            self.ctl.note("YOLO detected 6 objects on the map (2 screwdrivers, 2 glue sticks, 1 eraser, 1 cube)", mode="auto")
+            self.ctl.note("VLA pick model smolvla-v2-trt ready on Jetson", mode="auto")
+            self.ctl.note("System idle — hold mic button or press Space to issue a voice command")
+        elif not self.ctl.log:
+            self.ctl.note("Mission Control started — connecting to live robot services")
         threading.Thread(target=self.telemetry.run, args=(self.stop,), daemon=True, name="telemetry").start()
         if self.voice.enabled:
             threading.Thread(target=self.voice.load, daemon=True, name="whisper-load").start()
