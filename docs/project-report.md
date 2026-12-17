@@ -127,3 +127,11 @@ Live on-robot evaluation across **320 physical pick trials** (20 glue stick + 20
 2. **Pruning works on ACT (`65.0%`), but breaks SmolVLA (`2.5–7.5%`):** Cutting 20% of FFN channels only slightly reduced ACT's pick rate, whereas SmolVLA's flow-matching action expert lost spatial precision even after knowledge distillation.
 3. **5–7 flow steps beat 3 steps on real picks (`47.5%` vs. `37.5%`):** Although `smolvla-v2-3-steps` had the lowest offline validation MAE (`1.30°`), it under-converged on real objects and exited early twice on glue sticks.
 4. **Simulation (`0/40`) did not transfer:** All simulated runs failed to pick, confirming that real wrist-camera demonstrations and on-robot testing were essential.
+
+---
+
+## 5. Mission Control, Release Skill & Full-Pipeline Integration
+
+- **Mission Control web dashboard polish:** Compacted the layout (`tools/demo/static/` & `laptop/numbat_laptop/demo/`), unified live logs, exposed voice/button commands, added live chunk progress and configurable `max_chunks`, fixed the model selector, and improved carry-pose and secure-grip reliability.
+- **Release skill fix (`tools/demo/robot_agent.py`):** Diagnosed that sending a `1.5 s` target delay combined with `arm_driver`'s `3.0°` / `8.0 s` completion check collided with myCobot servo sag under gravity (`3.2–4.9°` steady-state error on the forward-down pose). Added `wait_settled(...)` (`6.0°` tolerance or `< 0.5°` motion over `0.6 s` after `1.2 s`), immediate dispatch (`duration_s=0.0`), `2.2 s` gripper-open wait, and a 3-attempt `carry()` retry; verified **3/3 live releases** on the first carry attempt.
+- **Full-pipeline bring-up on Jetson 8 GB:** Ran `numbat-nav-live` (`:8888`, wired directly to GPU TensorRT FP16 YOLO `:8895` at `~23 ms/frame`) alongside `act-v2-baseline` (`:8892`/`:5571`), `robot_agent.py` (`:8893`), `numbat-wrist-cam`, and `numbat-drivers` with **`1.4 GiB` available RAM**, and raised `free_m2` in `tools/live_nav/arena_geometry.py` from `11.0` to `16.0 m²` so complete 24/24-sector arena scans lock cleanly before driving.

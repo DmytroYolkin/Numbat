@@ -35,7 +35,7 @@ def map_quality(grid, res):
         sectors = int(np.count_nonzero(np.histogram(angles, 24, (-math.pi, math.pi))[0] >= 2))
     # A single scan, scattered returns or just one wall cannot define this arena.
     return dict(free_m2=round(floor, 2), wall_cells=len(walls), wall_sectors=sectors,
-                ready=bool(5.5 <= floor <= 11.0 and len(walls) * res >= 5.0 and sectors >= 20))
+                ready=bool(5.5 <= floor <= 16.0 and len(walls) * res >= 5.0 and sectors >= 20))
 
 
 @dataclass(frozen=True)

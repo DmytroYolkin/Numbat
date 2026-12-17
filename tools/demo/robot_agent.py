@@ -353,6 +353,23 @@ def run(args: argparse.Namespace) -> int:
                 time_from_start=Duration(sec=sec, nanosec=int((duration_s - sec) * 1e9)))]
             self.pub.publish(traj)
 
+        def send_path(self, qs: Sequence[Sequence[float]], grip: float, step_s: float = 0.35) -> None:
+            if not qs:
+                return
+            traj = JointTrajectory()
+            traj.joint_names = list(JOINT_NAMES) + ["gripper"]
+            g_val = float(max(0.0, min(1.0, grip)))
+            points = []
+            for idx, q in enumerate(qs):
+                t = (idx + 1) * step_s
+                sec = int(t)
+                points.append(JointTrajectoryPoint(
+                    positions=[float(v) for v in q] + [g_val],
+                    time_from_start=Duration(sec=sec, nanosec=int((t - sec) * 1e9)),
+                ))
+            traj.points = points
+            self.pub.publish(traj)
+
         def wait_pose(self, q: Sequence[float], timeout_s: float = 6.0, tol_deg: float = 3.0) -> bool:
             t0 = time.time()
             while time.time() - t0 < timeout_s:
@@ -364,6 +381,40 @@ def run(args: argparse.Namespace) -> int:
                     return True
                 time.sleep(0.05)
             return False
+
+        def wait_settled(
+            self,
+            q_start: Sequence[float],
+            q_goal: Sequence[float],
+            timeout_s: float = 5.0,
+            tol_deg: float = 6.0,
+        ) -> tuple[bool, float, float]:
+            t0 = time.time()
+            last_cur: list[float] | None = None
+            still_since: float | None = None
+            err_deg = 999.0
+            moved_deg = 0.0
+            while time.time() - t0 < timeout_s:
+                if self.stop_flag.is_set():
+                    return False, err_deg, moved_deg
+                with self.lock:
+                    cur = list(self.joints) if self.joints else None
+                if cur:
+                    err_deg = max(abs(math.degrees(a - b)) for a, b in zip(cur, q_goal))
+                    moved_deg = max(abs(math.degrees(a - b)) for a, b in zip(cur, q_start))
+                    if err_deg <= tol_deg:
+                        return True, err_deg, moved_deg
+                    now = time.time()
+                    if last_cur is not None and max(abs(math.degrees(a - b)) for a, b in zip(cur, last_cur)) < 0.5:
+                        if still_since is None:
+                            still_since = now
+                        elif (now - t0) >= 1.2 and moved_deg >= 3.0 and (now - still_since) >= 0.6:
+                            return True, err_deg, moved_deg
+                    else:
+                        still_since = None
+                    last_cur = cur
+                time.sleep(0.05)
+            return False, err_deg, moved_deg
 
         def hold(self) -> None:
             with self.lock:
@@ -381,15 +432,22 @@ def run(args: argparse.Namespace) -> int:
             q, g = self.current()
             fk = kin.tcp_in_base_footprint
             path = plan_cartesian(fk, q, delta, limits)
-            for wp in path:
+            if not path:
+                return
+            if self.stop_flag.is_set():
+                raise InterruptedError("stopped")
+            q1 = path[-1]
+            q0_deg = [round(math.degrees(x), 1) for x in q]
+            q1_deg = [round(math.degrees(x), 1) for x in q1]
+            print(f"[release] move_cartesian q0={q0_deg} -> q1={q1_deg} (delta={list(delta)})", flush=True)
+            self.send(q1, g if grip is None else grip, 0.0)
+            ok, err_deg, moved_deg = self.wait_settled(q, q1, timeout_s=6.0, tol_deg=6.0)
+            print(f"[release] settled ok={ok} moved={moved_deg:.1f}deg err={err_deg:.1f}deg", flush=True)
+            if not ok and moved_deg < 2.0:
                 if self.stop_flag.is_set():
                     raise InterruptedError("stopped")
-                self.send(wp, g if grip is None else grip, 0.35)
-                time.sleep(0.3)
-            if path and not self.wait_pose(path[-1]):
-                if self.stop_flag.is_set():
-                    raise InterruptedError("stopped")
-                raise RuntimeError("arm did not reach the forward pose")
+                raise RuntimeError(f"arm did not move to forward pose (moved {moved_deg:.1f} deg, err {err_deg:.1f} deg)")
+            time.sleep(0.5)
 
         def carry(self) -> bool:
             if not self.carry_cli.wait_for_service(timeout_sec=2.0):
@@ -413,14 +471,25 @@ def run(args: argparse.Namespace) -> int:
                 self.move_cartesian([forward_m, 0.0, -drop_m])
                 setm("running", "Opening gripper")
                 q, _ = self.current()
-                self.send(q, open_value, 0.6)
+                self.send(q, open_value, 0.0)
+                print(f"[release] gripper open sent (value={open_value})", flush=True)
                 t0 = time.time()
-                while time.time() - t0 < 1.2:
+                while time.time() - t0 < 2.2:
                     if self.stop_flag.is_set():
                         raise InterruptedError("stopped")
                     time.sleep(0.05)
                 setm("running", "Back to carry pose")
-                if not self.carry():
+                ok = False
+                for attempt in range(3):
+                    if self.stop_flag.is_set():
+                        raise InterruptedError("stopped")
+                    print(f"[release] carry attempt {attempt + 1}/3", flush=True)
+                    if self.carry():
+                        ok = True
+                        break
+                    if attempt < 2:
+                        time.sleep(1.0)
+                if not ok:
                     raise RuntimeError("carry pose not reached")
                 setm("done", f"Released {forward_m * 100:.1f} cm forward")
             except InterruptedError:
