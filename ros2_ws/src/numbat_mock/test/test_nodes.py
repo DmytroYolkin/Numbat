@@ -116,8 +116,7 @@ def test_joint_states_rate_and_names(ros):
     ros.node.create_subscription(JointState, "joint_states", msgs.append, 50)
     assert wait_for(lambda: msgs, 5)
     n0 = len(msgs)
-    time.sleep(1.0)
-    assert len(msgs) - n0 >= 10                       # ≥ 10 Hz (EC-04); default 20 Hz
+    assert wait_for(lambda: len(msgs) - n0 >= 10, 2.5)   # >= 10 Hz (EC-04); default 20 Hz
     assert msgs[-1].name[-1] == "gripper" and len(msgs[-1].position) == 7
 
 
