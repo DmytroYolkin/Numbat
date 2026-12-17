@@ -2,128 +2,95 @@
 
 Self-contained live arena mapping, YOLO-seg object memory, AprilTag station docking (`ID 0 = home`, `ID 1..4 = box_1..4`), and deadman-safe web teleop (`http://<robot-ip>:8888`) developed during the **2026-12-15** robot session (Part of `#203`).
 
-## Files
+## What runs on the Jetson
 
-| File | Purpose |
-|---|---|
-| `imu_odom_relay.py` | Fuses `76 Hz` `/imu.orientation` yaw (`0.00°` drift) with `/odom` `linear.x` into `50 Hz` `/odom_imu` + TF `odom_imu -> base_footprint_imu -> base_link_imu -> {laser, camera_link}` (replaces `robot_frames.launch.py`, eliminating `44°+` skid-steer wheel-odom yaw drift). |
-| `scan_relay_fixed.py` | Rotates `/limo/scan` `180°` into `laser` (`th_raw = wrap(th_out + pi)`, preserving CCW since `ydlidar.yaml` already sets `reversion: true, inverted: true`), resamples to fixed `N = 720` beams, masks rear arm self-hits, and clamps stale USB scan timestamps. |
-| `slam_clean.yaml` | Tuned `slam_toolbox` online async parameters for the 3 × 3 m arena (`odom_frame: odom_imu`, `base_frame: base_footprint_imu`, `do_loop_closing: false` to prevent symmetric 90°-corner false loop closures, `angle_variance_penalty: 1.5`, `min_pass_through: 4`). |
-| `frozen_loc.launch.py` | Launches `map_server`, `amcl` (`odom_imu` / `base_footprint_imu`, `alpha1/2: 0.05`), and `lifecycle_manager_localization` onto `/tmp/frozen_arena_map.yaml`. |
-| `jetson_yolo_trt_server.py` | Host-side TensorRT 8.5 FP16 YOLO26n-seg HTTP server (`127.0.0.1:8895`, `480×640`, `~22 ms` round-trip, class-agnostic NMS). |
-| `numbat_live_dashboard.py` | Unified web UI (`:8888`): deadman teleop, live YOLO26n-seg + AprilTag (`50 mm`) + depth/pinhole-floor overlay, one-click `Scan Map (360°)` + `Lock Map`, 2D A* floor-item obstacle-avoiding planner (`0.20 m` keep-out + `Avoid floor items` toggle), cross-class `<13 cm` deduplication, 3D floor/size false-positive filtering, direct live-camera docking, `5–10 cm` (`7 cm` default) odom-tracked item stopping, `~10 cm` box stopping, and back-in Home parking. |
-| `make_apriltags_boxes_4x4.py` | Generates the 2-page 1:1 A4 PDF with `50 × 50 mm` `tag36h11` tags (`4×` per box `1..4` + `1×` Home `0`) and verifies all 17 tags with OpenCV. |
+1. The driver container publishes wheel velocity, IMU orientation, raw LiDAR and registered Orbbec depth and RGB. Keep ROS domain 2. The live image uses the default middleware.
+2. `imu_odom_relay.py` combines IMU yaw and wheel forward speed into `/odom_imu` and the sensor transforms. It stops sending transforms when either input drops out. `scan_relay_fixed.py` rotates the already counterclockwise scan by 180°, masks arm returns, resamples to 720 beams and drops stale messages.
+3. `slam_clean.yaml` configures SLAM Toolbox. The heading check must admit in-place rotations. During a scan the dashboard measures signed IMU rotation, pauses at 45° intervals and collects stationary object and tag observations.
+4. Locking saves the occupancy grid and starts the map server and AMCL through `frozen_loc.launch.py`. The dashboard uses its own A* path follower for clicked goals and docking approaches. The Jetson bring-up does not launch a full Nav2 planner.
+5. The host TensorRT server provides boxes from the 480×640 YOLO segmentation model. The dashboard samples registered depth inside those boxes. AprilTags use 50 mm markers. `make_apriltags_boxes_4x4.py` generates print sheets.
 
-## Hardware Root Causes Found & Verified Live (2026-12-15 & 2026-12-16)
+## Operating the live dashboard
 
-1. **YDLidar `/limo/scan` is already CCW (`reversion: true, inverted: true` in `ydlidar.yaml`), rotated `180°`:**
-   - Live stationary camera-vs-LiDAR cardboard wall fit (`2026-12-16` on `10.32.4.57`): depth camera `+6.99°` (`1.526 m`) vs `/scan` pure `180°` rotation (`th_raw = wrap(th_out + pi)`) `+2.07°` (`1.509 m`). Mirroring (`pi - th_out`) inverted the wall tilt sign and spun live walls by `2θ` during turns.
-2. **`limo_base` wheel-odom skid-steer yaw drift (`44.1°` discrepancy vs `0.000°` `/imu` drift):**
-   - Solved by `imu_odom_relay.py`, which fuses `76 Hz` `/imu.orientation` yaw with `/odom` `linear.x` into `/odom_imu` (`odom_imu -> base_footprint_imu`).
-3. **Symmetric 3×3 m square arena false SLAM loop closures:**
-   - Disabling `do_loop_closing: false` in `slam_clean.yaml` eliminated `~68°` corner-to-corner diamond/pentagon map distortions when driving in `MAPPING` mode.
-4. **Orbbec `< 0.42 m` depth blind zone & YOLO 3D physical filtering:**
-   - Item docking tracks the last valid Orbbec depth + exact `/odom_imu` displacement (with pinhole floor-plane ray fallback) to stop `5–10 cm` (`7 cm` default) from the front bumper, and filters YOLO detections by 3D floor height (`z ∈ [-0.09, +0.13] m`), physical bbox size (`<= 25 cm`), and cross-class `< 13 cm` voting.
-
-## Jetson Launch Command
-
-Assumes `numbat-drivers` (`ROS_DOMAIN_ID=2`) is already up and `yolo26n-seg-opt_640_std.onnx` is at `/home/agilex/numbat_models/yolo26n-seg-opt_640_std.onnx`.
-
-> [!IMPORTANT]
-> - Set **only** `-e ROS_DOMAIN_ID=2` (do **not** set `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`; `limo-lab:jazzy-cam` does not ship CycloneDDS).
-> - Pass `scan_in:=/unused_scan_topic` to `robot_frames.launch.py` (an empty `scan_in:=` fails ROS 2 launch argument parsing).
+Check `docker ps`, `curl -fsS localhost:8895/health` and `curl -fsS localhost:8888/state` on the robot first. The following command **replaces the live navigation container** and restarts the detector. It assumes `numbat-drivers` is running. Use it with the robot idle and preserve any needed map first.
 
 ```bash
-docker run -d --name numbat-nav-live --network host \
-  -e ROS_DOMAIN_ID=2 -e ROS_LOG_DIR=/home/agilex/friday-logs/ros \
-  -v /home/agilex:/home/agilex \
-  limo-lab:jazzy-cam bash -lc '
-    source /opt/ros/jazzy/setup.bash
-    source /home/agilex/numbat_build/nav/install/setup.bash
-    export PYTHONPATH=/home/agilex/numbat_build/pydeps:/home/agilex/Numbat/config:${PYTHONPATH:-}
-    cd /home/agilex/Numbat
-    LOG=/home/agilex/friday-logs/live-dash
-    mkdir -p "$LOG"
-    ros2 launch numbat_nav robot_frames.launch.py \
-      laser_xyz_yaw:="0.10 0.0 0.16 0.0" \
-      camera_xyz_rpy:="0.10 0.0 0.174 0.0 -0.038 0.0" \
-      scan_in:=/unused_scan_topic > "$LOG/frames.log" 2>&1 &
-    python3 -u tools/live_nav/scan_relay_fixed.py > "$LOG/scan_relay.log" 2>&1 &
-    ros2 launch numbat_nav nav2.launch.py launch_localization:=false \
-      map:=/home/agilex/Numbat/ros2_ws/src/numbat_nav/maps/arena_2026-12-11.yaml \
-      odom_topic:=/odom cmd_vel_out:=cmd_vel_auto > "$LOG/nav2.log" 2>&1 &
-    ros2 launch numbat_target_memory objects_on_map.launch.py \
-      backend:=onnx weights:=/home/agilex/numbat_models/yolo26n-seg-opt_640_std.onnx \
-      rviz:=false > "$LOG/objects.log" 2>&1 &
-    exec python3 -u tools/live_nav/numbat_live_dashboard.py --port 8888 --tag-size-m 0.050 > "$LOG/dash.log" 2>&1
-  '
+bash /home/agilex/Numbat-live-nav/tools/live_nav/jetson_up.sh
 ```
 
-## First 30-Second Verification Checklist (Before Autonomous Driving)
+Open the dashboard on port 8888. Before a supervised scan, verify the arm is stowed, there is room to turn and the operator can stop the robot. Use **Scan Map (360°)**. After the scan, compare the live laser points against the mapped walls and check the remembered targets. A locked map indicates structural coverage and AMCL startup. It does not certify geometric accuracy.
 
-On the final stationary check right before the robot was returned (`2026-12-15`), `/scan` showed constant `720` beams, `0` unmasked rear self-hits, `0.3 cm` perpendicular wall agreement (`1.427 m` LiDAR vs `1.430 m` camera), crisp SLAM walls, and zero errors in logs — **however**, the `±25°` linear wall-normal fit on that second robot pose reported `-12.61°` (LiDAR) vs `+2.67°` (camera), and the robot was disconnected before point-by-point inspection completed.
+For the 3 m arena, `map_quality` requires 5.5–11 m² of connected observed floor, occupied cells totalling at least 5 m at grid resolution and outer wall returns in at least 20 of 24 angular sectors. Each sector needs at least two cells over 1 m from the floor centroid. These thresholds assume this arena size. Unknown cells, map boundaries and obstacles block planning. The default planning clearances are 21 cm for walls and 25 cm for remembered items, measured from the chassis centre. The dashboard rejects blocked goals and checks position and heading before claiming arrival.
 
-Before running `Scan Map (360°)` or docking tomorrow:
-1. Run this read-only point-by-point check inside `numbat-nav-live` facing a flat cardboard wall:
-   ```bash
-   docker exec numbat-nav-live bash -c 'source /opt/ros/jazzy/setup.bash && python3 - << "PY"
-   import math, time, numpy as np, rclpy
-   from rclpy.node import Node
-   from rclpy.qos import qos_profile_sensor_data
-   from sensor_msgs.msg import LaserScan, Image, CameraInfo
-   from cv_bridge import CvBridge
-   rclpy.init(); n = Node("chk_pts"); br = CvBridge(); scans, deps, infos = [], [], []
-   n.create_subscription(LaserScan, "/scan", lambda m: scans.append(m), qos_profile_sensor_data)
-   n.create_subscription(Image, "/camera/depth/image_raw", lambda m: deps.append(m), qos_profile_sensor_data)
-   n.create_subscription(CameraInfo, "/camera/color/camera_info", lambda m: infos.append(m), qos_profile_sensor_data)
-   t0 = time.time()
-   while time.time() - t0 < 3.5 and (len(scans) < 2 or not deps or not infos): rclpy.spin_once(n, timeout_sec=0.05)
-   s = scans[-1]; angs = s.angle_min + np.arange(len(s.ranges)) * s.angle_increment; rngs = np.array(s.ranges, dtype=np.float64)
-   for d in [-20, -10, 0, 10, 20]:
-       m = (np.abs(angs - math.radians(d)) < math.radians(2)) & (rngs > 0.4) & (rngs < 3.0)
-       if m.any(): r = np.median(rngs[m]); print(f"SCAN {d:+3d}deg: x={r*math.cos(math.radians(d))+0.1:.3f}, y={r*math.sin(math.radians(d)):+.3f}")
-   K = np.array(infos[-1].k).reshape(3,3); fx, cx = K[0,0], K[0,2]
-   dep = br.imgmsg_to_cv2(deps[-1], desired_encoding="passthrough").astype(np.float32)
-   if deps[-1].encoding == "16UC1": dep *= 0.001
-   for u in range(80, 561, 80):
-       v = dep[90:180, u]; v = v[(v > 0.4) & (v < 3.0) & np.isfinite(v)]
-       if len(v): z = float(np.median(v)); y = -(u - cx) * z / fx; print(f"CAM  u={u:3d}: x={z+0.1:.3f}, y={y:+.3f}")
-   n.destroy_node(); rclpy.shutdown()
-   PY'
-   ```
-2. Open `http://<robot-ip>:8888` and do one slow manual `+45°` turn (`↺`) while watching the red LiDAR dots on the map: confirm they stay locked onto the black SLAM walls without rotating in the opposite direction.
-3. Once confirmed, run `Scan Map (360°)` (auto-locks to static AMCL map) and test `Go to box_1..4`, `Go to item`, and `Park at home (back-in)`.
+### Distances
 
-## One-Command Jetson Bring-Up (with GPU TensorRT FP16 YOLO)
+The overlay and `yolo_dets[].depth_m` report optical-axis Z. The dashboard also shows `bumper_m`, the forward component relative to the front bumper, using a 6.1 cm setback from the bumper to the camera. This is not the Euclidean range or necessarily the distance to the object's nearest edge.
 
-Running `640×640` ONNX on CPU inside the container took `~420 ms` (`~2 FPS`), causing YOLO boxes to lag behind turns. Use `jetson_up.sh` on the Jetson host (with `numbat-drivers` already up) to:
-1. Download `yolo26n-seg-opt_480x640_std.onnx` (from Release `yolo26n-seg-v1`) if missing.
-2. Compile `yolo26n-seg-opt_480x640_fp16.engine` via `tools/build_trt_engine.sh` (one-time ~60s build, cached).
-3. Start `jetson_yolo_trt_server.py` (`127.0.0.1:8895`, TensorRT 8.5 FP16 + class-agnostic NMS, `~15–25 ms` GPU inference) and pass `--yolo-trt-url http://127.0.0.1:8895/infer` to the dashboard (with automatic fallback to `480×640` CPU ONNX if TRT is unavailable).
+* `depth` uses a registered depth frame within 45 ms of the source RGB timestamp, with sufficient valid pixels and local support.
+* `floor` estimates range from the bottom of the detection, a camera height of 17.4 cm and mount pitch of −0.038 rad. This assumes a level floor and a visible contact point. Near the Orbbec blind zone the estimate can differ by several centimetres.
+* `unavailable` means neither method yielded usable geometry. A clipped lower edge alone cannot provide a reliable range.
+
+Check `depth_skew_ms`, `scan_age_s`, `imu_age_s`, `odom_age_s`, `pose_age_s` and `front_scan_m` in `/state`. Confirm target identity and position before docking. Confirmed object memory persists until cleared. Moved objects and ambiguous classes can leave incorrect markers.
+
+### AprilTag box approaches
+
+Box buttons target an 8 cm gap between the front bumper and the plane of the 50 mm tag. The item-gap selector applies to floor objects only. The camera overlay and `visible_tags[].bumper_m` show forward distance from the bumper. The retained `dist_m` field is the camera-to-tag slant range. A last sighting can be stale once a marker leaves the image.
+
+A box approach slows within 40 cm. When a low marker drops out of view, the robot pauses, checks at least three recent aligned observations and subtracts measured wheel travel since each image. The final straight approach is limited to 22 cm at 5.5 cm/s and retains the front LiDAR stop. Missing or inconsistent ranges can stop the job early. The final reported gap is an estimate because the marker can be outside the camera view. It assumes the box stays still and the tag is flush with the front face. Check actual spacing with a ruler before using the arm.
+
+A second request for the same box holds position while odometry is within 1.5 cm and 0.06 rad of the stop. A nearby box without a clear visual approach also produces a hold. Home uses a separate back-in routine.
+
+### Localization and short goals
+
+AMCL receives the stationary lock pose with a 2 cm position standard deviation and 2° yaw standard deviation. Use a fresh map if the chassis was moved while tracking was offline. The dashboard exposes the map estimate as `pose` and wheel/IMU odometry as `odom_pose`. They have different origins. Compare *changes* in pose after rotating into a common frame.
+
+For a map goal reachable in a single direct leg (up to 90 cm), the controller anchors the odometry at departure and uses it to drive within 1.2 cm of the requested position. It stops if the two estimates diverge by over 8 cm or 0.20 rad during translation. The final map check still requires a position error at most 6.5 cm and heading error below 0.10 rad. Multi-leg routes and docking retain their own tolerances.
+
+On this Jetson, a fresh start through `jetson_up.sh` applies a −9.3° correction when rotating raw scan bearings into the chassis frame. The simulator uses zero. Override `NUMBAT_SCAN_YAW_DEG` before a fresh start if the sensor is remounted or recalibrated. A resumed map uses the original `scan_yaw_deg` from its saved state, defaulting to zero for legacy snapshots. A dashboard map reset alone does not restart the relay.
+
+### Resume after a stationary software update
+
+For a deliberate restart only, preserve `/tmp/frozen_arena_map.yaml` and its sibling `frozen_arena_map.pgm` from the container, plus the matching idle, locked `/state` as `state.json` in one host directory under `/home/agilex`. Set `NUMBAT_RESUME_DIR` to that directory for the bring-up command. This restores the saved pose and targets and starts AMCL. Use only if the chassis and arena stayed in place. Omit the variable for a new session. Check the live LiDAR overlay after localization.
+
+## Verification
 
 ```bash
-bash tools/live_nav/jetson_up.sh
+python3 -m unittest discover -s tools/live_nav -p 'test_*.py'   # needs NumPy and OpenCV
+bash tools/live_nav/sim_up.sh --e2e                            # Docker, numbat-dev:jazzy
+bash tools/live_nav/sim_up.sh                                  # interactive simulator
 ```
 
-## Local ROS 2 Hardware-in-the-Loop Simulator (`numbat-dev:jazzy`)
+The automated ROS 2 simulation runs without an external network. It checks wall geometry, map coverage, five AprilTags, six floor items, a direct 50 cm goal checked against simulator ground truth, a map-goal round trip around an eraser, out-of-bounds rejection, 5–10 cm box stops, a repeated Box 2 request, duplicate-item approaches, E-STOP recovery, Home parking and departure. The simulator supplies synthetic detections and does not model every physical slip, timing error or occlusion.
 
-To test mapping, `Scan Map (360°)`, `Lock Map`, and docking locally without the physical robot (`sim_limo_arena.py` reproduces the 3.00 × 3.025 m uneven walls, mirrored + 180° YDLidar, `0.1°`/tick `limo_base` IMU deadband, Orbbec depth blind zone `< 0.30 m`, and `50 mm` `tag36h11` markers):
+## 16 December physical check
 
-```bash
-bash tools/live_nav/sim_up.sh          # interactive UI at http://localhost:8888
-bash tools/live_nav/sim_up.sh --e2e    # automated 9-test E2E stress suite
-```
+The prior frozen map had only 0.69 m² of connected floor and 22 occupied cells. The old simulation also accepted a map without occupied cells. Enabling precise heading checks, sampling at 0.10 rad and lowering the pass-through threshold to 2 produced a complete perimeter during one supervised turn. The new physical map had 9.98 m² of connected floor, 862 occupied cells and 24/24 populated wall sectors. Four tag IDs (0, 1, 2, 4) and seven item tracks were recorded. These counts describe the observations, not a ground-truth inventory.
 
-**Verified 9/9 E2E stress-test results (2026-12-15, `wall_hits=0`, `item_hits=[0,0,0,0,0,0]`):**
-- **Test 1 (LiDAR un-mirroring & wall-normal alignment):** `720` beams, `0` unmasked rear self-hits, `lidar_norm = -11.46°` vs `cam_norm = -11.47°` (`diff = 0.00°`, `perp_diff = 0.08 cm`).
-- **Test 2 (`Scan Map 360°` + `Auto-Lock`):** `120 × 121` (`3.00 × 3.025 m`) static AMCL map locked, all 5 AprilTags (`0..4`) and all 6 floor items confirmed, zero `LaserRangeScan` errors.
-- **Test 3 (`Go to box_1`, avoiding blocking `eraser #1`):** `bumper_dist = 0.079 m`, `heading_err = 5.3°`, `min_item_clear = 0.168 m`, `0` collisions.
-- **Test 4 (`Go to box_2` diagonal, avoiding `eraser #2`):** `bumper_dist = 0.086 m`, `heading_err = 5.0°`, `min_item_clear = 0.084 m`, `0` collisions.
-- **Test 5 (`Go to item: screwdriver #1`, `gap_m = 0.10`):** `bumper_dist = 0.117 m` (target `0.10 m`), `0` collisions.
-- **Test 6 (`Go to item: screwdriver #2`, duplicate class, `gap_m = 0.15`):** `bumper_dist = 0.157 m` (target `0.15 m`), `dist_to_sd1 = 1.404 m`, `0` collisions.
-- **Test 7 (Mid-dock E-STOP + Rejection + Clear Stop + Re-dock `box_4`):** instant E-STOP halt, command rejection while stopped, clean recovery to `box_4` (`bumper_dist = 0.143 m`, `heading_err = 5.0°`, `0` collisions).
-- **Test 8 (`Park at home` back-in, avoiding blocking `glue_stick`):** `rear_bumper_dist = 0.111 m`, `yaw = +16.3°` (wall-normal aligned), `0` collisions.
-- **Test 9 (Home departure → `small_block`, `gap_m = 0.15`):** `bumper_dist = 0.162 m` (target `0.15 m`), `0` collisions (`min_wall_m = 0.042 m`, item min clearances `0.076–0.222 m`).
+There is still wall distortion. In a stationary snapshot after locking, the median distance from plotted scan points to the nearest occupied cell centre was 5.6 cm and the 90th percentile was 18.9 cm. The final mapped yaw differed from the start by about 9°. Do not infer physical docking accuracy from the simulator. Physical docking remains untested.
+
+### Supervised 50 cm repeat
+
+The first drive stopped early because the controller counted a change in the map-to-odometry transform as forward progress. After repositioning, the repeat used the same relative goal (+50 cm along map X, final yaw zero) with the tighter AMCL initialization and anchored controller. Both drives used the same frozen map and original scan calibration.
+
+| Estimate | First drive | Repeat |
+| --- | ---: | ---: |
+| Map displacement | 47.4 cm | 49.4 cm |
+| Integrated sampled velocity and yaw rate | 33.9 cm | 51.0 cm |
+| Wheel/IMU endpoint displacement | unavailable | 50.6 cm |
+| Stationary LiDAR scan registration | 34.1 cm | 51.1 cm |
+| Front range decrease | 34.5 cm | 51.2 cm |
+
+Run `python3 tools/live_nav/analyze_goal.py outputs/live-nav-20261216/physical-goal-*.json` on the local logs. The script aligns the stationary scans using robust point-to-line registration initialized from integrated velocities. The front range also depends on heading and which surface reflects the beam. These are sensor estimates without an external tape measurement.
+
+After the repeat, a stationary comparison of ten raw scans against camera depth across ±20° gave a 9.5° wall-normal mismatch. Replaying those scans with the new correction reduced the difference to 1.0°. The two 50 cm runs used the original scan calibration.
+
+### Calibrated scan and supervised 80 cm waypoint
+
+The next fresh start used −9.3°. A stationary ±20° wall fit gave 2.13° from LiDAR and 2.47° from the camera. The new scan locked with 9.83 m² of connected floor, 850 occupied cells, 24/24 populated wall sectors, eight floor tracks and tags 0, 1, 2 and 4. Scan registration and the IMU both returned within 1° of the original heading. The mapped heading changed by −10.6°, so the resulting map still has distortion.
+
+For the 80 cm waypoint toward Box 2, wheel/IMU displacement was 80.9 cm, LiDAR scan registration gave 81.3 cm and the map reported 87.3 cm. An external test monitor cancelled the final turn when mapped X displacement exceeded 86.5 cm. The final mapped heading was 9.4° short of the target. No physical docking command followed. Box 2 was still visible at an estimated 31 cm from the bumper with no valid registered depth at the marker.
+
+In simulation, the measured bumper gaps for boxes 1, 2 and 4 were 8.7, 8.8 and 9.0 cm. The second Box 2 request held position. Physical confirmation of the close approach and repeat behavior remains outstanding.
 
 ## Overnight Colab YOLO Training (`colab_train_yolo26_seg.ipynb`)
 

@@ -28,11 +28,13 @@ def _setup(context, *args, **kwargs):
         "base_frame_id": "base_footprint_imu",
         "alpha1": 0.05,
         "alpha2": 0.05,
-        "alpha3": 0.20,
-        "alpha4": 0.20,
+        # Forward travel comes from measured wheel speed. Avoid injecting
+        # substantial translation noise during IMU-measured in-place turns.
+        "alpha3": 0.025,
+        "alpha4": 0.005,
         "max_beams": 180,
         "laser_max_range": 5.0,
-        "sigma_hit": 0.06,
+        "sigma_hit": 0.10,
         "update_min_d": 0.04,
         "update_min_a": 0.06,
         "min_particles": 800,

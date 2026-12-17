@@ -2,7 +2,7 @@
 # Launch the local ROS 2 Jazzy hardware-in-the-loop simulator + live_nav dashboard in Docker.
 # Usage:
 #   bash tools/live_nav/sim_up.sh          # interactive UI at http://localhost:8888 (Ctrl-C stops)
-#   bash tools/live_nav/sim_up.sh --e2e    # build (if needed), run all 5 automated E2E tests, and exit
+#   bash tools/live_nav/sim_up.sh --e2e    # build (if needed), run the automated E2E tests, and exit
 #   REBUILD=1 bash tools/live_nav/sim_up.sh --e2e
 set -euo pipefail
 
@@ -56,7 +56,7 @@ INNER_CMD='
 
 if [[ "$MODE" == "e2e" ]]; then
   echo "[sim_up] Running 9-test automated E2E stress suite..."
-  docker run --rm --name numbat-sim-test \
+  docker run --network none --rm --name numbat-sim-test \
     -v "$REPO_ROOT:/repo:ro" \
     -v numbat_sim_ws:/ws \
     -v /tmp:/tmp_host \
