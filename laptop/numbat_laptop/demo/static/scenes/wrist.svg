@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice"><defs>
+<filter id="wFloor" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency="0.008" numOctaves="2" seed="4" result="m"></feTurbulence>
+<feColorMatrix in="m" type="matrix" values="0 0 0 0 0.80  0 0 0 0 0.74  0 0 0 0 0.70  0.9 0 0 0 -0.35" result="blot"></feColorMatrix>
+<feTurbulence type="fractalNoise" baseFrequency="0.11" numOctaves="1" seed="12" result="n"></feTurbulence>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.20  0 0 0 0 0.19  0 0 0 0 0.21  26 0 0 0 -17.6" result="sp"></feColorMatrix>
+<feGaussianBlur in="sp" stdDeviation="0.8" result="spb"></feGaussianBlur>
+<feMerge><feMergeNode in="SourceGraphic"></feMergeNode><feMergeNode in="blot"></feMergeNode><feMergeNode in="spb"></feMergeNode></feMerge>
+</filter>
+<filter id="wShadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"></feGaussianBlur></filter>
+<filter id="wSoft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.2"></feGaussianBlur></filter>
+<linearGradient id="wHandle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9A5C"></stop><stop offset="0.35" stop-color="#F0621E"></stop><stop offset="1" stop-color="#B8420F"></stop></linearGradient>
+<linearGradient id="wGrip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3F48"></stop><stop offset="0.4" stop-color="#1B1E24"></stop><stop offset="1" stop-color="#0D0F12"></stop></linearGradient>
+<linearGradient id="wSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F6F8"></stop><stop offset="0.45" stop-color="#A9B1BC"></stop><stop offset="0.55" stop-color="#7E8794"></stop><stop offset="1" stop-color="#D3D8DE"></stop></linearGradient>
+<linearGradient id="wFinger" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#121722"></stop><stop offset="0.55" stop-color="#263044"></stop><stop offset="1" stop-color="#151B27"></stop></linearGradient>
+<linearGradient id="wPad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A45"></stop><stop offset="1" stop-color="#E2481A"></stop></linearGradient>
+<radialGradient id="wVig" cx="0.5" cy="0.55" r="0.75"><stop offset="0.55" stop-color="#000" stop-opacity="0"></stop><stop offset="1" stop-color="#000" stop-opacity="0.45"></stop></radialGradient>
+<radialGradient id="wLight" cx="0.45" cy="0.35" r="0.7"><stop offset="0" stop-color="#FFF8EE" stop-opacity="0.55"></stop><stop offset="1" stop-color="#FFF8EE" stop-opacity="0"></stop></radialGradient>
+</defs>
+<rect width="640" height="480" fill="#EFE8E2" filter="url(#wFloor)"></rect>
+<rect width="640" height="480" fill="url(#wLight)"></rect>
+<g transform="translate(95 -94) rotate(70 255 294)">
+<rect x="160" y="300" width="400" height="46" rx="20" fill="#000" opacity="0.32" filter="url(#wShadow)"></rect>
+<rect x="150" y="262" width="210" height="64" rx="30" fill="url(#wHandle)"></rect>
+<rect x="190" y="262" width="16" height="64" fill="url(#wGrip)"></rect>
+<rect x="226" y="262" width="16" height="64" fill="url(#wGrip)"></rect>
+<rect x="262" y="262" width="16" height="64" fill="url(#wGrip)"></rect>
+<rect x="298" y="262" width="16" height="64" fill="url(#wGrip)"></rect>
+<rect x="162" y="268" width="186" height="9" rx="4.5" fill="#FFFFFF" opacity="0.28"></rect>
+<rect x="356" y="276" width="30" height="36" rx="4" fill="url(#wSteel)"></rect>
+<rect x="386" y="284" width="190" height="20" fill="url(#wSteel)"></rect>
+<path d="M576 284 L608 290 L608 298 L576 304 Z" fill="url(#wSteel)"></path>
+</g>
+<g filter="url(#wSoft)">
+<path d="M120 -10 L282 -10 L292 190 Q288 222 258 226 L186 226 Q158 222 152 196 Z" fill="url(#wFinger)"></path>
+<path d="M160 200 Q166 222 192 226 L256 226 Q286 222 290 196 L292 176 Q262 200 224 202 Q186 202 160 182 Z" fill="url(#wPad)"></path>
+<path d="M418 -10 L580 -10 L548 196 Q542 222 514 226 L442 226 Q412 222 408 190 Z" fill="url(#wFinger)"></path>
+<path d="M410 196 Q414 222 444 226 L508 226 Q534 222 540 200 L540 182 Q514 202 476 202 Q438 202 408 176 Z" fill="url(#wPad)"></path>
+</g>
+<rect width="640" height="480" fill="url(#wVig)"></rect></svg>

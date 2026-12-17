@@ -20,12 +20,14 @@ numbat-ptt = "numbat_laptop.ptt_server:main"
 numbat-control = "numbat_laptop.control_server:main"
 numbat-speech-dataset = "numbat_laptop.speech_dataset:main"
 numbat-speech-bench = "numbat_laptop.speech_bench:main"
+numbat-demo = "numbat_laptop.demo.server:main"
 
 [tool.setuptools]
-packages = ["numbat_laptop"]
+packages = ["numbat_laptop", "numbat_laptop.demo"]
 
 [tool.setuptools.package-data]
 numbat_laptop = ["static/*.html"]
+"numbat_laptop.demo" = ["static/*", "static/scenes/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice"><defs>
+<linearGradient id="dWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000004"></stop><stop offset="0.5" stop-color="#05041A"></stop><stop offset="1" stop-color="#110C31"></stop></linearGradient>
+<linearGradient id="dFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A1042"></stop><stop offset="0.22" stop-color="#4A1079"></stop><stop offset="0.45" stop-color="#9B2F7F"></stop><stop offset="0.68" stop-color="#E95462"></stop><stop offset="0.86" stop-color="#FDA06F"></stop><stop offset="1" stop-color="#FCE9B0"></stop></linearGradient>
+<filter id="dHoles" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="1" seed="7" result="n"></feTurbulence>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0.02  -60 0 0 0 12.6" result="h"></feColorMatrix>
+<feComposite in="h" in2="SourceGraphic" operator="in" result="hc"></feComposite>
+<feMerge><feMergeNode in="SourceGraphic"></feMergeNode><feMergeNode in="hc"></feMergeNode></feMerge>
+</filter>
+<filter id="dSoft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="0.8"></feGaussianBlur></filter>
+</defs>
+<rect width="640" height="190" fill="url(#dWall)"></rect>
+<rect y="190" width="640" height="290" fill="url(#dFloor)" filter="url(#dHoles)"></rect>
+<g filter="url(#dSoft)">
+<rect x="94" y="80" width="12" height="114" fill="#000004"></rect>
+<path d="M104 96 L274 96 L282 82 L112 82 Z" fill="#231055"></path>
+<rect x="104" y="96" width="170" height="96" fill="#2E1263"></rect>
+<rect x="368" y="94" width="12" height="100" fill="#000004"></rect>
+<path d="M378 108 L522 108 L528 96 L384 96 Z" fill="#1B0F48"></path>
+<rect x="378" y="108" width="144" height="84" fill="#241058"></rect>
+<rect x="54" y="242" width="10" height="22" fill="#000004"></rect>
+<rect x="62" y="244" width="66" height="18" rx="4" fill="#8F2A82"></rect>
+<rect x="436" y="278" width="10" height="24" fill="#000004"></rect>
+<rect x="444" y="280" width="102" height="20" rx="9" fill="#C5407A"></rect>
+<g transform="rotate(-8 250 352)">
+<rect x="110" y="338" width="12" height="34" rx="6" fill="#000004"></rect>
+<rect x="118" y="336" width="118" height="34" rx="16" fill="#FEB47B"></rect>
+<rect x="236" y="344" width="16" height="18" rx="2" fill="#FDA06F"></rect>
+<rect x="252" y="348" width="118" height="10" fill="#FB9568"></rect>
+</g>
+</g>
+<g font-family="Inter, Arial, sans-serif" font-weight="600" font-size="13">
+<rect x="98" y="78" width="188" height="118" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.9"></rect>
+<rect x="102" y="170" width="104" height="22" rx="3" fill="#0F172A" fill-opacity="0.86"></rect><text x="109" y="186" fill="#FFFFFF">box_1 · 2.4 m</text>
+<rect x="56" y="238" width="78" height="30" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.9"></rect>
+<rect x="56" y="216" width="98" height="22" rx="3" fill="#0F172A" fill-opacity="0.86"></rect><text x="62" y="232" fill="#FFFFFF">eraser · 1.6 m</text>
+<rect x="436" y="272" width="118" height="36" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.9"></rect>
+<rect x="436" y="250" width="128" height="22" rx="3" fill="#0F172A" fill-opacity="0.86"></rect><text x="442" y="266" fill="#FFFFFF">glue_stick · 1.2 m</text>
+<rect x="108" y="308" width="272" height="78" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.9"></rect>
+<rect x="108" y="286" width="148" height="22" rx="3" fill="#0F172A" fill-opacity="0.86"></rect><text x="115" y="302" fill="#FFFFFF">screwdriver · 0.62 m</text>
+</g>
+</svg>

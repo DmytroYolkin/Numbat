@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numbat Mission Control</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#0F172A"/><path d="M8 19 L13 11 L17 16 L22 9" stroke="#60A5FA" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="brand-name">Numbat <span>Mission Control</span></div>
+    <span id="fakeChip" class="chip chip-warn" hidden>FAKE ROBOT</span>
+  </div>
+  <nav class="tabs" aria-label="Tabs">
+    <button type="button" data-tab="mission" class="on">Mission</button>
+    <button type="button" data-tab="workflow">Workflow</button>
+    <button type="button" data-tab="navigate">Navigate</button>
+    <button type="button" data-tab="arm">Arm &amp; VLA</button>
+    <button type="button" data-tab="dashboard">Dashboard</button>
+  </nav>
+  <div class="grow"></div>
+  <div class="health" id="health"></div>
+  <button type="button" class="estop" id="estopBtn" title="Stops the base, cancels the VLA, arm holds (key: Esc)">
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="#fff"/></svg>E-STOP
+  </button>
+</header>
+
+<div class="pipeline" id="pipeline"></div>
+<div id="estopBanner" class="banner banner-red" hidden>
+  <b>E-STOP is on.</b> The base will not move. <button type="button" class="btn btn-sm" id="clearEstop">Clear stop</button>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- ============================== MISSION ============================== -->
+<main class="tab" id="tab-mission">
+  <div class="row">
+    <section class="cam card-dark" aria-label="Live camera">
+      <img id="camImg" alt="Live camera">
+      <img id="camScene" class="scene" alt="Camera offline: illustration" hidden>
+      <div class="cam-top">
+        <div class="seg seg-dark" id="camSeg">
+          <button type="button" data-cam="wrist" class="on">Wrist</button>
+          <button type="button" data-cam="base">Base</button>
+          <button type="button" data-cam="depth">Base depth</button>
+        </div>
+        <span id="camOffline" class="chip chip-dark" hidden>Camera offline · illustration</span>
+      </div>
+      <div class="cam-legend" id="depthLegend" hidden>
+        <span>near 0.3 m</span><i class="magma"></i><span>far 3 m</span>
+      </div>
+      <div class="cam-now" id="camNow"></div>
+    </section>
+
+    <div class="col side">
+      <section class="card voice">
+        <div class="card-h"><h2>Voice command</h2><span class="muted" id="voiceModel"></span></div>
+        <button type="button" class="mic" id="micBtn" aria-label="Hold to talk">
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+          <span id="micLabel">Hold to talk</span>
+        </button>
+        <div class="hint">Hold the button or the <kbd>Space</kbd> key. Try “collect all screwdrivers”, “stop”, “continue”.</div>
+        <div class="heard" id="heard"></div>
+        <form id="textForm" class="textcmd">
+          <input id="textCmd" type="text" placeholder="…or type a command" autocomplete="off" aria-label="Typed command">
+          <button type="submit" class="btn btn-sm">Send</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>Quick actions</h2></div>
+        <div class="quick">
+          <button type="button" class="qbtn" data-collect="screwdriver"><b>Collect screwdrivers</b><span>VLA pick · box 1</span></button>
+          <button type="button" class="qbtn" data-collect="glue_stick"><b>Collect glue sticks</b><span>VLA pick · box 3</span></button>
+          <button type="button" class="qbtn" data-skillbtn="scan_map"><b>Scan map 360°</b><span>Find objects &amp; boxes</span></button>
+          <button type="button" class="qbtn" data-skillbtn="go_home"><b>Return home</b><span>Dock at the station</span></button>
+        </div>
+      </section>
+
+      <section class="card minimap">
+        <div class="card-h"><h2>Arena</h2><span class="muted" id="miniInfo"></span></div>
+        <canvas id="miniMap" width="360" height="260" aria-label="Arena map"></canvas>
+      </section>
+    </div>
+  </div>
+
+  <div id="pendingBox"></div>
+
+  <section class="card" id="missionCard">
+    <div class="card-h">
+      <div class="mtitle"><h2 id="mTitle">No run yet</h2><span id="mMode"></span><span class="muted" id="mSub"></span></div>
+      <div class="actions" id="mActions"></div>
+    </div>
+    <div id="manualBar"></div>
+    <div id="mTable"></div>
+  </section>
+</main>
+
+<!-- ============================== WORKFLOW ============================== -->
+<main class="tab" id="tab-workflow" hidden>
+  <section class="card">
+    <div class="card-h"><div class="mtitle"><h2 id="wTitle">Workflow</h2><span id="wMode"></span></div>
+      <div class="legend-row"><span class="chip chip-auto">AUTO</span> ran on its own <span class="chip chip-manual">MANUAL</span> run, done or skipped by the operator</div></div>
+    <div class="flow" id="flow"></div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Timeline</h2><span class="muted">each bar is one step, coloured by phase</span></div>
+    <div class="ribbon" id="wRibbon"></div>
+    <div class="phase-legend" id="wLegend"></div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Event log</h2></div>
+    <div class="log" id="wLog"></div>
+  </section>
+</main>
+
+<!-- ============================== NAVIGATE ============================== -->
+<main class="tab" id="tab-navigate" hidden>
+  <div class="row">
+    <section class="card mapcard">
+      <div class="card-h">
+        <h2>Arena map</h2>
+        <div class="seg" id="mapSeg"><button type="button" data-map="2d" class="on">2D</button><button type="button" data-map="3d">3D</button></div>
+        <span class="muted" id="mapInfo"></span>
+        <div class="grow"></div>
+        <button type="button" class="btn btn-sm btn-ghost" id="map3dReset" hidden>Reset view</button>
+      </div>
+      <div class="mapwrap">
+        <canvas id="navMap" width="760" height="620" aria-label="Arena map 2D"></canvas>
+        <canvas id="navMap3d" width="760" height="620" aria-label="Arena map 3D: drag to rotate, wheel to zoom" hidden></canvas>
+        <div class="map-hint" id="map3dHint" hidden>Drag to rotate · wheel to zoom · walls from LiDAR, dots from the depth camera</div>
+      </div>
+      <div class="map-legend" id="mapLegend"></div>
+    </section>
+    <div class="col side">
+      <section class="card">
+        <div class="card-h"><h2>Base camera</h2>
+          <div class="seg" id="navCamSeg"><button type="button" data-ncam="color" class="on">Color</button><button type="button" data-ncam="depth">Depth</button></div></div>
+        <div class="navcam"><img id="navCam" alt="Base camera"><img id="navCamScene" class="scene" alt="Camera offline: illustration" hidden></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Drive</h2><span class="muted">hold · arrow keys</span></div>
+        <div class="pad" id="pad">
+          <span></span><button type="button" data-drive="f" aria-label="Forward">▲</button><span></span>
+          <button type="button" data-drive="l" aria-label="Turn left">◀</button><button type="button" data-drive="s" aria-label="Stop">■</button><button type="button" data-drive="r" aria-label="Turn right">▶</button>
+          <span></span><button type="button" data-drive="b" aria-label="Back">▼</button><span></span>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Stations</h2></div>
+        <div class="stations" id="stations"></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Map tools</h2></div>
+        <div class="tools">
+          <button type="button" class="btn" data-skillbtn="scan_map">Scan map 360°</button>
+          <button type="button" class="btn btn-ghost" data-navpost="/lock_map">Lock map</button>
+          <button type="button" class="btn btn-ghost" id="avoidBtn">Avoidance</button>
+          <button type="button" class="btn btn-ghost" data-navpost="/reset_slam" data-confirm="Reset SLAM? The current map is cleared and must be scanned again.">Reset SLAM</button>
+          <button type="button" class="btn btn-ghost" id="stopNavBtn">Stop driving</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <section class="card">
+    <div class="card-h"><h2>Objects on the map</h2><span class="muted" id="objInfo"></span></div>
+    <div id="objTable"></div>
+  </section>
+</main>
+
+<!-- ============================== ARM ============================== -->
+<main class="tab" id="tab-arm" hidden>
+  <div class="row">
+    <section class="cam card-dark armcam" aria-label="Wrist camera">
+      <img id="wristImg" alt="Wrist camera">
+      <img id="wristScene" class="scene" src="/static/scenes/wrist.svg" alt="Camera offline: illustration" hidden>
+      <div class="cam-top"><span class="chip chip-dark">Wrist camera</span><span id="wristOffline" class="chip chip-dark" hidden>Camera offline · illustration</span></div>
+    </section>
+    <div class="col side">
+      <section class="card">
+        <div class="card-h"><h2>Live pick</h2><span id="epState"></span></div>
+        <div class="kv" id="epKv"></div>
+        <div class="chunkbar" id="chunkBar"></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Model</h2></div>
+        <div class="model-row"><select id="modelSel" aria-label="VLA model"></select><button type="button" class="btn btn-sm" id="modelLoad">Load</button></div>
+        <div class="muted small" id="modelInfo"></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Arm state</h2></div>
+        <div class="joints" id="joints"></div>
+      </section>
+    </div>
+  </div>
+  <div class="row">
+    <section class="card grow1">
+      <div class="card-h"><h2>Skills</h2><span class="muted">one tap each · disabled while a run is automatic</span></div>
+      <div class="skills" id="skills"></div>
+    </section>
+    <section class="card side">
+      <div class="card-h"><h2>Release &amp; grip settings</h2></div>
+      <div class="settings" id="settings"></div>
+    </section>
+  </div>
+</main>
+
+<!-- ============================== DASHBOARD ============================== -->
+<main class="tab" id="tab-dashboard" hidden>
+  <div class="tiles" id="tiles"></div>
+  <section class="card">
+    <div class="card-h"><h2 id="chartTitle">Jetson power</h2><span class="muted" id="chartSub"></span>
+      <div class="grow"></div>
+      <div class="seg" id="rangeSeg"><button type="button" data-range="120">2 min</button><button type="button" data-range="600" class="on">10 min</button><button type="button" data-range="3600">1 h</button></div></div>
+    <div class="chartwrap"><canvas id="chart" width="1200" height="300" aria-label="Metric over time"></canvas><div class="tip" id="chartTip" hidden></div></div>
+    <div class="ribbon" id="dRibbon"></div>
+    <div class="phase-legend" id="dLegend"></div>
+    <div class="phase-sum" id="phaseSum"></div>
+  </section>
+  <div class="row">
+    <section class="card grow1">
+      <div class="card-h"><h2>VLA close-up</h2><span class="muted" id="vlaSub">last pick: chunk timing</span></div>
+      <canvas id="vlaChart" width="760" height="180" aria-label="VLA chunk timing"></canvas>
+      <div class="muted small" id="vlaNote"></div>
+    </section>
+    <section class="card side">
+      <div class="card-h"><h2>Network (laptop ↔ robot)</h2></div>
+      <div id="netTable"></div>
+    </section>
+  </div>
+  <div class="row">
+    <section class="card grow1">
+      <div class="card-h"><h2>Models on the robot</h2></div>
+      <div id="modelsTable"></div>
+    </section>
+    <section class="card side">
+      <div class="card-h"><h2>Event log</h2></div>
+      <div class="log" id="dLog"></div>
+    </section>
+  </div>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
