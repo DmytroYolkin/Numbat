@@ -306,8 +306,15 @@ def secure_grip(ctx: SkillContext, target: dict | None = None) -> str:
     """Close the gripper firmly, then go to the carry pose keeping the grip."""
     try:
         ctx.link.post("vla", "/api/gripper", {"value": ctx.settings.grip_close})
-        ctx.sleep(1.0)
-        ctx.link.post("vla", "/api/carry", {"open_gripper": False}, timeout_s=20.0)
+        ctx.sleep(2.2)
+        for attempt in range(3):
+            try:
+                ctx.link.post("vla", "/api/carry", {"open_gripper": False}, timeout_s=20.0)
+                break
+            except RobotError as exc:
+                if attempt == 2 or "busy" not in str(exc).lower():
+                    raise
+                ctx.sleep(1.0)
     except RobotError as exc:
         raise StepFailed(f"Secure grip failed: {exc}") from exc
     return "Gripper closed, carry pose"
