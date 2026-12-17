@@ -98,9 +98,41 @@ Full 400 train points and 40 eval points are stored in [`20261215-193847-front-w
     - **`15k` (`smolvla-front-wrist-15k`):** `finite=True`, `max_err=0.002348`, `mean_err=0.000418`, **`402.9 ms`** p50 (10 steps) / **`306.2 ms`** p50 (5 steps).
   - Live robot tests on `http://10.32.4.57:8892/` (`max_chunks=10, chunk_steps=16, stride=4, dt_s=0.9`, live inference `355–378 ms` at 5 steps / `463–472 ms` at 10 steps vs `~3,300 ms` over Mac CPU tunnel): robot moved accurately to the target pose and achieved a verified carry-hold pick (`21ec6384`, `15k` 5-step TRT: `outcome=success, carry hold 2/2, grip=0.45, err=0.106 rad, 9 chunks, 43.9 s`), but sometimes failed to close/grasp reliably even after reaching the object (also seeing occasional `arm_driver` `6.2 s` motion-deadline aborts on 5-waypoint chunks). Scheduled for evening retraining.
 
-## 6. Reproducibility & Artifacts
+## 6. `v2` A100 Suite (`20261216-213356-v2-a100-suite`): Clean Dataset, Full-Expert SmolVLA, ACT-v2 & Full Edge-Optimization Comparison
+
+Visual + numerical audit of the Run 4 (`182`-episode) front-placed dataset uncovered two critical root causes behind Run 4's intermittent missed grasps on the real robot:
+1. **69 mislabeled small glue sticks** (`episode-20261215-133924`..`141459`) had been recorded under `"big | pick up the screwdriver"` (making `43%` of screwdriver demos actually glue sticks and `81%` of glue sticks labeled screwdriver), plus `#0` had specimen `big` instead of `small`.
+2. **Stalled gripper feedback logged as target `action[6]`:** median minimum `action[6]` was `0.33` (small screwdriver) / `0.45` (glue stick) instead of `0.0`, teaching the live policy to stop closing `38–45%` open.
+
+Applying [`vla/train/patch_v2_small_dataset.py`](patch_v2_small_dataset.py) produced a clean, balanced **182 small-object dataset (`96` small screwdriver + `86` small glue stick; `154` train / `28` strictly held-out val, `seed=42`, manifest [`v2-clean-182-manifest.json`](metrics/v2-clean-182-manifest.json))** with firm-clamp targets (`action[6] < 0.60 → 0.05` on `6,282` frames while leaving `observation.state[6]` untouched).
+
+### 6.1 `v2` A100 Training Summary (`NVIDIA A100-SXM4-40GB`, `bf16`, Wrist-Only)
+
+| Model | Architecture & Trainable Scope | Steps / Epochs | Batch / Aug | Duration | Final Train Loss | Held-Out Joint MAE (°) | Held-Out Gripper MAE | Close Acc (%) | Open Acc (%) |
+|---|---|---:|---|---|---:|---:|---:|---:|---:|
+| *Run 4 (`v1b`) ref* | SmolVLA LoRA `r=16` (`3.4 MB`, unpatched labels/targets) | 20,000 / 12.19 | `bs=8`, no aug | `1h 53m` | `0.2180` | `2.426` *(10-st)* / `2.084` *(5-st)* | `0.1481` | **`4.2%`** | `100.0%` |
+| **`SmolVLA-v2 Full-Expert`** | `lerobot/smolvla_base` Full Action Expert + State Proj (`~100M` trainable), wrist-only | **10,000 / 12.24** | `bs=16`, color/light aug | **`50m 25s`** (`3.31 st/s`) | **`0.1050`** *(unpadded `0.074`)* | **`1.552`** *(10-st)* / **`1.367`** *(5-st)* / **`1.299`** *(3-st)* | **`0.0375`** / **`0.0311`** | **`100.0%`** | **`100.0%`** |
+| **`ACT-v2`** | LeRobot `ACTPolicy` (`51.58M`, end-to-end ResNet-18 + CVAE, class one-hot), wrist-only | **20,000 / 48.95** | `bs=32`, wrist-only | **`45m 04s`** (`7.39 st/s`) | **`0.0790`** *(L1 `0.078`, KLD `0.000`)* | **`2.064`** *(1-pass)* | **`0.0383`** | **`100.0%`** | **`100.0%`** |
+
+### 6.2 Complete Edge-Optimization Evaluation (Same 28 Held-Out Episodes, 64 Stratified Samples)
+
+Full machine-readable metrics and per-class breakdowns are stored in [`20261216-v2-a100-suite-comparison.json`](metrics/20261216-v2-a100-suite-comparison.json) and [`20261216-v2-a100-suite-comparison.md`](metrics/20261216-v2-a100-suite-comparison.md).
+
+- **INT8 Mixed-Precision PTQ (`0` silent FP fallbacks):**
+  - `SmolVLA-v2`: `297` INT8 layers / `102` FP16 layers → **`1197.7 → 649.4 MB` (`-45.8%`)**, `Joint MAE 1.552° → 1.570°` (`+0.018°`), **`100.0%` close & open acc**.
+  - `ACT-v2`: `33` INT8 layers / `65` FP16 layers → **`206.5 → 110.0 MB` (`-46.7%`)**, `Joint MAE 2.064° → 2.066°` (`+0.002°`), **`100.0%` close & open acc**.
+- **Structured FFN Pruning (`10%` / `20%`):**
+  - `SmolVLA-v2` `10%` FFN pruning (`425.35M`, `-5.5%` params) retains **`1.925°` Joint MAE** and **`100.0%` close/open acc**; `20%` FFN pruning (`401.07M`, `-10.9%` params) collapses without KD (`12.861°` MAE, `0.0%` close acc).
+  - `ACT-v2` `20%` FFN pruning (`48.31M`, `-6.3%` params, `118.6 MB` ONNX) preserves **`2.331°` Joint MAE**, **`100.0%` close acc**, and **`19.3 ms` (`52 Hz`)**.
+- **Teacher→Student KD + Flow-Step Distillation:**
+  - Rescues `20%`-pruned `SmolVLA-v2` from `12.861°` / `0.0%` close acc down to **`5.142°` Joint MAE / `87.5%` close acc** (5-step) and cuts `val_teacher_mse` `2.2×` (`0.5668 → 0.2602`) and `val_vs_gt_mse` `-57%` (`0.0640 → 0.0277`).
+  - Reducing denoising steps on full `SmolVLA-v2` (`10 → 5 → 3`) improves both speed (`779.5 → 463.2 → 348.7 ms` RTX4070) and held-out accuracy (**`1.552° → 1.367° → 1.299°`**, **`100.0%` close acc**).
+- **Verified Static Opset-17 Jetson ONNX Exports:** All 4 bundles (`smolvla_v2_expert_onnx`, `smolvla_v2_pruned20_kd_onnx`, `act_v2_baseline_onnx`, `act_v2_pruned20_onnx`) passed PyTorch vs ORT parity (`finite=True`, `max_abs_err ≤ 1.2e-6`) and are deployable in one command via [`tools/friday/deploy_v2_to_jetson.py`](../../tools/friday/deploy_v2_to_jetson.py).
+
+## 7. Reproducibility & Artifacts
 
 - **Training notebooks:**
+  - **`v2` A100 Suite (Full-Expert SmolVLA + ACT-v2 + Pruning/INT8/KD/ONNX):** [`vla/train/Numbat_VLA_v2_A100_Suite.ipynb`](Numbat_VLA_v2_A100_Suite.ipynb)
   - Front wrist-only 20k (auto A100/L4/T4): [`vla/train/Numbat_SmolVLA_Front_WristOnly_182.ipynb`](Numbat_SmolVLA_Front_WristOnly_182.ipynb)
   - Wrist-only direct 5k: [`vla/train/Numbat_SmolVLA_WristOnly_5k.ipynb`](Numbat_SmolVLA_WristOnly_5k.ipynb)
   - Full 4-class 10k: [`vla/train/Numbat_SmolVLA_Pick_Full_10k.ipynb`](Numbat_SmolVLA_Pick_Full_10k.ipynb)

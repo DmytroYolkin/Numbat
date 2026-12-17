@@ -38,6 +38,7 @@ from std_srvs.srv import Trigger
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 from numbat_interfaces.action import Manipulate
+from numbat_interfaces.msg import ActionChunk
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO / "vla" / "policy") not in sys.path:
@@ -52,6 +53,82 @@ PRESETS = [
     {"id": "cube", "label": "Cube / Small Block", "object_class": "small_block", "instruction": "pick up the cube"},
     {"id": "eraser", "label": "Eraser", "object_class": "eraser", "instruction": "pick up the eraser"},
 ]
+
+
+def _read_linux_compute_stats(prev_cpu: tuple[int, int] | None) -> tuple[dict, tuple[int, int] | None]:
+    """Read live RAM, CPU %, Jetson GPU load %, and SoC temperature without sudo or psutil."""
+    stats: dict = {
+        "ram_used_gb": None,
+        "ram_total_gb": None,
+        "ram_free_gb": None,
+        "cpu_pct": None,
+        "gpu_pct": None,
+        "temp_c": None,
+    }
+    try:
+        mem: dict[str, int] = {}
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if len(parts) >= 2:
+                mem[parts[0].rstrip(":")] = int(parts[1])
+        tot_kb = mem.get("MemTotal", 0)
+        avail_kb = mem.get("MemAvailable", mem.get("MemFree", 0))
+        if tot_kb > 0:
+            tot_gb = tot_kb * 1024.0 / 1e9
+            free_gb = avail_kb * 1024.0 / 1e9
+            stats["ram_total_gb"] = round(tot_gb, 2)
+            stats["ram_free_gb"] = round(free_gb, 2)
+            stats["ram_used_gb"] = round(max(0.0, tot_gb - free_gb), 2)
+    except OSError:
+        pass
+    next_cpu = prev_cpu
+    try:
+        first = Path("/proc/stat").read_text(encoding="utf-8").splitlines()[0].split()
+        if first[0] == "cpu":
+            vals = [int(x) for x in first[1:9]]
+            idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+            total = sum(vals)
+            next_cpu = (idle, total)
+            if prev_cpu is not None and total > prev_cpu[1]:
+                d_tot = total - prev_cpu[1]
+                d_idle = idle - prev_cpu[0]
+                stats["cpu_pct"] = round(100.0 * max(0.0, (d_tot - d_idle) / d_tot), 1)
+    except (OSError, IndexError, ValueError):
+        pass
+    for gpu_load in ("/sys/devices/gpu.0/load", "/sys/devices/platform/gpu.0/load"):
+        try:
+            raw = int(Path(gpu_load).read_text(encoding="utf-8").strip())
+            stats["gpu_pct"] = round(raw / 10.0, 1)  # Jetson sysfs reports 0..1000
+            break
+        except (OSError, ValueError):
+            pass
+    try:
+        temps = []
+        for zp in sorted(Path("/sys/devices/virtual/thermal").glob("thermal_zone*/temp")):
+            try:
+                v = int(zp.read_text(encoding="utf-8").strip())
+                if 10000 <= v <= 120000:
+                    temps.append(v / 1000.0)
+            except (OSError, ValueError):
+                pass
+        if temps:
+            stats["temp_c"] = round(max(temps), 1)
+    except OSError:
+        pass
+    return stats, next_cpu
+
+
+def _wilson_ci_pct(k: int, n: int) -> tuple[float, float]:
+    if n <= 0:
+        return 0.0, 0.0
+    z = 1.959963984540054
+    p = k / n
+    denom = 1.0 + z * z / n
+    c = (p + z * z / (2.0 * n)) / denom
+    h = z * math.sqrt(p * (1.0 - p) / n + z * z / (4.0 * n * n)) / denom
+    lo = 0.0 if k == 0 else max(0.0, c - h)
+    hi = 1.0 if k == n else min(1.0, c + h)
+    return round(lo * 100.0, 1), round(hi * 100.0, 1)
 
 
 def _load_carry_deg(config_dir: str) -> list[float]:
@@ -102,6 +179,14 @@ class DashboardNode(Node):
         self._model_lock = threading.Lock()
         self._models_cache: dict = {"active": "", "models": [], "params": {}, "error": "", "switching": False}
         self._logs: deque[str] = deque(maxlen=120)
+        self._compute: dict = {
+            "ram_used_gb": None, "ram_total_gb": None, "ram_free_gb": None,
+            "cpu_pct": None, "gpu_pct": None, "temp_c": None,
+            "last_chunk_gap_ms": None, "chunk_hz": None, "last_image_age_ms": None,
+        }
+        self._chunk_times: deque[float] = deque(maxlen=20)
+        self._trials: deque[dict] = deque(maxlen=50)
+        self._prev_cpu: tuple[int, int] | None = None
 
         cb = ReentrantCallbackGroup()
         reliable = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
@@ -112,6 +197,7 @@ class DashboardNode(Node):
         self.create_subscription(Image, "/camera/color/image_raw", lambda m: self._on_image("base", m),
                                  qos_profile_sensor_data, callback_group=cb)
         self.create_subscription(JointState, "/joint_states", self._on_js, reliable, callback_group=cb)
+        self.create_subscription(ActionChunk, "/action_chunks", self._on_chunk, reliable, callback_group=cb)
         self.tgt_pub = self.create_publisher(JointTrajectory, "/arm/joint_targets", reliable)
         self.interlock_pub = self.create_publisher(Bool, "/interlock/base_stopped", latched)
         self.carry_cli = self.create_client(Trigger, "/arm/carry_pose", callback_group=cb)
@@ -119,6 +205,24 @@ class DashboardNode(Node):
 
         self.log(f"Dashboard ready (policy endpoint {endpoint})")
         threading.Thread(target=self.refresh_models, daemon=True).start()
+        threading.Thread(target=self._poll_compute_loop, daemon=True).start()
+
+    def _poll_compute_loop(self) -> None:
+        while True:
+            stats, self._prev_cpu = _read_linux_compute_stats(self._prev_cpu)
+            with self._lock:
+                self._compute.update(stats)
+            time.sleep(1.0)
+
+    def _on_chunk(self, msg: ActionChunk) -> None:
+        now = time.monotonic()
+        with self._lock:
+            if self._chunk_times:
+                dt = now - self._chunk_times[-1]
+                if 0.02 <= dt <= 30.0:
+                    self._compute["last_chunk_gap_ms"] = round(dt * 1000.0, 1)
+                    self._compute["chunk_hz"] = round(1.0 / dt, 2)
+            self._chunk_times.append(now)
 
     def log(self, text: str) -> None:
         stamp = time.strftime("%H:%M:%S")
@@ -405,6 +509,15 @@ class DashboardNode(Node):
                     outcome=str(res.outcome),
                     reason=str(res.reason),
                 )
+                self._trials.append({
+                    "goal_id": gid[:8],
+                    "model": self._models_cache.get("active", ""),
+                    "object_class": object_class,
+                    "chunks": int(res.chunks_executed),
+                    "duration_s": round(float(res.duration_s), 1),
+                    "outcome": "pass" if res.outcome == "success" else ("canceled" if st == "canceled" else "fail"),
+                    "reason": str(res.reason),
+                })
             self.log(f"Episode finished: outcome={res.outcome} ({res.reason}), chunks={res.chunks_executed}, dur={res.duration_s:.1f}s")
         except Exception as exc:
             with self._lock:
@@ -424,9 +537,37 @@ class DashboardNode(Node):
         self.log("Cancel requested (no active goal)")
         return True, "Stopped"
 
+    def mark_last_trial(self, outcome: str) -> tuple[bool, str]:
+        with self._lock:
+            if outcome == "reset":
+                self._trials.clear()
+                self.log("Task scorecard reset")
+                return True, "Scorecard reset"
+            if not self._trials:
+                self._trials.append({
+                    "goal_id": "manual",
+                    "model": self._models_cache.get("active", ""),
+                    "object_class": self._episode.get("object_class") or "manual",
+                    "chunks": int(self._episode.get("chunks") or 0),
+                    "duration_s": float(self._episode.get("elapsed_s") or 0.0),
+                    "outcome": outcome,
+                    "reason": "manual tag",
+                })
+            else:
+                self._trials[-1]["outcome"] = outcome
+                self._trials[-1]["reason"] = "operator verified"
+        self.log(f"Marked latest trial as {outcome.upper()}")
+        return True, f"Marked {outcome}"
+
     def status_dict(self) -> dict:
         now = time.time()
         with self._lock:
+            scored = [t for t in self._trials if t["outcome"] in ("pass", "fail")]
+            n_pass = sum(1 for t in scored if t["outcome"] == "pass")
+            n_tot = len(scored)
+            lo, hi = _wilson_ci_pct(n_pass, n_tot)
+            comp = dict(self._compute)
+            comp["last_image_age_ms"] = self._episode.get("image_age_ms")
             return {
                 "joints_deg": self._joints_deg,
                 "gripper": self._gripper,
@@ -437,6 +578,15 @@ class DashboardNode(Node):
                 },
                 "episode": dict(self._episode),
                 "models": dict(self._models_cache),
+                "compute": comp,
+                "scorecard": {
+                    "passed": n_pass,
+                    "total": n_tot,
+                    "rate_pct": round(100.0 * n_pass / n_tot, 1) if n_tot > 0 else 0.0,
+                    "wilson_lo": lo,
+                    "wilson_hi": hi,
+                    "recent": list(self._trials)[-8:][::-1],
+                },
                 "presets": PRESETS,
                 "carry_deg": self.carry_deg,
                 "logs": list(self._logs)[-40:],
@@ -582,6 +732,29 @@ HTML = r"""<!doctype html>
   </div>
 </div>
 
+<div class="grid">
+  <div class="card">
+    <h2>Live Computing Performance <span id="sysHealth" class="muted">Jetson telemetry</span></h2>
+    <div class="joints" style="grid-template-columns:repeat(3,1fr);">
+      <div class="jbox"><small>RAM Free / Used</small><b id="cRam">--</b></div>
+      <div class="jbox"><small>CPU / GPU</small><b id="cCpuGpu">--</b></div>
+      <div class="jbox"><small>SoC Temp</small><b id="cTemp">--</b></div>
+      <div class="jbox"><small>Chunk Rate</small><b id="cHz">--</b></div>
+      <div class="jbox"><small>Chunk Gap</small><b id="cGap">--</b></div>
+      <div class="jbox"><small>Image Age</small><b id="cAge">--</b></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Live Task Performance <span id="scSummary" class="muted">0/0 (0%)</span></h2>
+    <div class="btn-row" style="margin-top:0">
+      <button class="b-go" style="flex:1;padding:7px 10px" onclick="markTrial('pass')">Mark Pass</button>
+      <button class="b-stop" style="flex:1;padding:7px 10px" onclick="markTrial('fail')">Mark Fail</button>
+      <button style="flex:0 0 auto;padding:7px 10px" onclick="markTrial('reset')">Reset</button>
+    </div>
+    <pre id="trialsBox" style="margin:8px 0 0;padding:8px;background:#0d1117;border:1px solid var(--border);border-radius:6px;height:110px;overflow:auto;font:12px/1.35 ui-monospace,Consolas,monospace;color:#c9d1d9;">No completed trials yet.</pre>
+  </div>
+</div>
+
 <div class="card">
   <h2>Live Log <span class="muted">auto-updated</span></h2>
   <pre id="log">Connecting...</pre>
@@ -664,6 +837,10 @@ async function cancelEpisode() {
   msg.style.color = '#d29922';
 }
 
+async function markTrial(outcome) {
+  await post('/api/trial/mark', {outcome});
+}
+
 let busy = false;
 async function poll() {
   if (busy) return;
@@ -725,6 +902,28 @@ async function poll() {
       const pct = Math.round(Math.max(0, Math.min(1, s.gripper)) * 100);
       document.getElementById('gripVal').textContent = pct + '% (' + s.gripper.toFixed(2) + ')';
       document.getElementById('gripBar').style.width = pct + '%';
+    }
+
+    const c = s.compute || {};
+    document.getElementById('cRam').textContent = (c.ram_free_gb !== null && c.ram_free_gb !== undefined) ? (c.ram_free_gb + ' / ' + c.ram_used_gb + ' GB') : '--';
+    document.getElementById('cCpuGpu').textContent = (c.cpu_pct !== null && c.cpu_pct !== undefined ? c.cpu_pct + '%' : '--') + ' / ' + (c.gpu_pct !== null && c.gpu_pct !== undefined ? c.gpu_pct + '%' : '--');
+    document.getElementById('cTemp').textContent = (c.temp_c !== null && c.temp_c !== undefined) ? (c.temp_c + ' °C') : '--';
+    document.getElementById('cHz').textContent = (c.chunk_hz !== null && c.chunk_hz !== undefined) ? (c.chunk_hz + ' Hz') : '--';
+    document.getElementById('cGap').textContent = (c.last_chunk_gap_ms !== null && c.last_chunk_gap_ms !== undefined) ? (c.last_chunk_gap_ms + ' ms') : '--';
+    document.getElementById('cAge').textContent = (c.last_image_age_ms !== null && c.last_image_age_ms !== undefined && c.last_image_age_ms > 0) ? (c.last_image_age_ms + ' ms') : '--';
+    if (c.ram_free_gb !== null && c.ram_free_gb !== undefined) {
+      const sh = document.getElementById('sysHealth');
+      sh.textContent = c.ram_free_gb >= 1.0 ? 'SYS-01 OK (>=1 GB free)' : 'LOW RAM (<1 GB)';
+      sh.style.color = c.ram_free_gb >= 1.0 ? '#7ee787' : '#ffa198';
+    }
+
+    const sc = s.scorecard || {};
+    document.getElementById('scSummary').textContent = sc.total ? `${sc.passed}/${sc.total} (${sc.rate_pct}%, 95% CI ${sc.wilson_lo}–${sc.wilson_hi}%)` : '0/0 (0%)';
+    const tb = document.getElementById('trialsBox');
+    if (sc.recent && sc.recent.length) {
+      tb.textContent = sc.recent.map(t => `${t.outcome.toUpperCase().padEnd(8)} ${t.object_class.padEnd(11)} ${t.chunks}ch ${t.duration_s}s [${t.model}] ${t.reason}`).join('\n');
+    } else {
+      tb.textContent = 'No completed trials yet.';
     }
 
     const logEl = document.getElementById('log');
@@ -833,6 +1032,9 @@ def make_handler(node: DashboardNode):
                 return self._send_json(200 if ok else 409, {"ok": ok, "message": msg})
             if p == "/api/episode/cancel":
                 ok, msg = node.cancel_episode()
+                return self._send_json(200, {"ok": ok, "message": msg})
+            if p == "/api/trial/mark":
+                ok, msg = node.mark_last_trial(str(body.get("outcome", "pass")))
                 return self._send_json(200, {"ok": ok, "message": msg})
             return self._send_json(404, {"ok": False, "message": "not found"})
 
