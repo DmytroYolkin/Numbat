@@ -41,6 +41,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3-rosdep \
       python3-pip \
       python3-pytest \
+      python3-pytest-rerunfailures \
       python3-setuptools \
       python3-yaml \
       python3-jsonschema \
