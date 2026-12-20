@@ -100,7 +100,7 @@ ALL_NODES = set().union(*LAYER_NODES.values())
 def wait_graph_clear(ros):
     """Nodes of an earlier test's launch can stay in the DDS graph for a moment after it stopped."""
     stale = lambda: ALL_NODES & set(ros.node.get_node_names())  # noqa: E731
-    assert wait_for(lambda: not stale(), timeout=30.0), stale()
+    assert wait_for(lambda: not stale(), timeout=60.0), stale()   # DDS leases expire late on busy CI runners
 
 
 def expect_nodes(ros, proc, nodes: set[str], timeout: float = 40.0):
