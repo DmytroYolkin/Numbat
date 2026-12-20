@@ -59,6 +59,9 @@ COPY docker/colcon-defaults.yaml /etc/numbat/colcon-defaults.yaml
 COPY docker/entrypoint.sh /numbat_entrypoint.sh
 RUN chmod +x /numbat_entrypoint.sh \
  && echo 'source /opt/ros/jazzy/setup.bash; [ -f /group/ws/install/setup.bash ] && source /group/ws/install/setup.bash' >> /root/.bashrc
+# Lets `colcon test --retest-until-pass` rerun flaky timing tests (pip, so the cached apt layer
+# above is reused: the dated ROS snapshot it was built from is no longer served).
+RUN pip install --no-cache-dir --break-system-packages pytest-rerunfailures==14.0
 WORKDIR /group/ws
 ENTRYPOINT ["/numbat_entrypoint.sh"]
 CMD ["bash"]

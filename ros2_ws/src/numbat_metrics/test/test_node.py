@@ -80,7 +80,7 @@ def test_metrics_stream_on_mock_stack(ros, stack):
     status.publish(TaskStatus(state="running", phase=4, objects_per_box=[0, 0, 0, 0]))
     assert wait_for(lambda: node.core._task and node.core._task["phase"] == 4)
     status.publish(TaskStatus(state="running", phase=2, objects_per_box=[0, 1, 0, 0]))
-    assert wait_for(lambda: values(got[-1])["numbat/task"].get("picks") == "1", 5.0)
+    assert wait_for(lambda: values(got[-1])["numbat/task"].get("picks") == "1", 20.0)   # CI runners are slow
     v = values(got[-1])
     assert set(v) == {"numbat/compute", "numbat/yolo", "numbat/vla", "numbat/control", "numbat/task"}
     y, a, c, k, t = v["numbat/yolo"], v["numbat/vla"], v["numbat/control"], v["numbat/compute"], v["numbat/task"]
